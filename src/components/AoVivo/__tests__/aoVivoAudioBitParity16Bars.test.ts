@@ -11,7 +11,7 @@ import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { useTransportStore } from '../../../stores/useTransportStore';
 import { setVariationSessionSeed } from '../../../utils/deterministicVariationRng';
 import { buildFlatSongSchedule } from '../../../workers/compiler/flatScheduleBuilder';
-import { resolveTrackStepsForMeasure } from '../../circle-sequencer/rodaSweepMath';
+import { resolveTrackStepsForMeasure } from '../../circle-sequencer/rodaDiscreteStepState';
 import { findSameHandLookahead } from '../alfaiaLookaheadHelper';
 import { resolveAoVivoMeasureAndLookahead } from '../aoVivoMeasureLookahead';
 import { findCaixaSameHandLookahead } from '../caixaSameHandLookahead';

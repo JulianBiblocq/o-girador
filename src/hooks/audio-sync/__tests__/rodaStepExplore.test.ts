@@ -4,7 +4,7 @@ import { clearFreeze, frozenPlaybackState } from '../frozenPlaybackState';
 import { resetLiveVariationLookahead } from '../liveVariationLookaheadEngine';
 import { stepExploreRoda, RodaStepExploreContext } from '../rodaStepExplorer';
 import { subscribeToTick, unsubscribeFromTick } from '../audioSyncTypes';
-import { computeContinuousSweepRatio } from '../../../components/circle-sequencer/rodaSweepMath';
+import { computeDiscreteSweepFrontP } from '../../../components/circle-sequencer/rodaDiscreteStepState';
 import { resetStepExploreThrottle, tryHandleRodaStepExploreKeyDown } from '../../keyboard-shortcuts/rodaStepExploreGuard';
 import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { useTransportStore } from '../../../stores/useTransportStore';
@@ -104,9 +104,9 @@ describe('Mission 2 — Exploration pas-à-pas (← / →) Roda, Balai +180°, A
     stepExploreRoda('prev', ctx);
     expect(frozenPlaybackState.measure).toBe(3);
     expect(frozenPlaybackState.step).toBe(15);
-    expect(computeContinuousSweepRatio(true, frozenPlaybackState.progress, 'sweep6h', 3, 0)).toBeCloseTo(15 / 16 - 0.5, 5);
+    expect(computeDiscreteSweepFrontP(true, frozenPlaybackState.progress, 'sweep6h', 3, 0)).toBeCloseTo(15 / 16 - 0.5, 5);
     stepExploreRoda('next', ctx); // → refranchit 12h vers M0 (4/4, step = 0) -> traîne du balai à 6h (0.5)
-    expect(computeContinuousSweepRatio(true, frozenPlaybackState.progress, 'sweep6h', 0, 1)).toBeCloseTo(0.5, 5);
+    expect(computeDiscreteSweepFrontP(true, frozenPlaybackState.progress, 'sweep6h', 0, 1)).toBeCloseTo(0.5, 5);
   });
 
   it('garde la piste muette en Tocar Junto mais émet le tick isStepPreview, et verrouille la barrière clavier + throttle 95 ms', () => {

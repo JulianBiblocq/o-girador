@@ -125,8 +125,8 @@ export function endPerfFrame(): void {
   const el = ensureHudElement();
   if (el) {
     el.textContent =
-      `[LOT1-PLL] FPS:${fps}/${hz}Hz | p50/p95/max:${p50.toFixed(1)}/${p95.toFixed(1)}/${maxMs.toFixed(1)}ms` +
+      `[LOT2-ATLAS] FPS:${fps}/${hz}Hz | p50/p95/max:${p50.toFixed(1)}/${p95.toFixed(1)}/${maxMs.toFixed(1)}ms` +
       ` | Jank>20:${jankOver20Count} | PLL(${lastPllMode}):${lastPllErrMs >= 0 ? '+' : ''}${lastPllErrMs.toFixed(1)}ms` +
-      ` | Δθ:${lastRotorDeltaDeg.toFixed(3)}° | Draw:${shownDraws} DOM:${shownDomWrites}`;
+      ` | Δθ:${lastRotorDeltaDeg.toFixed(3)}° | Draws/f:${shownDraws} DOM:${shownDomWrites}`;
   }
 }

@@ -4,6 +4,7 @@ import { useSequencerStore } from '../../stores/useSequencerStore';
 import { CircleInfoBadges } from './CircleInfoBadges';
 import { CircleCenterOverlay } from './CircleCenterOverlay';
 import { CircleDrumstickOverlay } from './CircleDrumstickOverlay';
+import { CircleHitAndHaloOverlay } from './CircleHitAndHaloOverlay';
 import { CircleSweepBroomOverlay } from './CircleSweepBroomOverlay';
 import { CircleVocalToolbar } from './CircleVocalToolbar';
 import { AoVivoOverlay } from '../AoVivoOverlay';
@@ -17,7 +18,8 @@ interface CircleSequencerViewProps {
 export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state }) => {
   const {
     isActive, lang, timeSig, activeBpm, activeVol,
-    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef, visibleTrackCount,
+    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs, visibleTrackCount,
     centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef,
     isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
     handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile,
@@ -52,7 +54,7 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
           className="relative aspect-square shrink-0 flex items-center justify-center"
           style={{ width: 'min(100cqw, 100cqh)', height: 'min(100cqw, 100cqh)', maxWidth: '100%', maxHeight: '100%' }}
         >
-          {/* z-0 : Peau d'Alfaia statique, cerclages, anneaux pointillés et noms à 12h */}
+          {/* z-0 : Peau d'Alfaia statique, cerclages, anneaux pointillés et noms à 12h (0 FPS en lecture) */}
           <canvas
             ref={bgCanvasRef}
             width={isMobile ? 600 : 1200}
@@ -64,7 +66,7 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
           {/* z-[1] : Balai Xilogravura +180° au ras de la peau (sous les pastilles, synchronisé à 0.000° sur la baguette) */}
           <CircleSweepBroomOverlay broomGroupRef={broomGroupRef} />
 
-          {/* z-[2] : Pastilles rythmiques et halo métronomique (au-dessus du balai, sous la baguette) */}
+          {/* z-[2] : Pastilles rythmiques discrètes depuis l'Atlas 2048×2048 (zéro clip, 0.00 ms/frame hors changement de pas) */}
           <canvas
             ref={canvasRef}
             data-tour-id="roda-canvas"
@@ -76,6 +78,12 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
             style={{ touchAction: 'none' }}
             role="application"
             aria-label={lang === 'pt' ? 'Roda de maracatu — sequenciador circular' : 'Roda de maracatu — séquenceur circulaire'}
+          />
+
+          {/* z-[3] : Halo métronomique et léger pulse d'impact GPU (zéro pollution de stepsCanvas) */}
+          <CircleHitAndHaloOverlay
+            haloGroupRef={haloGroupRef} haloOuterRef={haloOuterRef}
+            haloInnerRef={haloInnerRef} hitSlotRefs={hitSlotRefs}
           />
 
           {/* z-[5] : Baguette vectorielle GPU (au-dessus des pastilles, sous le médaillon central) */}

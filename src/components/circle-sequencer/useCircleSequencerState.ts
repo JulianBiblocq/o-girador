@@ -67,7 +67,9 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
   useEffect(() => { setPedagogyTarget(null); }, [isActive, visibleIdsKey]);
 
   const {
-    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef, measureDisplayRef, centerOverlayRef, centerAfficheurRef,
+    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs,
+    measureDisplayRef, centerOverlayRef, centerAfficheurRef,
     centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef, lastOverlayTextRef, frozenStickAngleRef, lastOverlayStateRef,
   } = useOverlayRefs();
 
@@ -112,6 +114,7 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
 
   const requestRodaRedraw = useCirclePlayheadRaf(
     bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    { haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs },
     isActive, stateRef, livePlaybackRef, frozenStickAngleRef,
     pendingTargetMeasureRef, getLiveActivePatternId, sequencer.activeVariationsRef
   );
@@ -132,7 +135,8 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
     isActive, isPlaying, lang, timeSig, activeBpm, activeVol, totalMeasures, currentMeasure,
     displayMeasure, displayTotal, expandedRef, pendingTargetMeasure, setPendingTargetMeasure,
     pendingTargetMeasureRef, pendingTargetExpandedIndex, setPendingTargetExpandedIndex,
-    pendingTargetExpandedIndexRef, bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef, visibleTrackCount,
+    pendingTargetExpandedIndexRef, bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs, visibleTrackCount,
     measureDisplayRef, centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef,
     centerOverlayTextRef, isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
     onNavigateMeasure, handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile: props.isMobile ?? false,

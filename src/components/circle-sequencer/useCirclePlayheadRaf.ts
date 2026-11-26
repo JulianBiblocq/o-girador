@@ -8,12 +8,12 @@ import { isDetailEditorOpen } from '../controls/vuMeterTicker';
 import { attachRodaIdleDirtyListeners } from './attachRodaIdleDirtyListeners';
 import { LivePlaybackState } from './circleSequencerTypes';
 import { createMetronomeHaloState } from './drawMetronomeHalo';
-import { executePaintRodaFrame, resolveCanvasTargetPx, RodaFrameRuntime } from './paintRodaFrameStep';
+import { executePaintRodaFrame, resolveCanvasTargetPx, RodaFrameRuntime, RodaHitDomRefs } from './paintRodaFrameStep';
 import { createKaraokeLayerCache, invalidateKaraokeLayerCache } from './rodaKaraokeLayer';
-import { createRodaMeasureLayerPool, disposeRodaMeasureLayerPool, invalidateRodaMeasureLayerPool } from './rodaMeasureLayerCache';
-import { cancelPendingRodaSpritePrewarm } from './rodaSpritePrewarmer';
+import { createRodaStepsCanvasState, invalidateRodaStepsCanvasState } from './rodaStepsCanvasPainter';
 import { clearRodaToadaTrackCache } from './rodaToadaTrackCache';
 import { clearRodaTrackFrameCache } from './rodaTrackFrameCache';
+import { createRodaHitDomCache } from './syncRodaHitAndHaloDom';
 import { syncRodaTwinRotor } from './syncRodaTwinRotor';
 import { useThemeColors } from './useThemeColors';
 
@@ -23,6 +23,7 @@ export function useCirclePlayheadRaf(
   karaokeCanvasRef: React.RefObject<HTMLCanvasElement | null>,
   needleGroupRef: React.RefObject<HTMLDivElement | null>,
   broomGroupRef: React.RefObject<HTMLDivElement | null>,
+  hitDomRefs: RodaHitDomRefs,
   isActive: boolean,
   stateRef: React.MutableRefObject<any>,
   livePlaybackRef: React.MutableRefObject<LivePlaybackState>,
@@ -47,19 +48,20 @@ export function useCirclePlayheadRaf(
     const initPx = resolveCanvasTargetPx(Boolean(stateRef.current.isMobile));
     const fallbackBgCanvas = document.createElement('canvas');
     fallbackBgCanvas.width = initPx; fallbackBgCanvas.height = initPx;
-    const measurePool = createRodaMeasureLayerPool(initPx);
+    const stepsState = createRodaStepsCanvasState();
     let idleRafId: number | null = null;
 
     const clearStepCaches = () => {
       clearRodaTrackFrameCache();
       clearRodaToadaTrackCache();
-      invalidateRodaMeasureLayerPool(measurePool);
+      invalidateRodaStepsCanvasState(stepsState);
     };
 
     const rt: RodaFrameRuntime = {
       canvas, ctx, bgCanvasRef, fallbackBgCanvas, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+      hitDomRefs, hitDomCache: createRodaHitDomCache(),
       frozenStickAngleRef, rotorCache: { lastTransform: '', lastBroomVisible: false },
-      measurePool, haloState: createMetronomeHaloState(), karaokeCache: createKaraokeLayerCache(),
+      stepsState, haloState: createMetronomeHaloState(), karaokeCache: createKaraokeLayerCache(),
       isBgCached: false, lastBgSig: '', lastVisSig: '',
       stateRef, livePlaybackRef, pendingTargetMeasureRef, themeRef,
       getLiveActivePatternId, activeVariationsRef, clearStepCaches, scheduleIdleRedraw: () => {},
@@ -115,8 +117,7 @@ export function useCirclePlayheadRaf(
 
     return () => {
       if (idleRafId !== null) cancelAnimationFrame(idleRafId);
-      detach(); cancelPendingRodaSpritePrewarm();
-      disposeRodaMeasureLayerPool(measurePool);
+      detach();
       fallbackBgCanvas.width = 0; fallbackBgCanvas.height = 0;
     };
   }, []);

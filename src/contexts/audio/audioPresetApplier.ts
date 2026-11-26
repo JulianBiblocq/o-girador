@@ -11,8 +11,6 @@ import { restoreMasterFxFromPreset } from './audioMasterFxRestorer';
 import { restorePresetLoopState } from './audioPresetLoopRestorer';
 import { resolvePresetVocalTransposeSteps, restorePresetAutomationsAndVocal, restorePresetVigilancePoints } from './presetSerializationHelpers';
 import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayloadBuilder';
-import { resolveOrderedVisibleRodaTracks } from '../../components/circle-sequencer/resolveVisibleRodaTracks';
-import { scheduleIdleRodaSpritePrewarm } from '../../components/circle-sequencer/rodaSpritePrewarmer';
 
 export async function executeApplyPreset(
   rawPreset: any, sequencer: any, audioSync: any,
@@ -128,7 +126,5 @@ export async function executeApplyPreset(
 
   sequencer.measureCountRef.current = 0; sequencer.tracksRef.current = loadedTracks;
   invalidateAudioParamsCache(); markAutosaveBaselineClean();
-  const stAfter = useSequencerStore.getState();
-  scheduleIdleRodaSpritePrewarm(resolveOrderedVisibleRodaTracks(loadedTracks, { showLinkedTracksOnRoda: stAfter.showLinkedTracksOnRoda }, finalRodaOrder), loadedTracks, Boolean(stAfter.isLeftHanded), defaultTimeSig, loadedTimeSigs as any);
   audioSync.setCurrentMeasure(0); audioSync.setIsLoading(false);
 }
