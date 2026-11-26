@@ -51,6 +51,10 @@ export function computeMeasureGridSteps(rawSig: string, tracks?: any[], measureI
         const s = Math.max(1, res[b] || geom.defaultSubdivisions);
         subLcm = Math.min(24, (subLcm * s) / gcd(subLcm, s));
       }
+      if (typeof pat.steps === 'number' && pat.steps > geom.beatsCount && pat.steps % geom.beatsCount === 0) {
+        const ps = pat.steps / geom.beatsCount;
+        subLcm = Math.min(24, (subLcm * ps) / gcd(subLcm, ps));
+      }
     }
   }
   return Math.max(geom.defaultSteps, Math.min(geom.maxTicks, geom.beatsCount * subLcm));

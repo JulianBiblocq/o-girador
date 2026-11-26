@@ -14,7 +14,7 @@ import { GongueLabTabId } from './AoVivoGongueLabSliders';
 import { MineiroLabTabId } from './AoVivoMineiroLabSliders';
 import { AlfaiaLabTabId } from './AoVivoSticksLabSliders';
 import { TimbalLabTabId } from './AoVivoTimbalLabSliders';
-import { TesterFamily } from './aoVivoStrokeTester';
+import type { TesterFamily } from './aoVivoTesterCatalog';
 
 export interface LabTabSetters {
   setIsGlobalMobTab: (v: boolean) => void;
@@ -63,6 +63,16 @@ export function routeLabTabForStroke(labFam: TesterFamily, s: string, tabs: LabT
   else if (['R', 'F'].includes(up) && labFam === 'caixa') { tabs.setIsGlobalMobTab(false); tabs.setCaixaTab('rufada'); }
   else if ((up === 'S' || up === 'V') && labFam === 'agbe') { tabs.setIsGlobalMobTab(false); tabs.setAgbeTab('salto_volta'); }
   else if ((up === 'T' || up === 'L') && labFam === 'mineiro') { tabs.setIsGlobalMobTab(false); tabs.setMineiroTab('pull_lado'); }
+}
+
+let labConfigEpoch = 0;
+let epochSubscribed = false;
+export function getAoVivoLabConfigEpoch(): number {
+  if (!epochSubscribed) {
+    epochSubscribed = true;
+    subscribeAllAoVivoLabConfigs(() => { labConfigEpoch++; });
+  }
+  return labConfigEpoch;
 }
 
 export function subscribeAllAoVivoLabConfigs(cb: () => void): () => void {

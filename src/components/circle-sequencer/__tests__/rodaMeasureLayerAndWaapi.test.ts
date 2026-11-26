@@ -1,6 +1,5 @@
 // @ts-ignore
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTrackedElementAnimation, getTrackedSlotCount, trackElementAnimation } from '../../../audio/animations/waapiAnimTracker';
 import { resetVisualAudioPll, sampleVisualAudioClock } from '../../../audio/clock/audioVsyncPll';
 import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { getTrackRadius } from '../circleGeometry';
@@ -126,9 +125,5 @@ describe('Lot 2 — xiloTextureAtlas 2048×2048 (Epoch Reset) & stepsCanvas Zér
     expect(needleEl.animate).toHaveBeenCalledTimes(1);
     expect(nAnim.startTime).toBeCloseTo(500, 1);
     expect(bAnim.startTime).toBe(nAnim.startTime);
-
-    const el = { style: { transform: 'INIT', opacity: '1' } } as unknown as Element, a1 = makeMockAnim('a1'), a2 = makeMockAnim('a2');
-    trackElementAnimation(el, a1, { finalTransform: 'R1' }); trackElementAnimation(el, a2, { isQueued: true, delayMs: 40, finalTransform: 'R2' });
-    expect(getTrackedSlotCount(el)).toBe(2); (a1.onfinish as any)?.(); expect(getTrackedElementAnimation(el)).toBe(a2);
   });
 });

@@ -1,12 +1,7 @@
 /**
- * alfaiaMuffleReleaseHelper.ts — Verrou impératif & Lookahead inter-mains Abafado (A/a) Alfaia (< 120L, zéro `getAnimations()`).
+ * alfaiaMuffleReleaseHelper.ts — Lookahead inter-mains Abafado (A/a) Alfaia pur (< 65 L).
  */
-import React from 'react';
-import { getAlfaiaAbafadoPoseTransform } from '../../audio/animations/alfaiaAbafadoKinematics';
-import { AlfaiaSecondaryStickFamily, CONFIG_ALFAIA_STICKS, getProfileScale } from '../../audio/animations/alfaiaStickConfig';
 import { sumLookaheadDurationMs } from '../../audio/animations/aoVivoBallisticMath';
-import { buildTuckedLowTransform, getHandMemory, setHandMemory } from '../../audio/animations/handTransitionEngine';
-import { runClockSyncedWaapi } from './aoVivoWaapiClockSync';
 
 export const isMufflingStickRef: { current: boolean } = { current: false };
 
@@ -53,8 +48,7 @@ export function findAlfaiaCrossHandLookahead(
   for (let offset = 1; offset <= maxScan; offset++) {
     const nextIdx = currentStep + offset;
     if (nextIdx >= len) break;
-    const raw = activePlayingSteps[nextIdx];
-    const tokens = extractStepTokens(raw);
+    const raw = activePlayingSteps[nextIdx], tokens = extractStepTokens(raw);
     for (let i = 0; i < tokens.length; i++) {
       const tok = tokens[i];
       if (!isActiveStrokeToken(tok)) continue;
@@ -66,47 +60,6 @@ export function findAlfaiaCrossHandLookahead(
     }
   }
   return { msUntilNextAnyHand: null, nextIsOtherHand: false };
-}
-
-export function releaseMufflingStickImmediately(
-  secStickEl: SVGSVGElement | null,
-  secAnimRef: React.MutableRefObject<Animation | null>,
-  isLeftSide: boolean,
-  fam: AlfaiaSecondaryStickFamily,
-  releaseDurationMs = 65,
-  deltaMs = 0
-): void {
-  isMufflingStickRef.current = false;
-  if (!secStickEl) return;
-  const c = CONFIG_ALFAIA_STICKS, profScale = getProfileScale(fam);
-  const mem = getHandMemory(isLeftSide);
-  const fromTr = mem.transform || getAlfaiaAbafadoPoseTransform(isLeftSide, fam);
-  const lowTr = buildTuckedLowTransform(isLeftSide, profScale, c.transitions);
-  const dur = Math.max(40, Math.min(90, Math.round(releaseDurationMs / c.speedMultiplier)));
-
-  setHandMemory(isLeftSide, 'low_tucked', lowTr);
-  runClockSyncedWaapi({
-    el: secStickEl,
-    keyframes: [{ transform: fromTr, offset: 0, easing: 'ease-out' }, { transform: lowTr, offset: 1 }],
-    durationMs: dur, deltaMs, animRef: secAnimRef,
-  });
-
-  const tipEl = secStickEl.querySelector('[data-bacalhau-tip]') as SVGGElement | null;
-  if (tipEl && fam === 'bacalhau') {
-    runClockSyncedWaapi({ el: tipEl, keyframes: [{ transform: 'rotateZ(0deg) skewX(0deg) scaleX(1)', offset: 1 }], durationMs: dur, deltaMs });
-  }
-  const shadowEl = secStickEl.querySelector('[data-stick-shadow]') as SVGGElement | null;
-  if (shadowEl) {
-    const inSign = isLeftSide ? 1 : -1, lowAirY = -Math.round(c.shadowDepthPx * 0.5), lowOp = +(c.shadowOpacity * 0.72).toFixed(2);
-    runClockSyncedWaapi({
-      el: shadowEl,
-      keyframes: [
-        { transform: 'translate(0px, 0px) scale(1)', opacity: c.shadowOpacity, offset: 0, easing: 'ease-out' },
-        { transform: `translate(${inSign * 4}px, ${lowAirY}px) scale(0.92)`, opacity: lowOp, offset: 1 },
-      ],
-      durationMs: dur, deltaMs,
-    });
-  }
 }
 
 export function resetAlfaiaMuffleState(): void {

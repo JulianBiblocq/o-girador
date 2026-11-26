@@ -63,14 +63,16 @@ export const AoVivoSticksLabBar: React.FC<{ instId: string }> = ({ instId }) => 
 
   useEffect(() => {
     if (!isLooping || !labVisible) return;
+    const spd = getLabActiveConfig(labFam).speedMultiplier || 1;
+    const seqMs = Math.round(260 / spd), singleMs = Math.round(520 / spd);
     const seq = TESTER_SEQUENCES[labFam].find((q) => q.id === activeSeqId);
     if (seq) {
-      seqStepRef.current = 0; triggerSequenceStep(labFam, seq.steps, seqStepRef.current++, 260);
-      const id = setInterval(() => triggerSequenceStep(labFam, seq.steps, seqStepRef.current++, 260), 260);
+      seqStepRef.current = 0; triggerSequenceStep(labFam, seq.steps, seqStepRef.current++, seqMs);
+      const id = setInterval(() => triggerSequenceStep(labFam, seq.steps, seqStepRef.current++, seqMs), seqMs);
       return () => clearInterval(id);
     }
     triggerSingleTestStroke(labFam, testStroke);
-    const id = setInterval(() => triggerSingleTestStroke(labFam, testStroke), 520);
+    const id = setInterval(() => triggerSingleTestStroke(labFam, testStroke), singleMs);
     return () => clearInterval(id);
   }, [isLooping, labVisible, labFam, testStroke, activeSeqId]);
 

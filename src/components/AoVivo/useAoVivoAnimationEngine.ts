@@ -1,21 +1,25 @@
-import { useEffect, useRef } from 'react';
+/**
+ * useAoVivoAnimationEngine.ts — Moteur analytique `Ao Vivo` calé sur `MeasureTimeline` (`0` WAAPI, `0` lookahead 48 Hz, < 120 L).
+ */
+import React, { useEffect, useRef } from 'react';
 import { CONFIG_ALFAIA_STICKS } from '../../audio/animations/alfaiaStickConfig';
-import { isBarulhoRollActive, resetBarulhoRollState } from '../../audio/animations/barulhoRollPlanner';
-import { MineiroPole } from '../../audio/animationGenerators';
-import { subscribeToLookaheadTick, unsubscribeFromLookaheadTick } from '../../audio/visualTickBuffer';
+import { evaluateAndApplyAoVivoPose } from '../../audio/animations/aoVivoPoseEvaluator';
+import {
+  getLockedVisualDelaySec, subscribeToVisualFrame, unsubscribeFromVisualFrame, VisualTimelineCursor,
+} from '../../audio/visualTickBuffer';
 import { useSequencer } from '../../contexts/SequencerContext';
 import { subscribeToTick, unsubscribeFromTick } from '../../hooks/useAudioSync';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getPhysicalStepFromRatio } from '../circle-sequencer/measurePatternHelpers';
 import { computeAoVivoHitLeadMs } from './aoVivoHitTiming';
-import { cancelAllAoVivoElementSlots, pauseAoVivoAnimations, prepareAoVivoForStepPreview, resumeAoVivoAnimations } from './aoVivoFreezeHelper';
-import { AoVivoBarCacheEntry, resolveCachedAoVivoBarForTick } from './aoVivoMeasureBarCache';
+import { AoVivoTimelineCache, resolveCachedAoVivoTimeline } from './aoVivoHitTable';
+import { resolveAoVivoMeasureBarData } from './aoVivoMeasureLookahead';
+import { stopAoVivoPreviewRunner, triggerAoVivoPreviewSteps } from './aoVivoPreviewRunner';
 import { resetAoVivoRestPosition } from './aoVivoReset';
 import { cancelAoVivoShockwave } from './AoVivoShockwave';
+import { createAoVivoDomWriteCache } from './aoVivoTimelineTypes';
 import { AoVivoResolvedFamily } from './resolveAoVivoFamily';
-import { resolveAoVivoStepPhaseAndAnchor } from './aoVivoStepPhaseHelper';
-import { dispatchAoVivoStepStrokes } from './aoVivoStrokeDispatcher';
 
 export { computeAoVivoHitLeadMs };
 
@@ -31,103 +35,74 @@ export function useAoVivoAnimationEngine(
   const isPreRolling = useSequencerStore((state) => state.isPreRolling);
   const { activeVariationsRef } = useSequencer();
   const leftAnimRef = useRef<Animation | null>(null), rightAnimRef = useRef<Animation | null>(null);
-  const gongueAnimRef = useRef<Animation | null>(null), agbeAnimRef = useRef<Animation | null>(null), mineiroAnimRef = useRef<Animation | null>(null);
-  const allAnimRefs = [leftAnimRef, rightAnimRef, gongueAnimRef, agbeAnimRef, mineiroAnimRef];
-  const mineiroPoleRef = useRef<MineiroPole>('backWeak');
-  const lastDispatchedKeyRef = useRef<string>('');
-  const isInSilentMeasureRef = useRef<boolean>(false);
-  const barCacheRef = useRef<AoVivoBarCacheEntry | null>(null);
-
+  const timelineCacheRef = useRef<AoVivoTimelineCache | null>(null);
+  const domCacheRef = useRef(createAoVivoDomWriteCache());
   const livePropsRef = useRef({ activeAoVivoTrackId, isLeftHanded, activeTrack, family, isSyntheticPreview, isPreRolling });
   livePropsRef.current = { activeAoVivoTrackId, isLeftHanded, activeTrack, family, isSyntheticPreview, isPreRolling };
   const prevIdentityRef = useRef<string | null>(null);
   const leftStickMode = CONFIG_ALFAIA_STICKS.leftStickMode;
-  const getRootEls = () => [leftStickRef.current, rightStickRef.current, gongueStickRef.current, mineiroStickRef.current, agbeWholeRef.current];
+
+  const getDomRefs = () => ({
+    leftStickEl: leftStickRef.current, rightStickEl: rightStickRef.current,
+    mineiroStickEl: mineiroStickRef.current, agbeWholeEl: agbeWholeRef.current,
+    gongueStickEl: gongueStickRef.current, haloEl: haloRef.current, geometry: geometryRef.current,
+  });
 
   const resetEngineToRest = () => {
-    resetBarulhoRollState(); barCacheRef.current = null;
-    lastDispatchedKeyRef.current = ''; isInSilentMeasureRef.current = false;
-    cancelAllAoVivoElementSlots(getRootEls());
-    allAnimRefs.forEach((r) => { try { r.current?.cancel(); } catch (_) {} r.current = null; });
+    stopAoVivoPreviewRunner();
+    timelineCacheRef.current = null;
+    domCacheRef.current = createAoVivoDomWriteCache();
     cancelAoVivoShockwave(haloRef.current);
     const p = livePropsRef.current;
     resetAoVivoRestPosition(p.family ?? undefined, p.isLeftHanded, leftStickRef, rightStickRef, gongueStickRef, mineiroStickRef, agbeWholeRef, p.activeTrack);
   };
 
   useEffect(() => {
-    const onResume = () => resumeAoVivoAnimations(allAnimRefs, haloRef.current, getRootEls());
     window.addEventListener('o-girador-playback-stopped', resetEngineToRest);
-    window.addEventListener('o-girador-playback-resumed', onResume);
-    return () => {
-      window.removeEventListener('o-girador-playback-stopped', resetEngineToRest);
-      window.removeEventListener('o-girador-playback-resumed', onResume);
-    };
+    return () => window.removeEventListener('o-girador-playback-stopped', resetEngineToRest);
   }, [leftStickRef, rightStickRef, gongueStickRef, mineiroStickRef, agbeWholeRef, haloRef]);
 
   useEffect(() => {
     const identityKey = `${String(activeAoVivoTrackId ?? '')}|${family ?? ''}|${isLeftHanded ? 'L' : 'R'}|${leftStickMode}`;
-    const identityChanged = prevIdentityRef.current !== identityKey;
+    const changed = prevIdentityRef.current !== identityKey;
     prevIdentityRef.current = identityKey;
-    if (isPreRolling || !useSequencerStore.getState().isPlaying || identityChanged) resetEngineToRest();
+    if (isPreRolling || !useSequencerStore.getState().isPlaying || changed) resetEngineToRest();
   }, [activeAoVivoTrackId, family, isLeftHanded, leftStickMode, isPreRolling]);
 
   useEffect(() => {
-    const processStrokeEvent = (detail: any, isFromLookahead: boolean) => {
-      const { step, measure, maxTicks, ratio = step / maxTicks, isStepPreview } = detail;
-      const p = livePropsRef.current;
-      if (!isFromLookahead) {
-        if (detail.isPaused && !isStepPreview && step >= 0) { pauseAoVivoAnimations(allAnimRefs, haloRef.current, getRootEls()); return; }
-        if (p.isPreRolling || Boolean(detail.isPreRoll) || step < 0 || detail.isNavigation) { resetEngineToRest(); return; }
-        if (!isStepPreview) return;
-      } else if (p.isPreRolling || Boolean(detail.isPreRoll) || step < 0) return;
-      if (!p.family || p.isSyntheticPreview || !p.activeTrack) { lastDispatchedKeyRef.current = ''; return; }
-
-      const state = useSequencerStore.getState(), trState = useTransportStore.getState();
-      const soloPlayId = trState.soloPatternPlayId ?? null, measureSeqId = isStepPreview ? undefined : detail.measureSeqId;
-      const bar = resolveCachedAoVivoBarForTick({
-        cacheRef: barCacheRef, activeTrack: p.activeTrack, family: p.family, measure, measureSeqId,
-        soloPlayId, soloVarId: trState.soloPatternVariationId ?? null, isStepPreview: Boolean(isStepPreview),
-        varMap: activeVariationsRef?.current, state,
+    const onVisualFrame = (visCtxSec: number, cursor?: VisualTimelineCursor | null) => {
+      const p = livePropsRef.current, st = useSequencerStore.getState();
+      if (!st.isPlaying || p.isPreRolling || !cursor?.valid || cursor.isPreRoll || !p.family || p.isSyntheticPreview || !p.activeTrack) return;
+      stopAoVivoPreviewRunner();
+      const timeline = resolveCachedAoVivoTimeline({
+        cacheRef: timelineCacheRef, cursor, activeTrack: p.activeTrack, family: p.family,
+        isLeftHanded: p.isLeftHanded, varMap: activeVariationsRef?.current, state: st,
       });
+      if (!timeline) return;
+      const audibleSec = Math.max(0, visCtxSec - getLockedVisualDelaySec());
+      evaluateAndApplyAoVivoPose(audibleSec, timeline, getDomRefs(), domCacheRef.current);
+    };
 
-      if (!bar || !bar.pattern || !bar.effectivePattern) {
-        lastDispatchedKeyRef.current = '';
-        if (bar && (!isInSilentMeasureRef.current || isBarulhoRollActive())) {
-          isInSilentMeasureRef.current = true;
-          cancelAllAoVivoElementSlots(getRootEls()); cancelAoVivoShockwave(haloRef.current);
-          resetAoVivoRestPosition(p.family, p.isLeftHanded, leftStickRef, rightStickRef, gongueStickRef, mineiroStickRef, agbeWholeRef, p.activeTrack);
-        }
-        return;
-      }
-      isInSilentMeasureRef.current = false;
-
-      const stepInMeasure = Math.max(0, getPhysicalStepFromRatio(ratio, bar.effectivePattern, bar.stepsPerMeasure, bar.beatsCount, bar.beatRes));
-      const targetStep = bar.stepOffset + stepInMeasure, rawVal = bar.currSlice[stepInMeasure];
-      const { subPhase, stepAnchorDrawSec, stepAnchorAudioSec } = resolveAoVivoStepPhaseAndAnchor(detail, bar, stepInMeasure, rawVal, ratio, Boolean(isStepPreview));
-      const dispatchKey = `${measureSeqId ?? 0}:${measure}:${targetStep}:${subPhase}:${bar.pattern.id}`;
-      if (!isStepPreview && dispatchKey === lastDispatchedKeyRef.current) return;
-      lastDispatchedKeyRef.current = dispatchKey;
-
-      if (isStepPreview) prepareAoVivoForStepPreview(allAnimRefs, haloRef.current, p.family, p.isLeftHanded, p.activeTrack, rawVal, leftStickRef.current, rightStickRef.current, leftAnimRef, rightAnimRef);
-      if ((!rawVal || rawVal === '-' || rawVal === '0' || rawVal === 0) && !isBarulhoRollActive(p.family)) return;
-
-      dispatchAoVivoStepStrokes({
-        detail, rawVal, subPhase, stepAnchorDrawSec, stepAnchorAudioSec, family: p.family, activeTrack: p.activeTrack, concreteTrack: bar.concreteTrack,
-        effectivePattern: bar.effectivePattern, effectiveMicrotimings: bar.effectiveMicrotimings, currentSig: bar.currentSig,
-        isLeftHanded: p.isLeftHanded, isStepPreview: Boolean(isStepPreview),
-        lookaheadSteps: bar.lookaheadSteps, lookaheadDurationsMs: bar.lookaheadDurationsMs,
-        stepInMeasure, targetStep, stepDurationMs: bar.currStepDursMs[stepInMeasure] ?? 150, geometry: geometryRef.current,
-        leftStickEl: leftStickRef.current, rightStickEl: rightStickRef.current,
-        mineiroStickEl: mineiroStickRef.current, agbeWholeEl: agbeWholeRef.current,
-        gongueStickEl: gongueStickRef.current, haloEl: haloRef.current,
-        leftAnimRef, rightAnimRef, mineiroAnimRef, agbeAnimRef, gongueAnimRef, mineiroPoleRef,
+    const onDiscreteTick = (d: any) => {
+      const p = livePropsRef.current;
+      if (d.step < 0 || d.isNavigation || Boolean(d.isPreRoll)) { if (!useSequencerStore.getState().isPlaying) resetEngineToRest(); return; }
+      if (!d.isStepPreview || !p.family || p.isSyntheticPreview || !p.activeTrack) return;
+      const st = useSequencerStore.getState(), soloId = useTransportStore.getState().soloPatternPlayId ?? null;
+      const bar = resolveAoVivoMeasureBarData({ activeTrack: p.activeTrack, allTracks: st.tracks, measure: d.measure ?? 0, soloPlayId: soloId, varMap: activeVariationsRef?.current, state: st });
+      if (!bar.pattern || !bar.effectivePattern) return;
+      const ratio = d.ratio ?? (d.maxTicks > 0 ? d.step / d.maxTicks : 0);
+      const stepInM = Math.max(0, getPhysicalStepFromRatio(ratio, bar.effectivePattern, bar.stepsPerMeasure, bar.beatsCount, bar.beatRes));
+      const rawVal = bar.currSlice[stepInM], nextVal = bar.lookaheadSteps[stepInM + 1] ?? 0;
+      if (!rawVal || rawVal === 0 || rawVal === '0' || rawVal === '-') { resetEngineToRest(); return; }
+      triggerAoVivoPreviewSteps({
+        family: p.family, activeTrack: p.activeTrack, isLeftHanded: p.isLeftHanded,
+        steps: [rawVal, nextVal], stepDurMs: bar.currStepDursMs[stepInM] ?? 180, getRefs: getDomRefs,
       });
     };
 
-    const onSyncTick = (d: any) => processStrokeEvent(d, false);
-    const onLookaheadTick = (d: any) => processStrokeEvent(d, true);
-    subscribeToTick(onSyncTick); subscribeToLookaheadTick(onLookaheadTick);
-    return () => { unsubscribeFromTick(onSyncTick); unsubscribeFromLookaheadTick(onLookaheadTick); };
+    subscribeToVisualFrame(onVisualFrame);
+    subscribeToTick(onDiscreteTick);
+    return () => { unsubscribeFromVisualFrame(onVisualFrame); unsubscribeFromTick(onDiscreteTick); stopAoVivoPreviewRunner(); };
   }, [geometryRef, leftStickRef, rightStickRef, mineiroStickRef, agbeWholeRef, gongueStickRef, haloRef, activeVariationsRef]);
 
   return { leftAnimRef, rightAnimRef };

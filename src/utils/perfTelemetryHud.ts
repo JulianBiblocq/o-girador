@@ -8,7 +8,7 @@ const dtRing = new Float64Array(SAMPLE_WINDOW);
 const jsRing = new Float64Array(SAMPLE_WINDOW);
 const sortScratch = new Float64Array(SAMPLE_WINDOW);
 
-let hudTag = '[LOT2-BIS]';
+let hudTag = '[LOT3-AOVIVO]';
 let hudEnabled =
   typeof window !== 'undefined' &&
   typeof window.location?.search === 'string' &&

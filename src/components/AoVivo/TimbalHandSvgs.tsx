@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CONFIG_TIMBAL_HANDS, getTimbalHandRestTransform, getTimbalShadowRestTransform, subscribeTimbalHandsConfig } from '../../audio/animations/timbalKinematics';
-import { cancelTrackedElementAnimation } from '../../audio/animations/waapiAnimTracker';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 export interface TimbalHandSvgProps { side: 'left' | 'right'; style?: React.CSSProperties; className?: string; }
 
@@ -41,7 +41,6 @@ export function applyTimbalSlapBiomechanics(handEl: SVGSVGElement | null, isSlap
   }
   for (let i = 0; i < fingers.length; i++) {
     const fEl = fingers[i], mult = Number(fEl.getAttribute('data-finger-mult') || 0);
-    cancelTrackedElementAnimation(fEl);
     fEl.style.transform = `translateY(${+(-mult * lift * 11).toFixed(1)}px) rotate(${+(mult * splay).toFixed(2)}deg)`;
   }
 }
@@ -119,9 +118,9 @@ export const TimbalHandsOverlay: React.FC<{
   const [, setTick] = useState(0);
   useEffect(() => subscribeTimbalHandsConfig(() => {
     setTick((n) => n + 1);
+    if (useSequencerStore.getState().isPlaying) return;
     [leftStickRef.current, rightStickRef.current].forEach((el, idx) => {
       if (!el) return;
-      cancelTrackedElementAnimation(el);
       el.style.transform = getTimbalHandRestTransform(idx === 0);
       applyTimbalSlapBiomechanics(el, CONFIG_TIMBAL_HANDS.posePreview === 'slap');
     });

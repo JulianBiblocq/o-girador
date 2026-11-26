@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { applyServiceWorkerReload } from './swReloadHelper';
 
-export const CURRENT_VERSION = "1.4.17-lab2";
+export const CURRENT_VERSION = "1.4.17-lab3";
 export const HAS_SEEN_UPDATE_KEY = `has_seen_update_${CURRENT_VERSION}`;
 
 interface UseVersionCheckerParams {
