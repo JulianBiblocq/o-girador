@@ -9,6 +9,7 @@ import { getExpandedMeasures } from '../../utils/measureHelpers';
 import { deactivateMultimediaAudioSession } from '../../audio/iosAudioSessionUnlock';
 import { releaseWakeLock } from './wakeLockHelper';
 import { resetLiveVariationLookahead } from './liveVariationLookaheadEngine';
+import { resetAutomationRampMemory } from './audioSyncAutomationRamp';
 import { clearFreeze, frozenPlaybackState } from './frozenPlaybackState';
 import { tickSubscribers } from './audioSyncTypes';
 import { AudioEngine } from '../../AudioEngine';
@@ -82,7 +83,7 @@ export function executeTransportStop(ctx: TransportStopContext, opts?: { resetTo
   useTransportStore.getState().setIsPaused(false);
   try { Tone.Draw?.cancel?.(); } catch (_) {}
   flushVisualBuffers(); purgeVisualTickBuffer(); resetVisualTickBuffer(); setLastAudibleTick(null);
-  clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey();
+  clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey(); resetAutomationRampMemory();
   ctx.hitTriggersRef.current.clear(); ctx.lastPlayedPatternRef.current = {};
   store.resetFirstPassRegistry();
   resetLiveVariationLookahead(ctx.activeVariationsRef);

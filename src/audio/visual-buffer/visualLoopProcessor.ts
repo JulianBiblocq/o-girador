@@ -1,7 +1,7 @@
 import { syncAudibleTickVariationRef } from '../../hooks/audio-sync/liveVariationSnapshotStore';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { detachedWindowManager } from '../../utils/detachedWindowManager';
-import { beginPerfFrame, endPerfFrame, resetPerfJankCounter } from '../../utils/perfTelemetryHud';
+import { beginPerfFrame, endPerfFrame, notifyPerfLoopIdle, resetPerfJankCounter } from '../../utils/perfTelemetryHud';
 import { sampleVisualAudioClock, setVisualPllAudioContext } from '../clock/audioVsyncPll';
 import { resolveVisualCursor, VisualTimelineCursor } from '../clock/measureTimeline';
 import { getLockedVisualDelaySec } from './visualLatencyLock';
@@ -98,13 +98,16 @@ function processVisualLoop(rafNowMs: number): void {
   rafId = null;
   if (!audioContextRef) return;
   beginPerfFrame(rafNowMs);
-  const clock = sampleVisualAudioClock(rafNowMs, audioContextRef, true);
+  const execNowMs = typeof performance !== 'undefined' ? performance.now() : rafNowMs;
+  const clock = sampleVisualAudioClock(rafNowMs, audioContextRef, true, execNowMs);
   const cursor = resolveVisualCursor(clock.audibleSec);
   drainVisualLoopAtTime(clock.visualCtxSec, cursor, clock.audibleSec);
   endPerfFrame();
   const st = useSequencerStore.getState();
   if (st.isPlaying || st.isPreRolling || tickReadIdx !== tickWriteIdx || lookaheadTickReadIdx !== tickWriteIdx) {
     scheduleNextVisualFrame();
+  } else {
+    notifyPerfLoopIdle();
   }
 }
 
@@ -119,5 +122,6 @@ export function startVisualLoop(ctx: AudioContext, _hitTriggersRef?: unknown): v
 export function stopVisualLoop(): void {
   if (rafId !== null) { try { (rafHostWin || window).cancelAnimationFrame(rafId); } catch {} rafId = null; rafHostWin = null; }
   lastEmittedStepKey = '';
+  notifyPerfLoopIdle();
   flushVisualBuffers();
 }

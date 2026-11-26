@@ -70,6 +70,11 @@ export class BusCompressorWorkletProcessor extends BaseWorkletProcessor {
     const gr = processBusCompressorBlock(inL, inR, outL, outR, this.params, this.state, this.sr);
     if (gr > this.accumGrDb) this.accumGrDb = gr;
 
+    if (!this.params.telemetryEnabled) {
+      this.accumGrDb = 0;
+      this.framesSinceTelemetry = 0;
+      return true;
+    }
     this.framesSinceTelemetry += outL.length;
     if (this.framesSinceTelemetry >= BUS_COMP_TELEMETRY_INTERVAL_FRAMES) {
       const value = this.accumGrDb;

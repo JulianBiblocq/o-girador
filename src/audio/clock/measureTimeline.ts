@@ -123,7 +123,7 @@ export function resolveVisualCursor(audibleSec: number): VisualTimelineCursor {
   }
   const p = Math.max(0, Math.min(0.999999, ratio));
   return {
-    valid: true, isPreRoll: s.isPreRoll, seqId: s.seqId, measureIdx: s.measureIdx, nextMeasureIdx: s.nextMeasureIdx,
+    valid: true, isPreRoll: s.isPreRoll, hasRamp: s.hasRamp, seqId: s.seqId, measureIdx: s.measureIdx, nextMeasureIdx: s.nextMeasureIdx,
     hasNextMeasure: s.hasNextMeasure, prevMeasureIdx: s.prevMeasureIdx, hasPrevMeasure: s.prevMeasureIdx !== null,
     currTimeSig: s.currTimeSig, nextTimeSig: s.nextTimeSig, prevTimeSig: s.prevTimeSig, startAudioSec: s.startAudioSec,
     durationSec: s.durationSec, progressRatio: p, stepIdx: Math.min(s.gridSteps - 1, Math.floor(p * s.gridSteps)),

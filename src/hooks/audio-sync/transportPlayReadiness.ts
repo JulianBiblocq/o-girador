@@ -8,6 +8,8 @@ import { safeResumeAudioContext } from '../../audio/audioContextSuspendManager';
 import { extractActiveInstrumentsFromTracks } from '../../audio/engine/activeTrackPreloadExtractor';
 import { prewarmVocalGraphForTracks } from '../../audio/vocal/vocalGraphPrewarmer';
 import { vocalEngineService } from '../../audio/vocalEngineService';
+import { prewarmXiloAtlasForSongSync } from '../../components/circle-sequencer/prewarmXiloAtlasSync';
+import { resolveOrderedVisibleRodaTracks } from '../../components/circle-sequencer/resolveVisibleRodaTracks';
 import { instrumentsConfig } from '../../data';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { Track } from '../../types';
@@ -105,6 +107,9 @@ export async function ensureTransportPlayReady(
 
     if (startTracks && startTracks.length > 0) {
       prewarmVocalGraphForTracks(startTracks, activeEngine);
+      const st = useSequencerStore.getState();
+      const visTracks = resolveOrderedVisibleRodaTracks(startTracks, { showLinkedTracksOnRoda: st.showLinkedTracksOnRoda }, st.rodaTrackOrder);
+      prewarmXiloAtlasForSongSync(visTracks, startTracks, Boolean(st.isLeftHanded), st.timeSig, deps.measureTimeSigsRef.current);
     }
 
     if (activeEngine && String((activeEngine.getAudioContext?.() as any)?.state) !== 'running') {

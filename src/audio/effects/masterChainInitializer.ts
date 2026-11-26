@@ -2,6 +2,7 @@
  * masterChainInitializer.ts — Chaîne Master Studio Zéro-GC avec repli automatique anti-silence (< 122 lignes).
  */
 import * as Tone from 'tone';
+import { ensureOptimalToneAudioContext } from '../../ToneLoader';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import * as nodes from './effectsChainNodes';
 import { createDualAudioParam } from './dualAudioParam';
@@ -19,7 +20,7 @@ export function initMasterEffectsChain(
   _isEco: boolean, masterReverbVol: number, metroVolume: number, isMetroOn: boolean
 ) {
   if (nodes.masterVolumeNode) return;
-  if (!Tone.context || Tone.getContext().state === 'closed') Tone.setContext(new Tone.Context());
+  ensureOptimalToneAudioContext();
   const rawCtx = (Tone.getContext().rawContext || Tone.context.rawContext || Tone.context) as AudioContext;
   const disableFx = Boolean(useSequencerStore.getState().ecoConfig?.disableFx);
 

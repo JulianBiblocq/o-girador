@@ -11,6 +11,8 @@ import { prepareTransportResume, ResumePreparationContext } from './transportRes
 import { clearFreeze, frozenPlaybackState } from './frozenPlaybackState';
 import { resolveTargetMeasureAndPreRoll } from './transportTargetMeasureResolver';
 import { bumpVariationSessionSeed } from '../../utils/deterministicVariationRng';
+import { resetPerfJankCounter } from '../../utils/perfTelemetryHud';
+import { resetAutomationRampMemory } from './audioSyncAutomationRamp';
 import { ensureTransportPlayReady } from './transportPlayReadiness';
 import { clearMeasureTimeline, lockVisualOutputLatency, resetDiscreteVisualStepKey, resetVisualAudioPll, wakeVisualLoop } from '../../audio/visualTickBuffer';
 
@@ -68,6 +70,8 @@ export async function handleTogglePlay(
     lockVisualOutputLatency(activeEngine?.getAudioContext?.());
     resetVisualAudioPll();
     resetDiscreteVisualStepKey();
+    resetPerfJankCounter();
+    resetAutomationRampMemory();
 
     const isResumeFromPause = Boolean(
       useTransportStore.getState().isPaused && frozenPlaybackState.active &&

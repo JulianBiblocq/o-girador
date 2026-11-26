@@ -57,17 +57,19 @@ export function processMasterBusDspBlock(
 
   processMasterStage3AdaaAndLimiter(state, outL, outR, numFrames);
 
-  let pL = state.accumPeakL, pR = state.accumPeakR, sqL = state.accumSumSqL, sqR = state.accumSumSqR;
-  for (let i = 0; i < numFrames; i++) {
-    const yL = outL[i], yR = outR[i], aL = Math.abs(yL), aR = Math.abs(yR);
-    if (aL > pL) pL = aL;
-    if (aR > pR) pR = aR;
-    sqL += yL * yL; sqR += yR * yR;
+  if (state.params.telemetryEnabled) {
+    let pL = state.accumPeakL, pR = state.accumPeakR, sqL = state.accumSumSqL, sqR = state.accumSumSqR;
+    for (let i = 0; i < numFrames; i++) {
+      const yL = outL[i], yR = outR[i], aL = Math.abs(yL), aR = Math.abs(yR);
+      if (aL > pL) pL = aL;
+      if (aR > pR) pR = aR;
+      sqL += yL * yL; sqR += yR * yR;
+    }
+    state.accumPeakL = pL; state.accumPeakR = pR; state.accumSumSqL = sqL; state.accumSumSqR = sqR;
+    if (state.currentGrDb > state.accumMaxGrDb) state.accumMaxGrDb = state.currentGrDb;
+    if (state.currentDuckDb > state.accumMaxDuckDb) state.accumMaxDuckDb = state.currentDuckDb;
+    state.telemetryFrames += numFrames;
   }
-  state.accumPeakL = pL; state.accumPeakR = pR; state.accumSumSqL = sqL; state.accumSumSqR = sqR;
-  if (state.currentGrDb > state.accumMaxGrDb) state.accumMaxGrDb = state.currentGrDb;
-  if (state.currentDuckDb > state.accumMaxDuckDb) state.accumMaxDuckDb = state.currentDuckDb;
-  state.telemetryFrames += numFrames;
 }
 
 export function processOfflineStereoArraysThroughMasterBus(
@@ -75,7 +77,7 @@ export function processOfflineStereoArraysThroughMasterBus(
   params?: Partial<MasterBusDspParams>, scL?: Float32Array | null, scR?: Float32Array | null
 ): MasterBusDspState {
   const state = createMasterBusDspState(sr);
-  if (params) updateMasterBusDspParams(state, params);
+  updateMasterBusDspParams(state, { telemetryEnabled: true, ...params });
   primeMasterBusBypassMixes(state);
   for (let offset = 0; offset < chL.length; offset += 128) {
     const len = Math.min(128, chL.length - offset);
@@ -117,7 +119,7 @@ export class MasterBusWorkletProcessor extends BaseWorkletProcessor {
       outL, outR, outL.length
     );
 
-    if (this.state.telemetryFrames >= MASTER_TELEMETRY_INTERVAL_FRAMES) {
+    if (this.state.params.telemetryEnabled && this.state.telemetryFrames >= MASTER_TELEMETRY_INTERVAL_FRAMES) {
       const s = this.state, n = Math.max(1, s.telemetryFrames);
       this.port.postMessage({
         type: 'TELEMETRY', peakL: s.accumPeakL, peakR: s.accumPeakR,

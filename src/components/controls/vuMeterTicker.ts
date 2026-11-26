@@ -1,9 +1,10 @@
 /**
- * O Girador - Centralized VU-Meter rAF Ticker & Zero-RAF Eco Suspension Gate (< 95 lines)
- * Suspendu en Palier 1 Eco ou quand l'editeur detaille est ouvert. A l'entree en suspension,
- * chaque abonne recoit UNE SEULE fois son callback de remise a zero, puis la boucle rAF est
- * totalement coupee (`rafId = null`) jusqu'a la levee de la suspension.
+ * vuMeterTicker.ts — Ticker rAF centralisé des VU-mètres & Porte Zéro-IPC des AudioWorklets (< 115 L).
+ * Coupe l'émission `port.postMessage` 30 Hz de `MasterBusWorklet` et `BusCompressorWorklet`
+ * tant qu'aucun composant Mixeur / Studio Rack / Bus Dynamics n'est affiché à l'écran.
  */
+import { masterBusWorkletManager } from '../../audio/effects/effectsChainNodes';
+import { getBusCompManager } from '../../audio/worklet/bus-compressor/BusCompressorWorkletManager';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useDesktopWorkspaceStore } from '../../stores/useDesktopWorkspaceStore';
 
@@ -23,36 +24,43 @@ const subscribers = new Map<() => void, (() => void) | undefined>();
 let rafId: number | null = null;
 let wasSuspended = false;
 let storeListenersAttached = false;
+let lastWorkletTelemetryState = false;
+
+function syncWorkletTelemetryGate(): void {
+  const shouldEmit = subscribers.size > 0 && !isVuMeterSuspended();
+  if (shouldEmit === lastWorkletTelemetryState) return;
+  lastWorkletTelemetryState = shouldEmit;
+  masterBusWorkletManager?.updateParams({ telemetryEnabled: shouldEmit });
+  getBusCompManager().setTelemetryEnabled(shouldEmit);
+}
 
 function flushSuspendCallbacksOnce(): void {
   if (wasSuspended) return;
   wasSuspended = true;
+  syncWorkletTelemetryGate();
   subscribers.forEach((onSuspend) => {
     try { onSuspend?.(); } catch (err) { console.error('[VuMeterTicker] reset failed:', err); }
   });
 }
 
 function stopRafLoop(): void {
-  if (rafId !== null && typeof cancelAnimationFrame === 'function') {
-    cancelAnimationFrame(rafId);
-  }
+  if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
   rafId = null;
 }
 
 function scheduleRafLoop(): void {
   if (rafId !== null || subscribers.size === 0) return;
-  if (typeof requestAnimationFrame === 'function') {
-    rafId = requestAnimationFrame(tick);
-  }
+  if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
 }
 
 function handleSuspensionStateChange(): void {
-  if (subscribers.size === 0) return;
+  if (subscribers.size === 0) { syncWorkletTelemetryGate(); return; }
   if (isVuMeterSuspended()) {
     flushSuspendCallbacksOnce();
     stopRafLoop();
   } else if (wasSuspended) {
     wasSuspended = false;
+    syncWorkletTelemetryGate();
     scheduleRafLoop();
   }
 }
@@ -66,24 +74,21 @@ function ensureStoreSubscription(): void {
 
 function tick(): void {
   rafId = null;
-  if (subscribers.size === 0) return;
-
-  if (isVuMeterSuspended()) {
-    flushSuspendCallbacksOnce();
-    return;
-  }
+  if (subscribers.size === 0) { syncWorkletTelemetryGate(); return; }
+  if (isVuMeterSuspended()) { flushSuspendCallbacksOnce(); return; }
 
   wasSuspended = false;
+  syncWorkletTelemetryGate();
   subscribers.forEach((_, cb) => {
     try { cb(); } catch (err) { console.error('[VuMeterTicker] update failed:', err); }
   });
-
   scheduleRafLoop();
 }
 
 export function subscribeVuMeter(callback: () => void, onSuspend?: () => void): () => void {
   ensureStoreSubscription();
   subscribers.set(callback, onSuspend);
+  syncWorkletTelemetryGate();
 
   if (isVuMeterSuspended()) {
     wasSuspended = true;
@@ -96,10 +101,8 @@ export function subscribeVuMeter(callback: () => void, onSuspend?: () => void): 
 
   return () => {
     subscribers.delete(callback);
-    if (subscribers.size === 0) {
-      stopRafLoop();
-      wasSuspended = false;
-    }
+    syncWorkletTelemetryGate();
+    if (subscribers.size === 0) { stopRafLoop(); wasSuspended = false; }
   };
 }
 

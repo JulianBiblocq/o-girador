@@ -1,6 +1,7 @@
 // @ts-ignore
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTrackedElementAnimation, getTrackedSlotCount, trackElementAnimation } from '../../../audio/animations/waapiAnimTracker';
+import { resetVisualAudioPll, sampleVisualAudioClock } from '../../../audio/clock/audioVsyncPll';
 import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { getTrackRadius } from '../circleGeometry';
 import { resolveRodaPedagogicalHit } from '../resolveRodaPedagogicalHit';
@@ -108,26 +109,26 @@ describe('Lot 2 — xiloTextureAtlas 2048×2048 (Epoch Reset) & stepsCanvas Zér
     expect(hit?.stepIdx).toBe(2);
   });
 
-  it('applique rotate3d(0, 0, 1, deg) sur les deux div GPU du Rotor et conserve waapiAnimTracker', () => {
-    const needleEl = { style: { transform: '', display: 'block' } } as unknown as HTMLDivElement;
-    const broomEl = { style: { transform: '', display: 'none' } } as unknown as HTMLDivElement;
-    const cursor: any = { valid: true, isPreRoll: false, progressRatio: 0.625, measureIdx: 1, nextMeasureIdx: 2, hasNextMeasure: true, prevMeasureIdx: 0, hasPrevMeasure: true };
-    syncRodaTwinRotor({
-      needleEl, broomEl, isCurrentlyPlaying: true, isEco: false, rodaSweepMode: 'sweep6h', cursor,
-      live: { step: 60, measure: 1, maxTicks: 96, ratio: 0.625, iteration: 1, time: 5 },
-      visualCtxSec: 5, currTimeSig: '4/4', nextTimeSig: '4/4', prevTimeSig: '4/4',
-      hasPrevMeasure: true, hasNextMeasure: true, frozenStickAngleRef: { current: 0 }, rotorCache: { lastTransform: '', lastBroomVisible: false },
-    });
+  it('pilote le Rotor Compositeur C++ WAAPI à startTime partagé (et fallback rotate3d) à Δθ = 0.000°', () => {
+    resetVisualAudioPll();
+    const needleEl: any = { style: { transform: '', display: 'block' } }, broomEl: any = { style: { transform: '', display: 'none' } };
+    const cursor: any = { valid: true, isPreRoll: false, durationSec: 2.0, startAudioSec: 4.0, progressRatio: 0.625, measureIdx: 1, nextMeasureIdx: 2, hasNextMeasure: true, prevMeasureIdx: 0, hasPrevMeasure: true };
+    const rotorCache: any = { lastTransform: '', lastBroomVisible: false };
+    const base = { needleEl, broomEl, isCurrentlyPlaying: true, rodaSweepMode: 'sweep6h' as const, cursor, currTimeSig: '4/4', nextTimeSig: '4/4', prevTimeSig: '4/4', hasPrevMeasure: true, hasNextMeasure: true, frozenStickAngleRef: { current: 0 }, rotorCache };
+    syncRodaTwinRotor({ ...base, isEco: false, live: { step: 60, measure: 1, maxTicks: 96, ratio: 0.625, iteration: 1, time: 5 }, visualCtxSec: 5 });
     expect(needleEl.style.transform).toBe('rotate3d(0, 0, 1, 135.000deg)');
     expect(broomEl.style.transform).toBe(needleEl.style.transform);
-    expect(broomEl.style.display).toBe('block');
 
-    const el = { style: { transform: 'INIT', opacity: '1' } } as unknown as Element;
-    const a1 = makeMockAnim('a1'), a2 = makeMockAnim('a2');
-    trackElementAnimation(el, a1, { finalTransform: 'R1' });
-    trackElementAnimation(el, a2, { isQueued: true, delayMs: 40, finalTransform: 'R2' });
-    expect(getTrackedSlotCount(el)).toBe(2);
-    (a1.onfinish as any)?.();
-    expect(getTrackedElementAnimation(el)).toBe(a2);
+    sampleVisualAudioClock(1000, { currentTime: 4.5, getOutputTimestamp: () => ({ contextTime: 4.5, performanceTime: 1000 }) } as any);
+    const nAnim = makeMockAnim('n'), bAnim = makeMockAnim('b');
+    needleEl.animate = vi.fn(() => nAnim); broomEl.animate = vi.fn(() => bAnim);
+    syncRodaTwinRotor({ ...base, isEco: true, live: null, visualCtxSec: 4.5 });
+    expect(needleEl.animate).toHaveBeenCalledTimes(1);
+    expect(nAnim.startTime).toBeCloseTo(500, 1);
+    expect(bAnim.startTime).toBe(nAnim.startTime);
+
+    const el = { style: { transform: 'INIT', opacity: '1' } } as unknown as Element, a1 = makeMockAnim('a1'), a2 = makeMockAnim('a2');
+    trackElementAnimation(el, a1, { finalTransform: 'R1' }); trackElementAnimation(el, a2, { isQueued: true, delayMs: 40, finalTransform: 'R2' });
+    expect(getTrackedSlotCount(el)).toBe(2); (a1.onfinish as any)?.(); expect(getTrackedElementAnimation(el)).toBe(a2);
   });
 });

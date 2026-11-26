@@ -36,12 +36,16 @@ describe('Lot 1 — PLL Audio-VSync (WebKit + Bluetooth < 1.0s), MeasureTimeline
     expect(sBt.mode).toBe('hw');
     expect(sBt.audibleSec).toBeCloseTo(10.002, 3);
 
-    // Dérive aberrante >= 1.0 s ou WebKit performanceTime === 0 : bascule EMA sans saut brutal
+    // Dérive aberrante >= 1.0 s ou WebKit performanceTime === 0 : repli Quartz sans oscillation (-80..+150 ms impossible)
     btLagSec = 1.35;
+    curTime = 10.610;
     const sRej = sampleVisualAudioClock(5008.333, mockCtx, true);
     expect(sRej.mode).toBe('ema');
-    tsValid = false;
-    expect(sampleVisualAudioClock(5016.666, mockCtx, true).mode).toBe('ema');
+    expect(Math.abs(sRej.audibleSec - (sBt.audibleSec + 0.008333))).toBeLessThan(0.001);
+    // Trame en retard JS (execNowMs - rafNowMs = 140 ms >= 6 ms) : l'ancre ignore le pic de retard !
+    curTime = 10.800;
+    const sJank = sampleVisualAudioClock(5016.666, mockCtx, true, 5156.666);
+    expect(sJank.audibleSec).toBeCloseTo(sRej.audibleSec + 0.008333, 4);
   });
 
   it('gère isPreRoll, queuedMeasure / isLoopExitRequested live, SpeedTrainer, 2/4 & 6/8 et recalage BPM à 0.00°', () => {

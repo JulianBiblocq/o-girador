@@ -17,23 +17,24 @@ import { drawToadaTrack } from './drawToadaTrack';
 import { resolvePatternForMeasure } from './measurePatternHelpers';
 import { resolveStepPastilleData } from './resolveStepPastilleData';
 import { resolveDiscreteStepAtP, resolveTrackStepsForMeasure } from './rodaDiscreteStepState';
-import { computeRodaDisplayedStepsHash } from './rodaStepsStateHash';
+import { computeQuantizedSweepKey, computeRodaDisplayedStepsHash } from './rodaStepsStateHash';
 import { getCachedCandidateAnglesForSweep, resolveCachedTrackStepsForMeasure } from './rodaTrackFrameCache';
 import { isRodaDrawableTrack } from './sortTracksByRodaOrder';
 import { getXiloAtlasEpoch } from './xiloTextureAtlas';
 
 export interface RodaStepsCanvasState {
   lastBaseSig: string;
+  lastQuantKey: string;
   lastStepHash: number;
   lastAtlasEpoch: number;
 }
 
 export function createRodaStepsCanvasState(): RodaStepsCanvasState {
-  return { lastBaseSig: '', lastStepHash: -1, lastAtlasEpoch: -1 };
+  return { lastBaseSig: '', lastQuantKey: '', lastStepHash: -1, lastAtlasEpoch: -1 };
 }
 
 export function invalidateRodaStepsCanvasState(state: RodaStepsCanvasState): void {
-  state.lastBaseSig = ''; state.lastStepHash = -1;
+  state.lastBaseSig = ''; state.lastQuantKey = ''; state.lastStepHash = -1;
 }
 
 export function syncRodaStepsCanvas(params: {
@@ -59,6 +60,12 @@ export function syncRodaStepsCanvas(params: {
   const prevMap = isPlayheadActive ? snaps.prevStepsByTrackId : null;
   const canSweepN = Boolean(isPlayheadActive && rodaSweepMode !== 'fullMeasure' && hasNextMeasure && currTimeSig === nextTimeSig);
   const canSweepP = Boolean(isPlayheadActive && rodaSweepMode !== 'fullMeasure' && hasPrevMeasure && prevMeasureIdx !== null && currTimeSig === prevTimeSig);
+  const curEpoch = getXiloAtlasEpoch();
+  const quantKey = computeQuantizedSweepKey(baseSig, isPlayheadActive, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP);
+  if (quantKey === state.lastQuantKey && curEpoch === state.lastAtlasEpoch && !currMap && !nextMap && !prevMap) {
+    return false;
+  }
+
   const focusCtx: SlaveFocusContext = {
     isFocusActive: st.isFocusActive, focusTrackId: st.focusTrackId, referenceTrackId: st.referenceTrackId,
     activeAoVivoTrackId: st.activeAoVivoTrackId, editingTrackId: st.editingTrackId, mobileViewMode: st.mobileViewMode,
@@ -70,7 +77,8 @@ export function syncRodaStepsCanvas(params: {
     measureTimeSigs: st.measureTimeSigs, defaultTimeSig: st.timeSig, focusCtx,
   });
 
-  if (baseSig === state.lastBaseSig && stepHash === state.lastStepHash && getXiloAtlasEpoch() === state.lastAtlasEpoch) {
+  state.lastQuantKey = quantKey;
+  if (baseSig === state.lastBaseSig && stepHash === state.lastStepHash && curEpoch === state.lastAtlasEpoch) {
     return false;
   }
 

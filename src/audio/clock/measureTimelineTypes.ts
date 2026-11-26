@@ -60,6 +60,7 @@ export interface MeasureSpanSlot {
 export interface VisualTimelineCursor {
   valid: boolean;
   isPreRoll: boolean;
+  hasRamp?: boolean;
   seqId: number;
   measureIdx: number;
   nextMeasureIdx: number;

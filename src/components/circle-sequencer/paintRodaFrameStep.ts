@@ -19,7 +19,7 @@ import { buildVisibleRodaSignature, resolveOrderedVisibleRodaTracks } from './re
 import { invalidateKaraokeLayerCache, KaraokeLayerCache, syncKaraokeOverlayLayer } from './rodaKaraokeLayer';
 import { invalidateRodaStepsCanvasState, RodaStepsCanvasState, syncRodaStepsCanvas } from './rodaStepsCanvasPainter';
 import { RodaHitDomCache, syncRodaHitAndHaloDom } from './syncRodaHitAndHaloDom';
-import { syncRodaTwinRotor } from './syncRodaTwinRotor';
+import { RodaRotorCache, syncRodaTwinRotor } from './syncRodaTwinRotor';
 
 export interface RodaHitDomRefs {
   haloGroupRef: React.RefObject<SVGGElement | null>;
@@ -35,7 +35,7 @@ export interface RodaFrameRuntime {
   needleGroupRef: React.RefObject<HTMLDivElement | null>; broomGroupRef: React.RefObject<HTMLDivElement | null>;
   hitDomRefs: RodaHitDomRefs; hitDomCache: RodaHitDomCache;
   frozenStickAngleRef: React.MutableRefObject<number>;
-  rotorCache: { lastTransform: string; lastBroomVisible: boolean };
+  rotorCache: RodaRotorCache;
   stepsState: RodaStepsCanvasState; haloState: MetronomeHaloState; karaokeCache: KaraokeLayerCache;
   isBgCached: boolean; lastBgSig: string; lastVisSig: string;
   stateRef: React.MutableRefObject<any>; livePlaybackRef: React.MutableRefObject<LivePlaybackState>;

@@ -6,6 +6,7 @@
  */
 import * as Tone from 'tone';
 import { safeRampTo } from '../../utils/audio/safeAudioParamRamp';
+import { isNarrowMobileViewport } from '../../utils/audio/unwrapNativeAudioContext';
 import {
   DEFAULT_REVERB_IR_OPTS,
   buildStudioAcousticImpulseArrays,
@@ -57,14 +58,17 @@ function requestAsyncOrSyncIrRebuild(reverbNode: any, immediate: boolean): void 
   const reqId = ++globalIrRequestId;
   reverbNode._latestIrReqId = reqId;
   const sr = reverbNode._rawCtx?.sampleRate || 48000;
+  const effectiveOpts = isNarrowMobileViewport()
+    ? { ...reverbNode._reverbOpts, decaySec: Math.min(0.9, reverbNode._reverbOpts.decaySec) }
+    : { ...reverbNode._reverbOpts };
   const worker = getReverbIrWorker();
   if (worker && !immediate) {
     pendingIrRequests.set(reqId, { reverbNode, immediate });
-    const msg: ReverbIrWorkerRequest = { id: reqId, sampleRate: sr, opts: { ...reverbNode._reverbOpts } };
+    const msg: ReverbIrWorkerRequest = { id: reqId, sampleRate: sr, opts: effectiveOpts };
     worker.postMessage(msg);
     return;
   }
-  const { chL, chR } = buildStudioAcousticImpulseArrays(sr, reverbNode._reverbOpts);
+  const { chL, chR } = buildStudioAcousticImpulseArrays(sr, effectiveOpts);
   applyBuffersToReverbNode(reverbNode, chL, chR, sr, immediate);
 }
 

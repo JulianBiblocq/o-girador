@@ -64,10 +64,17 @@ export const MobileSectionLooper: React.FC<Props> = ({ isPlaying, onNavigateMeas
     const container = containerRef.current;
     const { containerW, pillCenters } = layoutCacheRef.current;
     const cx = pillCenters[activeIdx];
-    if (container && cx !== undefined && containerW > 0) {
-      container.scrollLeft = Math.max(0, cx - containerW * 0.5);
+    if (!container || cx === undefined || containerW <= 0) return;
+    const targetLeft = Math.max(0, cx - containerW * 0.5);
+    if (!isPlaying) {
+      container.scrollLeft = targetLeft;
+      return;
     }
-  }, [activeIdx]);
+    const timer = window.setTimeout(() => {
+      if (containerRef.current) containerRef.current.scrollLeft = targetLeft;
+    }, 55);
+    return () => window.clearTimeout(timer);
+  }, [activeIdx, isPlaying]);
 
   useEffect(() => { if (!isPlaying) setActiveIdx(findSecIdx(storeMeasure)); }, [isPlaying, storeMeasure, findSecIdx]);
 
@@ -112,7 +119,7 @@ export const MobileSectionLooper: React.FC<Props> = ({ isPlaying, onNavigateMeas
         const isCurrent = idx === activeIdx;
         const isLooped = isLoopRegionActive && loopStartMeasure !== null && loopEndMeasure !== null && sec.startMeasure >= loopStartMeasure && sec.endMeasure <= loopEndMeasure;
         const themeStyle = isLooped
-          ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border-[var(--cordel-ink-dark)] ring-1 ring-[var(--cordel-parchment-bg)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
+          ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
           : isCurrent
             ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
             : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-[var(--cordel-border)] hover:border-[var(--cordel-accent)] shadow-[1px_1px_0px_var(--cordel-shadow-color)]';

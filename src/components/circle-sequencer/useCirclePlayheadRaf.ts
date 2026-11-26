@@ -14,7 +14,7 @@ import { createRodaStepsCanvasState, invalidateRodaStepsCanvasState } from './ro
 import { clearRodaToadaTrackCache } from './rodaToadaTrackCache';
 import { clearRodaTrackFrameCache } from './rodaTrackFrameCache';
 import { createRodaHitDomCache } from './syncRodaHitAndHaloDom';
-import { syncRodaTwinRotor } from './syncRodaTwinRotor';
+import { cancelRodaTwinRotorAnimations, RodaRotorCache, syncRodaTwinRotor } from './syncRodaTwinRotor';
 import { useThemeColors } from './useThemeColors';
 
 export function useCirclePlayheadRaf(
@@ -60,7 +60,7 @@ export function useCirclePlayheadRaf(
     const rt: RodaFrameRuntime = {
       canvas, ctx, bgCanvasRef, fallbackBgCanvas, karaokeCanvasRef, needleGroupRef, broomGroupRef,
       hitDomRefs, hitDomCache: createRodaHitDomCache(),
-      frozenStickAngleRef, rotorCache: { lastTransform: '', lastBroomVisible: false },
+      frozenStickAngleRef, rotorCache: { lastTransform: '', lastBroomVisible: false } as RodaRotorCache,
       stepsState, haloState: createMetronomeHaloState(), karaokeCache: createKaraokeLayerCache(),
       isBgCached: false, lastBgSig: '', lastVisSig: '',
       stateRef, livePlaybackRef, pendingTargetMeasureRef, themeRef,
@@ -117,6 +117,7 @@ export function useCirclePlayheadRaf(
 
     return () => {
       if (idleRafId !== null) cancelAnimationFrame(idleRafId);
+      cancelRodaTwinRotorAnimations(rt.rotorCache);
       detach();
       fallbackBgCanvas.width = 0; fallbackBgCanvas.height = 0;
     };
