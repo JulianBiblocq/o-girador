@@ -2,15 +2,14 @@ import React from 'react';
 import { getTrackRadius } from './circleGeometry';
 
 interface CircleDrumstickOverlayProps {
-  needleGroupRef: React.RefObject<SVGGElement | null>;
+  needleGroupRef: React.RefObject<HTMLDivElement | null>;
   visibleTrackCount: number;
 }
 
 /**
- * Calque `<svg>` GPU de l'aiguille principale de la Roda (`z-[5]`, `pointer-events: none`) :
- * - Au-dessus des orbites/pastilles du `<canvas>` (`z-0`),
- * - En dessous du disque Karaoké (`z-[8]`), des signaux Mestre (`z-10`) et d'`AoVivoOverlay` (`z-20`).
- * - Zéro `shadowBlur` Canvas, uniquement des jetons CSS sémantiques Cordel.
+ * Calque GPU de la Baguette principale de la Roda (`z-[5]`, `pointer-events: none`) :
+ * - Conteneur `<div>` carré promu en texture GPU (`will-change-transform` + `rotate3d(0, 0, 1, deg)`),
+ * - `<svg viewBox="0 0 1200 1200">` interne 100 % statique (`0` re-rastérisation vectorielle par trame).
  */
 export const CircleDrumstickOverlay: React.FC<CircleDrumstickOverlayProps> = React.memo(({
   needleGroupRef,
@@ -29,20 +28,14 @@ export const CircleDrumstickOverlay: React.FC<CircleDrumstickOverlayProps> = Rea
   const tipCx = stickLength - 6;
 
   return (
-    <svg
-      viewBox="0 0 1200 1200"
-      className="absolute inset-0 w-full h-full pointer-events-none select-none z-[5]"
+    <div
+      ref={needleGroupRef}
+      className="absolute inset-0 pointer-events-none select-none will-change-transform z-[5]"
+      style={{ transformOrigin: '50% 50%', transform: 'rotate3d(0, 0, 1, -90.000deg)' }}
       aria-hidden="true"
     >
-      <g transform="translate(600, 600)">
-        <g
-          ref={needleGroupRef}
-          style={{
-            transformOrigin: '0px 0px',
-            willChange: 'transform',
-            transform: 'rotate(-90deg)',
-          }}
-        >
+      <svg viewBox="0 0 1200 1200" className="w-full h-full block">
+        <g transform="translate(600, 600)">
           {/* Ombre géométrique nette façon gravure (zéro filtre gaussien) */}
           <g transform="translate(2.2, 2.2)" opacity="0.28">
             <polygon points={`0,-4.4 ${shaftEnd},-2.5 ${shaftEnd},2.5 0,4.4`} fill="var(--cordel-ink-dark, currentColor)" />
@@ -91,8 +84,8 @@ export const CircleDrumstickOverlay: React.FC<CircleDrumstickOverlayProps> = Rea
             strokeWidth={2}
           />
         </g>
-      </g>
-    </svg>
+      </svg>
+    </div>
   );
 });
 

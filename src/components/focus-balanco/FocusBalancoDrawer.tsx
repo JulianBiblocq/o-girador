@@ -4,7 +4,7 @@ import { useTransportStore } from '../../stores/useTransportStore';
 import { useAudio } from '../../contexts/AudioContext';
 import { getMeasureDurationSec } from '../../utils/meterTiming';
 import { getPlayableFocusTracks } from '../../utils/focusTrackSelector';
-import { getAudioTime } from '../circle-sequencer/circleAudioTime';
+import { getVisualContextTimeSec } from '../../audio/visualTickBuffer';
 import {
   getIsFocusBalancoDrawerOpen, isBalancoMorphCycleActive, resetLiveBalancoMorphToUnity,
   setFocusBalancoDrawerOpen, setManualBalancoMorphScale, startBalancoMorphCycle, subscribeFocusBalancoDrawer,
@@ -99,7 +99,7 @@ export const FocusBalancoDrawer: React.FC<FocusBalancoDrawerProps> = ({ compact 
       setIsCycleActive(true);
       audio.handleTogglePlay();
     } else {
-      startBalancoMorphCycle(getAudioTime(), estDur, false);
+      startBalancoMorphCycle(getVisualContextTimeSec(), estDur, false);
       setIsCycleActive(true);
     }
   }, [audio, effectiveMeasure, measureTimeSigs, timeSig, measureBpms, bpm]);

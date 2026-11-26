@@ -1,6 +1,7 @@
 import { getMaxTicks } from '../../data';
 import { getCurrentWorkletMeasureSeqId } from '../../audio/worklet/horizon/percussionHorizonPusher';
-import { areAllStudioWindowsHidden } from '../../audio/visualTickBuffer';
+import { areAllStudioWindowsHidden, resolveEffectiveMeasureBpm } from '../../audio/visualTickBuffer';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import { nextRandom, getMeasureStartTick } from './audioParamsCache';
 import { advanceMeasureOnTickBoundary } from './measureAdvanceHelper';
 import { scheduleMetronomeClick } from './audioSyncMetronomeScheduler';
@@ -48,7 +49,13 @@ export function executeTickStep(time: number, ctx: TickStepContext): boolean {
     activeEngine.schedulingMeasure = currentMeasureIdx;
   }
   const isCatchupPastTick = Boolean(activeEngine && time < activeEngine.getCurrentTime() - 0.015);
-  const currentBpm = ctx.measureBpmsRef.current?.[currentMeasureIdx] || ctx.measureBpmsRef.current?.[0] || 100;
+  const storeSt = useSequencerStore.getState();
+  const currentBpm = resolveEffectiveMeasureBpm({
+    measureIdx: currentMeasureIdx, totalMeasures: ctx.totalMeasuresRef.current || 1,
+    fallbackBpm: storeSt.bpm || 100, measureBpms: ctx.measureBpmsRef.current,
+    isSpeedTrainerActive: Boolean(storeSt.isSpeedTrainerActive),
+    speedTrainerBpm: ctx.speedTrainerCurrentBpmRef?.current || storeSt.speedTrainerCurrentBpm,
+  });
   const tick96nSec = (60 / currentBpm) / 24;
 
   if (!isCatchupPastTick) {

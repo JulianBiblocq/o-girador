@@ -5,7 +5,14 @@
 import * as Tone from 'tone';
 import { getMaxTicks } from '../../data';
 import { getMeasureDurationSec } from '../../utils/meterTiming';
-import { getLockedVisualDelaySec, lockVisualOutputLatency } from '../../audio/visualTickBuffer';
+import {
+  getLockedVisualDelaySec,
+  lockVisualOutputLatency,
+  recordMeasureSpan,
+  resetDiscreteVisualStepKey,
+  resetVisualAudioPll,
+  resolveEffectiveMeasureBpm,
+} from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getMeasureStartTick } from './audioParamsCache';
@@ -42,8 +49,11 @@ export function prepareTransportResume(
   const frozenProgress = Math.max(0, Math.min(0.999999, frozenPlaybackState.progress));
   const sig = ctx.measureTimeSigsRef.current?.[frozenMeasure] || store.measureTimeSigs?.[frozenMeasure] || store.timeSig || '4/4';
   const currentTicks = getMaxTicks(sig as any);
-  const rawBpm = ctx.measureBpmsRef.current?.[frozenMeasure];
-  const currentBpm = !rawBpm || isNaN(rawBpm) || rawBpm <= 0 ? (store.bpm || 100) : rawBpm;
+  const currentBpm = resolveEffectiveMeasureBpm({
+    measureIdx: frozenMeasure, totalMeasures: totalM, fallbackBpm: store.bpm || 100,
+    measureBpms: ctx.measureBpmsRef.current, isSpeedTrainerActive: Boolean(store.isSpeedTrainerActive),
+    speedTrainerBpm: store.speedTrainerCurrentBpm,
+  });
   const measureDurationSec = getMeasureDurationSec(sig, currentBpm);
 
   const resumeTick = Math.max(
@@ -58,11 +68,23 @@ export function prepareTransportResume(
 
   const rawCtx = (Tone.getContext().rawContext || Tone.context) as AudioContext;
   lockVisualOutputLatency(rawCtx);
+  resetVisualAudioPll();
+  resetDiscreteVisualStepKey();
   const nowAudio = activeEngine ? activeEngine.getCurrentTime() : (rawCtx?.currentTime || Tone.context.currentTime);
   const resumeAudioStartTime = nowAudio + 0.035;
   const visualDelay = getLockedVisualDelaySec();
   const resumeDrawTime = resumeAudioStartTime + visualDelay;
   const newVisualAnchor = resumeDrawTime - frozenProgress * measureDurationSec;
+  recordMeasureSpan({
+    seqId: 0, measureIdx: frozenMeasure, nextMeasureIdx: (frozenMeasure + 1) % totalM,
+    startAudioSec: resumeAudioStartTime - frozenProgress * measureDurationSec,
+    clampFloorAudioSec: resumeAudioStartTime, totalMeasures: totalM, fallbackBpm: store.bpm || 100,
+    measureTimeSigs: ctx.measureTimeSigsRef.current, measureBpms: ctx.measureBpmsRef.current,
+    measureBpmTransitions: store.measureBpmTransitions, isSpeedTrainerActive: Boolean(store.isSpeedTrainerActive),
+    speedTrainerBpm: store.speedTrainerCurrentBpm, tracks: store.tracks,
+    soloPatternPlayId: useTransportStore.getState().soloPatternPlayId,
+    iteration: frozenPlaybackState.iteration, loopIteration: frozenPlaybackState.loopIteration,
+  });
 
   if (activeEngine) {
     activeEngine.currentMeasure = frozenMeasure;

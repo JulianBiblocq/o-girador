@@ -11,7 +11,6 @@ import { resolveActivePattern } from '../../workers/compiler/patternResolver';
 import { getTrackRadius } from './circleGeometry';
 import { formatStrokeSymbol } from './percussionSatelliteHelpers';
 import { resolveStepPastilleData } from './resolveStepPastilleData';
-import { getOrCreateRodaSweepSprite } from './rodaSweepSpriteCache';
 import { isRodaDrawableTrack } from './sortTracksByRodaOrder';
 import { getOrCreateXiloStampSprite } from './xiloStampSpriteCache';
 
@@ -88,7 +87,6 @@ export function prewarmRodaSpritesForMeasuresSync(
   isLeftHanded: boolean, defaultTimeSig = '4/4', measureTimeSigs?: Record<number, string>
 ): void {
   if (typeof document === 'undefined') return;
-  getOrCreateRodaSweepSprite(130, 512);
   const jobs = collectStampJobs(visibleTracks, allTracks, isLeftHanded, defaultTimeSig, measureTimeSigs, measureIndices);
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[i];
@@ -106,7 +104,6 @@ export function scheduleIdleRodaSpritePrewarm(
   let cursor = 0;
   const runChunk = (deadline?: { timeRemaining: () => number }) => {
     pendingIdleHandle = null; pendingTimeoutHandle = null;
-    getOrCreateRodaSweepSprite(130, 512);
     const t0 = performance.now();
     while (cursor < jobs.length) {
       const j = jobs[cursor++];

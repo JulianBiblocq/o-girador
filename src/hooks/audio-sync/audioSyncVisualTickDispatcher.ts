@@ -1,6 +1,14 @@
 import React from 'react';
+import {
+  getLockedVisualDelaySec,
+  lookaheadTickSubscribers,
+  pushVisualTick,
+  recordMeasureSpan,
+  resolveEffectiveMeasureBpm,
+  resolvePredictedNextMeasure,
+} from '../../audio/visualTickBuffer';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
-import { getLockedVisualDelaySec, pushVisualTick } from '../../audio/visualTickBuffer';
 import { getMeasureDurationSec } from '../../utils/meterTiming';
 
 export interface VisualTickDispatchParams {
@@ -25,34 +33,29 @@ let lastAnchoredMeasureDurSec = 0;
 
 export function dispatchVisualTick(params: VisualTickDispatchParams): void {
   const {
-    time,
-    stepIdx,
-    currentTicks,
-    currentMeasureIdx,
-    totalMeasures,
-    measureTimeSigs,
-    measureBpms,
-    anchoredMeasureStartSecRef,
-    anchoredMeasureIdxRef,
-    sectionIteration,
-    loopIteration = 1,
-    measureSeqId,
-    isDocHidden,
+    time, stepIdx, currentTicks, currentMeasureIdx, totalMeasures, soloPatternPlayId,
+    measureTimeSigs, measureBpms, anchoredMeasureStartSecRef, anchoredMeasureIdxRef,
+    sectionIteration, loopIteration = 1, measureSeqId, isDocHidden,
   } = params;
 
+  const totalM = Math.max(1, totalMeasures || 1);
   const safeTicks = isNaN(currentTicks) || currentTicks <= 0 ? 96 : currentTicks;
   const stepForUI = isNaN(stepIdx) ? 0 : (stepIdx % safeTicks);
   const measureForUI = isNaN(currentMeasureIdx) || currentMeasureIdx < 0 ? 0 : currentMeasureIdx;
   const ratioVal = stepForUI / safeTicks;
 
+  const st = useSequencerStore.getState();
   const visualDelay = getLockedVisualDelaySec();
   const drawTime = time + visualDelay;
 
-  const timeSigOfMeasure = measureTimeSigs[measureForUI % (totalMeasures || 1)] || '4/4';
+  const mMod = measureForUI % totalM;
+  const timeSigOfMeasure = measureTimeSigs[mMod] || st.timeSig || '4/4';
   const beatsInMeasure = getBeatsPerMeasure(timeSigOfMeasure);
   const currentBeatIndex = Math.min(beatsInMeasure - 1, Math.max(0, Math.floor(ratioVal * beatsInMeasure)));
-  const currentMeasureBpmRaw = measureBpms[measureForUI % (totalMeasures || 1)];
-  const currentMeasureBpm = isNaN(currentMeasureBpmRaw) || currentMeasureBpmRaw <= 0 ? 100 : currentMeasureBpmRaw;
+  const currentMeasureBpm = resolveEffectiveMeasureBpm({
+    measureIdx: mMod, totalMeasures: totalM, fallbackBpm: st.bpm || 100, measureBpms,
+    isSpeedTrainerActive: Boolean(st.isSpeedTrainerActive), speedTrainerBpm: st.speedTrainerCurrentBpm,
+  });
   const measureDurationSec = getMeasureDurationSec(timeSigOfMeasure, currentMeasureBpm);
 
   const effSeqId = measureSeqId ?? 0;
@@ -65,33 +68,30 @@ export function dispatchVisualTick(params: VisualTickDispatchParams): void {
     didTempoChangeInBar;
 
   if (isNewMeasureSync) {
+    const startAudioSec = time - ratioVal * measureDurationSec;
     anchoredMeasureStartSecRef.current = drawTime - ratioVal * measureDurationSec;
     anchoredMeasureIdxRef.current = measureForUI;
     lastAnchoredSeqId = effSeqId;
     lastAnchoredMeasureDurSec = measureDurationSec;
-  }
-  const measureStartTimeSec = anchoredMeasureStartSecRef.current;
 
-  if (!isDocHidden) {
+    if (!isDocHidden) {
+      recordMeasureSpan({
+        seqId: effSeqId, measureIdx: mMod, nextMeasureIdx: resolvePredictedNextMeasure(mMod, totalM, soloPatternPlayId, st),
+        startAudioSec, clampFloorAudioSec: time, totalMeasures: totalM, fallbackBpm: st.bpm || 100,
+        measureTimeSigs, measureBpms, measureBpmTransitions: st.measureBpmTransitions,
+        isSpeedTrainerActive: Boolean(st.isSpeedTrainerActive), speedTrainerBpm: st.speedTrainerCurrentBpm,
+        tracks: st.tracks, soloPatternPlayId, iteration: sectionIteration, loopIteration,
+      });
+    }
+  }
+
+  if (!isDocHidden && lookaheadTickSubscribers.size > 0) {
     pushVisualTick({
-      drawTime,
-      step: stepForUI,
-      measure: measureForUI,
-      maxTicks: safeTicks,
-      ratio: ratioVal,
-      visualStep16: Math.floor(ratioVal * 16) % 16,
-      visualStep12: Math.floor(ratioVal * 12) % 12,
-      time: drawTime,
-      audioTime: time,
-      iteration: sectionIteration,
-      loopIteration,
-      measureStartTime: measureStartTimeSec,
-      measureDuration: measureDurationSec,
-      isPreRoll: false,
-      preRollMeasureIndex: 0,
-      preRollTotalMeasures: 1,
-      preRollBeat: currentBeatIndex,
-      measureSeqId: effSeqId,
+      drawTime, step: stepForUI, measure: measureForUI, maxTicks: safeTicks, ratio: ratioVal,
+      visualStep16: Math.floor(ratioVal * 16) % 16, visualStep12: Math.floor(ratioVal * 12) % 12,
+      time: drawTime, audioTime: time, iteration: sectionIteration, loopIteration,
+      measureStartTime: anchoredMeasureStartSecRef.current, measureDuration: measureDurationSec,
+      isPreRoll: false, preRollMeasureIndex: 0, preRollTotalMeasures: 1, preRollBeat: currentBeatIndex, measureSeqId: effSeqId,
     });
   }
 }

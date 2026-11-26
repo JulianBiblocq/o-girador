@@ -2,10 +2,8 @@ import { useEffect } from 'react';
 import * as Tone from 'tone';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import {
-  areAllStudioWindowsHidden,
-  purgeVisualTickBuffer,
-  resetVisualTickBuffer,
-  flushVisualBuffers,
+  areAllStudioWindowsHidden, flushVisualBuffers, purgeVisualTickBuffer, reanchorTimelineOnLiveTempoChange,
+  resetVisualTickBuffer, resolvePredictedNextMeasure, resolveVisualCursor, sampleVisualAudioClock, updateTimelineNextMeasure,
 } from '../../audio/visualTickBuffer';
 import { rebuildWorkletHorizonFromNow } from '../../audio/worklet/horizon/percussionHorizonPusher';
 import { isBalancoMorphCycleActive, resetLiveBalancoMorphToUnity } from '../../audio/groove/liveBalancoMorph';
@@ -53,15 +51,10 @@ export function useAudioSyncSubscriptions({
   useEffect(() => {
     return useSequencerStore.subscribe((state, prev) => {
       const practiceMuteChanged =
-        state.mobileViewMode !== prev.mobileViewMode ||
-        state.isRestOfEnsembleMuted !== prev.isRestOfEnsembleMuted ||
-        state.tocarJuntoActive !== prev.tocarJuntoActive ||
-        state.tocarJuntoTrackId !== prev.tocarJuntoTrackId ||
-        state.tocarJuntoIsMuted !== prev.tocarJuntoIsMuted ||
-        state.tocarJuntoMuteScope !== prev.tocarJuntoMuteScope ||
-        state.focusTrackId !== prev.focusTrackId ||
-        state.referenceTrackId !== prev.referenceTrackId ||
-        state.isLetraActive !== prev.isLetraActive;
+        state.mobileViewMode !== prev.mobileViewMode || state.isRestOfEnsembleMuted !== prev.isRestOfEnsembleMuted ||
+        state.tocarJuntoActive !== prev.tocarJuntoActive || state.tocarJuntoTrackId !== prev.tocarJuntoTrackId ||
+        state.tocarJuntoIsMuted !== prev.tocarJuntoIsMuted || state.tocarJuntoMuteScope !== prev.tocarJuntoMuteScope ||
+        state.focusTrackId !== prev.focusTrackId || state.referenceTrackId !== prev.referenceTrackId || state.isLetraActive !== prev.isLetraActive;
 
       if (practiceMuteChanged) {
         refs.familyMuteSetRef.current.clear();
@@ -79,13 +72,31 @@ export function useAudioSyncSubscriptions({
         const prevT = prev.tracks[idx]?.id === t.id ? prev.tracks[idx] : prev.tracks.find((x) => x.id === t.id);
         return (t.sectionPlayers?.length ?? 0) !== (prevT?.sectionPlayers?.length ?? 0);
       });
-      if (
-        state.bpm !== prev.bpm ||
-        state.measureBpms !== prev.measureBpms ||
-        state.measureBpmTransitions !== prev.measureBpmTransitions ||
-        state.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx ||
-        squadCountChanged
-      ) {
+      const tempoChanged =
+        state.bpm !== prev.bpm || state.measureBpms !== prev.measureBpms ||
+        state.measureBpmTransitions !== prev.measureBpmTransitions || state.speedTrainerCurrentBpm !== prev.speedTrainerCurrentBpm;
+      const routingChanged =
+        state.queuedMeasure !== prev.queuedMeasure || state.queuedMeasureSeq !== prev.queuedMeasureSeq ||
+        state.isLoopExitRequested !== prev.isLoopExitRequested || state.isLoopRegionActive !== prev.isLoopRegionActive ||
+        state.loopStartMeasure !== prev.loopStartMeasure || state.loopEndMeasure !== prev.loopEndMeasure ||
+        state.isLooping !== prev.isLooping || state.loopMode !== prev.loopMode || state.isLoopBypassed !== prev.isLoopBypassed;
+
+      if (refs.isPlayingRef.current && (tempoChanged || routingChanged)) {
+        const nowAud = sampleVisualAudioClock().audibleSec;
+        const cur = resolveVisualCursor(nowAud);
+        const totalM = Math.max(1, state.totalMeasures || 1);
+        const curM = cur.valid ? cur.measureIdx : ((refs.measureCountRef.current ?? 0) % totalM);
+        const nextM = resolvePredictedNextMeasure(curM, totalM, refs.soloPatternPlayIdRef?.current ?? null, state, refs.pendingMeasureRef?.current);
+        if (tempoChanged) {
+          reanchorTimelineOnLiveTempoChange(nowAud, {
+            nextMeasureIdx: nextM, fallbackBpm: state.bpm || 100, measureBpms: state.measureBpms,
+            measureBpmTransitions: state.measureBpmTransitions, isSpeedTrainerActive: Boolean(state.isSpeedTrainerActive), speedTrainerBpm: state.speedTrainerCurrentBpm,
+          });
+        } else {
+          updateTimelineNextMeasure(nowAud, nextM, { measureTimeSigs: state.measureTimeSigs, measureBpms: state.measureBpms, tracks: state.tracks });
+        }
+      }
+      if (tempoChanged || state.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx || squadCountChanged) {
         rebuildWorkletHorizonFromNow('bpm');
       }
     });
@@ -98,9 +109,7 @@ export function useAudioSyncSubscriptions({
         deactivateMultimediaAudioSession();
         if (refs.isPlayingRef.current) onStop();
       } else if (!document.hidden) {
-        purgeVisualTickBuffer();
-        resetVisualTickBuffer();
-        flushVisualBuffers();
+        purgeVisualTickBuffer(); resetVisualTickBuffer(); flushVisualBuffers();
         refs.hitTriggersRef.current.clear();
         if (!refs.isPlayingRef.current) getAudioEngine()?.purgeScheduledHits();
       }
@@ -115,12 +124,10 @@ export function useAudioSyncSubscriptions({
 
   useEffect(() => {
     const handleTimelineNav = (e: Event) => {
-      const customEvent = e as CustomEvent<{ mIdx: number; sIdx: number; iteration?: number }>;
-      const { mIdx, sIdx, iteration } = customEvent.detail;
+      const { mIdx, sIdx, iteration } = (e as CustomEvent<{ mIdx: number; sIdx: number; iteration?: number }>).detail;
       if (sIdx === 0) onSeek(mIdx, 0);
       else {
-        const st = useSequencerStore.getState();
-        const mSig = st.measureTimeSigs?.[mIdx] || st.timeSig || '4/4';
+        const st = useSequencerStore.getState(), mSig = st.measureTimeSigs?.[mIdx] || st.timeSig || '4/4';
         onNavigate(mIdx, sIdx, getRodaMeasureGeometry(mSig).defaultSteps, iteration ?? 1);
       }
     };

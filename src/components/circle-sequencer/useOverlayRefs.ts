@@ -2,9 +2,11 @@ import { useRef } from 'react';
 import { OverlayCacheState } from './circleSequencerTypes';
 
 export function useOverlayRefs() {
+  const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const karaokeCanvasRef = useRef<HTMLCanvasElement>(null);
-  const needleGroupRef = useRef<SVGGElement>(null);
+  const needleGroupRef = useRef<HTMLDivElement>(null);
+  const broomGroupRef = useRef<HTMLDivElement>(null);
   const measureDisplayRef = useRef<HTMLSpanElement>(null);
   const centerOverlayRef = useRef<HTMLDivElement>(null);
   const centerAfficheurRef = useRef<HTMLDivElement>(null);
@@ -19,9 +21,11 @@ export function useOverlayRefs() {
   });
 
   return {
+    bgCanvasRef,
     canvasRef,
     karaokeCanvasRef,
     needleGroupRef,
+    broomGroupRef,
     measureDisplayRef,
     centerOverlayRef,
     centerAfficheurRef,

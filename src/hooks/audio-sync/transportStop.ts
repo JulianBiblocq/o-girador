@@ -2,7 +2,7 @@ import * as Tone from 'tone';
 import { getMaxTicks } from '../../data';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
-import { flushVisualBuffers, getLastAudibleTick, purgeVisualTickBuffer, resetVisualTickBuffer, setLastAudibleTick } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, flushVisualBuffers, getLastAudibleTick, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, resetVisualTickBuffer, setLastAudibleTick } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getExpandedMeasures } from '../../utils/measureHelpers';
@@ -82,6 +82,7 @@ export function executeTransportStop(ctx: TransportStopContext, opts?: { resetTo
   useTransportStore.getState().setIsPaused(false);
   try { Tone.Draw?.cancel?.(); } catch (_) {}
   flushVisualBuffers(); purgeVisualTickBuffer(); resetVisualTickBuffer(); setLastAudibleTick(null);
+  clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey();
   ctx.hitTriggersRef.current.clear(); ctx.lastPlayedPatternRef.current = {};
   store.resetFirstPassRegistry();
   resetLiveVariationLookahead(ctx.activeVariationsRef);

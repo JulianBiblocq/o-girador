@@ -12,7 +12,7 @@ import { clearFreeze, frozenPlaybackState } from './frozenPlaybackState';
 import { resolveTargetMeasureAndPreRoll } from './transportTargetMeasureResolver';
 import { bumpVariationSessionSeed } from '../../utils/deterministicVariationRng';
 import { ensureTransportPlayReady } from './transportPlayReadiness';
-import { lockVisualOutputLatency, wakeVisualLoop } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, lockVisualOutputLatency, resetDiscreteVisualStepKey, resetVisualAudioPll, wakeVisualLoop } from '../../audio/visualTickBuffer';
 
 export interface PlayToggleContext extends TransportPauseContext, ResumePreparationContext {
   isStartingRef: { current: boolean }; isStartingPlayRef?: { current: boolean }; isPlayingRef: { current: boolean };
@@ -66,6 +66,8 @@ export async function handleTogglePlay(
 
     const startTracks = await ensureTransportPlayReady(activeEngine, ctx);
     lockVisualOutputLatency(activeEngine?.getAudioContext?.());
+    resetVisualAudioPll();
+    resetDiscreteVisualStepKey();
 
     const isResumeFromPause = Boolean(
       useTransportStore.getState().isPaused && frozenPlaybackState.active &&
@@ -84,6 +86,7 @@ export async function handleTogglePlay(
     }
 
     clearFreeze();
+    clearMeasureTimeline();
     bumpVariationSessionSeed();
     useTransportStore.getState().setIsPaused(false);
     const preRoll = useTransportStore.getState().preRollSettings;

@@ -9,6 +9,7 @@ import {
 import { extractActiveInstrumentsFromTracks } from '../../audio/engine/activeTrackPreloadExtractor';
 import { playCountInBeep } from '../../audio/nativeSynths';
 import { AudioEngine } from '../../AudioEngine';
+import { clearMeasureTimeline, lockVisualOutputLatency, resetDiscreteVisualStepKey, resetVisualAudioPll, wakeVisualLoop } from '../../audio/visualTickBuffer';
 import { getBeatsCount, getBeatDurationSec } from '../../utils/meterTiming';
 
 export interface SpeedTrainerContext {
@@ -104,8 +105,11 @@ export async function launchSpeedTrainer(config: SpeedTrainerConfig, ctx: SpeedT
     ctx.audioEngine.currentStep = 0;
   }
 
+  lockVisualOutputLatency(rawCtx);
+  clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey();
   Tone.Transport.position = 0;
   Tone.Transport.start(targetStartTime);
   ctx.audioEngine?.start(targetStartTime);
   ctx.setIsPlaying(true);
+  wakeVisualLoop();
 }

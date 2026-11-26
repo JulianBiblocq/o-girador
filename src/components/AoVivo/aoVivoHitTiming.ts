@@ -5,11 +5,10 @@
  */
 import { getAudioEngine } from '../../hooks/audio-sync/audioEngineNodes';
 import { computePercussionNoteSwing, resolveStepBeatInfo } from '../../hooks/audio-sync/percussionSwingHelper';
-import { getLockedOutputLatencySec } from '../../audio/visualTickBuffer';
+import { getLockedOutputLatencySec, getVisualContextTimeSec } from '../../audio/visualTickBuffer';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getBluetoothVisualOffsetSec } from '../../utils/bluetoothLatencyStore';
 import { computeStepMicrotiming } from '../../workers/compiler/stepNotePacker';
-import { getAudioTime } from '../circle-sequencer/circleAudioTime';
 
 export function computeAoVivoSignedDeltaMs(
   detail: any,
@@ -22,7 +21,7 @@ export function computeAoVivoSignedDeltaMs(
   if (typeof detail.deltaSec === 'number' && typeof detail.time !== 'number' && typeof detail.hitTime !== 'number' && typeof detail.drawTime !== 'number') {
     return (detail.deltaSec + extraOffsetSec) * 1000;
   }
-  const ctxTime = overrideCtxSec ?? getAudioTime();
+  const ctxTime = overrideCtxSec ?? getVisualContextTimeSec();
   if (!(ctxTime > 0)) return 0;
 
   const outLat = overrideOutLatencySec !== undefined ? overrideOutLatencySec : getLockedOutputLatencySec();

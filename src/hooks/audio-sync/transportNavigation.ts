@@ -2,7 +2,7 @@ import * as Tone from 'tone';
 import { getMaxTicks } from '../../data';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
-import { purgeVisualTickBuffer, setLastAudibleTick } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, sampleVisualAudioClock, setLastAudibleTick, updateTimelineNextMeasure } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { rebuildWorkletHorizonFromNow } from '../../audio/worklet/horizon/percussionHorizonPusher';
@@ -39,6 +39,9 @@ export function seekToMeasure(
   ctx.hasFinishedRef.current = false;
   ctx.isPlaybackEndingRef.current = false;
   ctx.maxTicksRef.current = currentTicks;
+  clearMeasureTimeline();
+  resetVisualAudioPll();
+  resetDiscreteVisualStepKey();
 
   if (ctx.isPlayingRef.current) {
     if (ctx.isPreRollActiveRef?.current) {
@@ -113,6 +116,7 @@ export function handleTimelineNavigate(
       targetMeasure, tracks, ctx.soloPatternPlayIdRef?.current ?? null, ctx.soloPatternVariationIdRef?.current ?? null
     );
     rebuildWorkletHorizonFromNow('queued');
+    updateTimelineNextMeasure(sampleVisualAudioClock().audibleSec, targetMeasure);
     window.dispatchEvent(new CustomEvent('o-girador-measure-queued', { detail: { measure: targetMeasure, iteration } }));
     return;
   }

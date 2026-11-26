@@ -4,6 +4,7 @@ import { useSequencerStore } from '../../stores/useSequencerStore';
 import { CircleInfoBadges } from './CircleInfoBadges';
 import { CircleCenterOverlay } from './CircleCenterOverlay';
 import { CircleDrumstickOverlay } from './CircleDrumstickOverlay';
+import { CircleSweepBroomOverlay } from './CircleSweepBroomOverlay';
 import { CircleVocalToolbar } from './CircleVocalToolbar';
 import { AoVivoOverlay } from '../AoVivoOverlay';
 import { BluetoothListeningBadge } from '../bluetooth/BluetoothListeningBadge';
@@ -16,7 +17,7 @@ interface CircleSequencerViewProps {
 export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state }) => {
   const {
     isActive, lang, timeSig, activeBpm, activeVol,
-    canvasRef, karaokeCanvasRef, needleGroupRef, visibleTrackCount,
+    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef, visibleTrackCount,
     centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef,
     isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
     handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile,
@@ -38,12 +39,8 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
 
       {!isMobile && (
         <CircleInfoBadges
-          timeSig={timeSig}
-          activeBpm={activeBpm}
-          activeVol={activeVol}
-          lang={lang}
-          hideBpmBadge={mobileViewMode === 'percussion'}
-          hideFormulaBadge={true}
+          timeSig={timeSig} activeBpm={activeBpm} activeVol={activeVol}
+          lang={lang} hideBpmBadge={mobileViewMode === 'percussion'} hideFormulaBadge={true}
         />
       )}
 
@@ -53,37 +50,38 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
       >
         <div
           className="relative aspect-square shrink-0 flex items-center justify-center"
-          style={{
-            width: 'min(100cqw, 100cqh)',
-            height: 'min(100cqw, 100cqh)',
-            maxWidth: '100%',
-            maxHeight: '100%',
-          }}
+          style={{ width: 'min(100cqw, 100cqh)', height: 'min(100cqw, 100cqh)', maxWidth: '100%', maxHeight: '100%' }}
         >
-          {/* z-0 : Orbites, pastilles, peau d'Alfaia et balai 6h */}
+          {/* z-0 : Peau d'Alfaia statique, cerclages, anneaux pointillés et noms à 12h */}
+          <canvas
+            ref={bgCanvasRef}
+            width={isMobile ? 600 : 1200}
+            height={isMobile ? 600 : 1200}
+            className="absolute inset-0 w-full h-full block aspect-square pointer-events-none select-none z-0"
+            aria-hidden="true"
+          />
+
+          {/* z-[1] : Balai Xilogravura +180° au ras de la peau (sous les pastilles, synchronisé à 0.000° sur la baguette) */}
+          <CircleSweepBroomOverlay broomGroupRef={broomGroupRef} />
+
+          {/* z-[2] : Pastilles rythmiques et halo métronomique (au-dessus du balai, sous la baguette) */}
           <canvas
             ref={canvasRef}
             data-tour-id="roda-canvas"
             width={isMobile ? 600 : 1200}
             height={isMobile ? 600 : 1200}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-            }}
+            onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
             onPointerDown={handleCanvasPointerDown}
-            className="w-full h-full block aspect-square cursor-pointer select-none relative z-0"
+            className="w-full h-full block aspect-square cursor-pointer select-none relative z-[2]"
             style={{ touchAction: 'none' }}
             role="application"
             aria-label={lang === 'pt' ? 'Roda de maracatu — sequenciador circular' : 'Roda de maracatu — séquenceur circulaire'}
           />
 
-          {/* z-[5] : Aiguille vectorielle WAAPI GPU (au-dessus des pastilles, sous le médaillon central) */}
-          <CircleDrumstickOverlay
-            needleGroupRef={needleGroupRef}
-            visibleTrackCount={visibleTrackCount ?? 0}
-          />
+          {/* z-[5] : Baguette vectorielle GPU (au-dessus des pastilles, sous le médaillon central) */}
+          <CircleDrumstickOverlay needleGroupRef={needleGroupRef} visibleTrackCount={visibleTrackCount ?? 0} />
 
-          {/* z-[8] : Médaillon central Karaoké mis en cache (au-dessus du pivot de l'aiguille, sous AoVivo) */}
+          {/* z-[8] : Médaillon central Karaoké mis en cache */}
           <canvas
             ref={karaokeCanvasRef}
             width={isMobile ? 600 : 1200}
@@ -95,24 +93,17 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
 
           {/* z-10 : Signaux Mestre / Précompte / Marqueurs */}
           <CircleCenterOverlay
-            centerOverlayRef={centerOverlayRef}
-            centerAfficheurRef={centerAfficheurRef}
-            centerOverlayImgRef={centerOverlayImgRef}
-            centerOverlayTintRef={centerOverlayTintRef}
-            centerOverlayTextRef={centerOverlayTextRef}
-            isCenterShaking={isCenterShaking}
-            isLetraActive={isLetraActive}
+            centerOverlayRef={centerOverlayRef} centerAfficheurRef={centerAfficheurRef}
+            centerOverlayImgRef={centerOverlayImgRef} centerOverlayTintRef={centerOverlayTintRef}
+            centerOverlayTextRef={centerOverlayTextRef} isCenterShaking={isCenterShaking} isLetraActive={isLetraActive}
           />
         </div>
       </div>
 
       {!isMobile && (
         <CircleVocalToolbar
-          isLetraActive={isLetraActive}
-          toggleLetraActive={toggleLetraActive}
-          vocalMode={vocalMode}
-          setVocalMode={setVocalMode}
-          lang={lang}
+          isLetraActive={isLetraActive} toggleLetraActive={toggleLetraActive}
+          vocalMode={vocalMode} setVocalMode={setVocalMode} lang={lang}
         />
       )}
 

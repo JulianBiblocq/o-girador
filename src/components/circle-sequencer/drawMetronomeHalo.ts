@@ -1,7 +1,6 @@
 import { RIM_RADIUS } from './circleSequencerConstants';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
 import { useTransportStore } from '../../stores/useTransportStore';
-import { computeMonotonicMeasureProgress } from './computeStickAngle';
 import { LivePlaybackState } from './circleSequencerTypes';
 
 export interface MetronomeHaloState {
@@ -27,7 +26,7 @@ export function drawMetronomeHalo(
   live: LivePlaybackState,
   isCurrentlyPlaying: boolean,
   localTimeSig: string,
-  ctxTime: number,
+  playheadRatio: number,
   isDark: boolean,
   isEco: boolean,
   haloState: MetronomeHaloState
@@ -49,7 +48,7 @@ export function drawMetronomeHalo(
     currentBeat = live.preRollBeat !== undefined ? live.preRollBeat : 0;
     beatKey = `preroll_${live.measure}_${currentBeat}`;
   } else {
-    const ratio = computeMonotonicMeasureProgress(live, isCurrentlyPlaying, ctxTime);
+    const ratio = Math.max(0, Math.min(0.999999, playheadRatio));
     currentBeat = Math.min(beatsInMeasure - 1, Math.max(0, Math.floor(ratio * beatsInMeasure)));
     beatKey = `${live.measure}_${currentBeat}`;
   }

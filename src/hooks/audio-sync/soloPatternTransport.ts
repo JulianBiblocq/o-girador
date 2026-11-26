@@ -4,7 +4,7 @@ import { useAudioStore } from '../../stores/useAudioStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
-import { flushVisualBuffers, lockVisualOutputLatency, purgeVisualTickBuffer, setLastAudibleTick, wakeVisualLoop } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, flushVisualBuffers, lockVisualOutputLatency, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, setLastAudibleTick, wakeVisualLoop } from '../../audio/visualTickBuffer';
 import { extractActiveInstrumentsFromTracks } from '../../audio/engine/activeTrackPreloadExtractor';
 import { AudioEngine } from '../../AudioEngine';
 import { getAudioEngine } from './audioEngineNodes';
@@ -76,6 +76,7 @@ export async function handleStartSoloPattern(patternId: number, variationId: str
   stopAllNativeOscillators(); vocalEngineService.stopAllVocalPlayback();
   clearFreeze(); useTransportStore.getState().setIsPaused(false);
   flushVisualBuffers(); purgeVisualTickBuffer(); setLastAudibleTick(null);
+  clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey();
   resetWorkletHorizonState();
   resetLiveVariationLookahead(ctx.activeVariationsRef);
   bumpVariationSessionSeed();

@@ -1,29 +1,28 @@
+import { syncAudibleTickVariationRef } from '../../hooks/audio-sync/liveVariationSnapshotStore';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { detachedWindowManager } from '../../utils/detachedWindowManager';
-import { syncAudibleTickVariationRef } from '../../hooks/audio-sync/liveVariationSnapshotStore';
+import { beginPerfFrame, endPerfFrame, resetPerfJankCounter } from '../../utils/perfTelemetryHud';
+import { sampleVisualAudioClock, setVisualPllAudioContext } from '../clock/audioVsyncPll';
+import { resolveVisualCursor, VisualTimelineCursor } from '../clock/measureTimeline';
+import { getLockedVisualDelaySec } from './visualLatencyLock';
 import {
-  lookaheadTickSubscribers,
-  syncAudioEngine,
-  tickSubscribers,
-  visualFrameSubscribers,
-} from './visualTickSubscribers';
-import {
-  flushVisualBuffers,
-  lookaheadTickReadIdx,
-  setLastAudibleTick,
-  setLookaheadTickReadIdx,
-  setOnTickPushedWakeHook,
-  setTickReadIdx,
-  TICK_QUEUE_SIZE,
-  tickQueue,
-  tickReadIdx,
-  tickWriteIdx,
-  VISUAL_LOOKAHEAD_SEC,
+  flushVisualBuffers, lookaheadTickReadIdx, setLastAudibleTick, setLookaheadTickReadIdx,
+  setOnTickPushedWakeHook, setTickReadIdx, TICK_QUEUE_SIZE, tickQueue, tickReadIdx,
+  tickWriteIdx, VISUAL_LOOKAHEAD_SEC,
 } from './visualTickRingBuffer';
+import { lookaheadTickSubscribers, syncAudioEngine, tickSubscribers, visualFrameSubscribers } from './visualTickSubscribers';
+import { VisualTickEvent } from './visualTickTypes';
 
 let rafId: number | null = null;
 let rafHostWin: Window | null = null;
 let audioContextRef: AudioContext | null = null;
+let lastEmittedStepKey = '';
+
+const discreteEvt: VisualTickEvent = {
+  drawTime: 0, step: 0, measure: 0, maxTicks: 96, ratio: 0, visualStep16: 0, visualStep12: 0,
+  time: 0, audioTime: 0, iteration: 1, loopIteration: 1, measureStartTime: 0, measureDuration: 0,
+  targetStartTime: 0, isPreRoll: false, preRollMeasureIndex: 0, preRollTotalMeasures: 1, preRollBeat: 0, measureSeqId: 0,
+};
 
 function scheduleNextVisualFrame(): void {
   if (typeof window === 'undefined' || rafId !== null) return;
@@ -34,92 +33,91 @@ function scheduleNextVisualFrame(): void {
 }
 
 export function wakeVisualLoop(): void {
-  if (audioContextRef && rafId === null) {
-    scheduleNextVisualFrame();
-  }
+  if (audioContextRef && rafId === null) scheduleNextVisualFrame();
 }
-
 setOnTickPushedWakeHook(wakeVisualLoop);
 
-/**
- * Dépile dans un ordre déterministe strict au sein de la même trame VSync :
- * 1) Canal anticipé `85 ms` (`lookaheadTickSubscribers` — Ao Vivo WAAPI GPU `delay`),
- * 2) Canal synchrone `0 ms` (`tickSubscribers` — Roda, Timeline, Karaoké, Conducteur),
- * 3) Rendu unifié post-ticks (`visualFrameSubscribers` — Roda `<canvas>` & Aiguille).
- */
-export function drainVisualLoopAtTime(currentTime: number): void {
+function emitAudibleTickEvent(evt: VisualTickEvent): void {
+  if (syncAudioEngine) { syncAudioEngine.currentStep = evt.step; syncAudioEngine.currentMeasure = evt.measure; }
+  const st = useSequencerStore.getState();
+  if (!evt.isPreRoll && st.isPreRolling) st.setIsPreRolling(false);
+  if (st.queuedMeasure !== null && evt.step === 0 && evt.measure === st.queuedMeasure) st.clearQueuedMeasure(st.queuedMeasureSeq);
+  setLastAudibleTick(evt);
+  if (!evt.isPreRoll) syncAudibleTickVariationRef(evt.measureSeqId, evt.measure);
+  tickSubscribers.forEach((cb) => { try { cb(evt); } catch (err) { console.error('Error in tick subscriber:', err); } });
+}
+
+export function drainVisualLoopAtTime(currentTime: number, cursor?: VisualTimelineCursor | null, audibleSec?: number): void {
   const lookaheadHorizon = currentTime + VISUAL_LOOKAHEAD_SEC;
   let curLookahead = lookaheadTickReadIdx;
   while (curLookahead !== tickWriteIdx) {
     const evt = tickQueue[curLookahead];
     if (evt.drawTime > lookaheadHorizon) break;
     if (!evt.isPreRoll && lookaheadTickSubscribers.size > 0) {
-      lookaheadTickSubscribers.forEach((cb) => {
-        try { cb(evt); } catch (err) { console.error('Error in lookahead tick subscriber:', err); }
-      });
+      lookaheadTickSubscribers.forEach((cb) => { try { cb(evt); } catch (err) { console.error(err); } });
     }
     curLookahead = (curLookahead + 1) % TICK_QUEUE_SIZE;
   }
   setLookaheadTickReadIdx(curLookahead);
 
+  const st = useSequencerStore.getState();
+  const useTimelineDiscrete = Boolean(cursor?.valid && !cursor.isPreRoll && st.isPlaying && !st.isPreRolling);
+
   let currentTickRead = tickReadIdx;
   while (currentTickRead !== tickWriteIdx) {
     const evt = tickQueue[currentTickRead];
     if (evt.drawTime > currentTime) break;
-
-    if (syncAudioEngine) {
-      syncAudioEngine.currentStep = evt.step;
-      syncAudioEngine.currentMeasure = evt.measure;
-    }
-
-    const st = useSequencerStore.getState();
-    if (!evt.isPreRoll && st.isPreRolling) {
-      st.setIsPreRolling(false);
-    }
-    if (st.queuedMeasure !== null && evt.step === 0 && evt.measure === st.queuedMeasure) {
-      st.clearQueuedMeasure(st.queuedMeasureSeq);
-    }
-
-    setLastAudibleTick(evt);
-    if (!evt.isPreRoll) {
-      syncAudibleTickVariationRef(evt.measureSeqId, evt.measure);
-    }
-    tickSubscribers.forEach((cb) => {
-      try { cb(evt); } catch (err) { console.error('Error in tick subscriber callback:', err); }
-    });
-
+    if (!useTimelineDiscrete || evt.isPreRoll) emitAudibleTickEvent(evt);
     currentTickRead = (currentTickRead + 1) % TICK_QUEUE_SIZE;
   }
   setTickReadIdx(currentTickRead);
 
+  if (useTimelineDiscrete && cursor) {
+    const stepKey = `${cursor.seqId}:${cursor.measureIdx}:${cursor.stepIdx}`;
+    if (stepKey !== lastEmittedStepKey) {
+      lastEmittedStepKey = stepKey;
+      const visDelay = getLockedVisualDelaySec(), stepRatio = cursor.gridSteps > 0 ? cursor.stepIdx / cursor.gridSteps : cursor.progressRatio;
+      Object.assign(discreteEvt, {
+        drawTime: currentTime, time: currentTime, audioTime: audibleSec ?? Math.max(0, currentTime - visDelay),
+        step: cursor.stepIdx === 0 ? 0 : cursor.tickIdx, measure: cursor.measureIdx, maxTicks: cursor.maxTicks,
+        ratio: stepRatio, visualStep16: Math.floor(stepRatio * 16) % 16, visualStep12: Math.floor(stepRatio * 12) % 12,
+        iteration: cursor.iteration, loopIteration: cursor.loopIteration,
+        measureStartTime: cursor.startAudioSec + visDelay, measureDuration: cursor.durationSec,
+        measureSeqId: cursor.seqId, isPreRoll: false,
+      });
+      emitAudibleTickEvent(discreteEvt);
+    }
+  }
+
   visualFrameSubscribers.forEach((cb) => {
-    try { cb(currentTime); } catch (err) { console.error('Error in visual frame subscriber:', err); }
+    try { cb(currentTime, cursor ?? null); } catch (err) { console.error('Error in visual frame subscriber:', err); }
   });
 }
 
-function processVisualLoop(): void {
+function processVisualLoop(rafNowMs: number): void {
   rafId = null;
   if (!audioContextRef) return;
-  const currentTime = audioContextRef.currentTime;
-  drainVisualLoopAtTime(currentTime);
-
+  beginPerfFrame(rafNowMs);
+  const clock = sampleVisualAudioClock(rafNowMs, audioContextRef, true);
+  const cursor = resolveVisualCursor(clock.audibleSec);
+  drainVisualLoopAtTime(clock.visualCtxSec, cursor, clock.audibleSec);
+  endPerfFrame();
   const st = useSequencerStore.getState();
-  const hasPendingTicks = tickReadIdx !== tickWriteIdx || lookaheadTickReadIdx !== tickWriteIdx;
-  if (st.isPlaying || st.isPreRolling || hasPendingTicks) {
+  if (st.isPlaying || st.isPreRolling || tickReadIdx !== tickWriteIdx || lookaheadTickReadIdx !== tickWriteIdx) {
     scheduleNextVisualFrame();
   }
 }
 
+export function resetDiscreteVisualStepKey(): void { lastEmittedStepKey = ''; }
+
 export function startVisualLoop(ctx: AudioContext, _hitTriggersRef?: unknown): void {
-  audioContextRef = ctx;
+  audioContextRef = ctx; setVisualPllAudioContext(ctx);
+  lastEmittedStepKey = ''; resetPerfJankCounter();
   scheduleNextVisualFrame();
 }
 
 export function stopVisualLoop(): void {
-  if (rafId !== null) {
-    try { (rafHostWin || window).cancelAnimationFrame(rafId); } catch {}
-    rafId = null;
-    rafHostWin = null;
-  }
+  if (rafId !== null) { try { (rafHostWin || window).cancelAnimationFrame(rafId); } catch {} rafId = null; rafHostWin = null; }
+  lastEmittedStepKey = '';
   flushVisualBuffers();
 }

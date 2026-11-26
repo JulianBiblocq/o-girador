@@ -1,6 +1,7 @@
 import { TickCallback, SyncEngineTarget } from './visualTickTypes';
+import type { VisualTimelineCursor } from '../clock/measureTimeline';
 
-export type VisualFrameCallback = (currentTimeSec: number) => void;
+export type VisualFrameCallback = (currentTimeSec: number, cursor?: VisualTimelineCursor | null) => void;
 
 export const tickSubscribers = new Set<TickCallback>();
 export const lookaheadTickSubscribers = new Set<TickCallback>();

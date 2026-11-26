@@ -1,7 +1,7 @@
 import * as Tone from 'tone';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
-import { flushVisualBuffers, purgeVisualTickBuffer, getLastAudibleTick, setLastAudibleTick } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, flushVisualBuffers, purgeVisualTickBuffer, getLastAudibleTick, resetDiscreteVisualStepKey, resetVisualAudioPll, setLastAudibleTick } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getExpandedMeasures } from '../../utils/measureHelpers';
@@ -64,6 +64,9 @@ export function executeTransportPause(ctx: TransportPauseContext): void {
   try { Tone.Draw?.cancel?.(); } catch (_) {}
   flushVisualBuffers();
   purgeVisualTickBuffer();
+  clearMeasureTimeline();
+  resetVisualAudioPll();
+  resetDiscreteVisualStepKey();
   setLastAudibleTick(null);
   ctx.hitTriggersRef.current.clear();
 

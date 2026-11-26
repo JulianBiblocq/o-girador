@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { subscribeToTick, unsubscribeFromTick, audioEngine } from '../../hooks/useAudioSync';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
-import { getLastAudibleTick, getLockedVisualDelaySec } from '../../audio/visualTickBuffer';
+import { getLastAudibleTick, getLockedVisualDelaySec, getVisualContextTimeSec } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
-import { getAudioTime } from '../circle-sequencer/circleAudioTime';
 import {
   anchorBalancoMorphEnvelope,
   BalancoMorphPhase,
@@ -85,7 +84,7 @@ export function useFocusBalancoRaf(params: FocusDomRefsBundle & {
       }
       lastDrawMs = nowMs;
 
-      const ctxTime = getAudioTime();
+      const ctxTime = getVisualContextTimeSec();
       const audibleAudioSec = Math.max(0, ctxTime - getLockedVisualDelaySec());
       const isPlaying = st.isPlaying || Boolean(audioEngine?.getIsPlaying());
       const live = liveRef.current;

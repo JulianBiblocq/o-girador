@@ -1,3 +1,4 @@
+import { recordPerfCanvasDraw } from '../../utils/perfTelemetryHud';
 import { getOrCreateXiloStampSprite } from './xiloStampSpriteCache';
 
 export const drawSplitStepPastille = (
@@ -33,11 +34,13 @@ export const drawSplitStepPastille = (
       const haloHalf = haloSize * 0.5;
       ctx.globalAlpha = prevAlpha * (0.35 * clampedHit);
       ctx.drawImage(sprite.canvas, x - haloHalf, y - haloHalf, haloSize, haloSize);
+      recordPerfCanvasDraw(1);
       ctx.globalAlpha = prevAlpha;
     }
 
     const drawSize = sprite.logicalSize * pulseScale;
     const half = drawSize * 0.5;
     ctx.drawImage(sprite.canvas, x - half, y - half, drawSize, drawSize);
+    recordPerfCanvasDraw(1);
   }
 };

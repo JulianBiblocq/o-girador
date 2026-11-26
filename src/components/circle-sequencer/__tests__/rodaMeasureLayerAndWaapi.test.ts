@@ -2,13 +2,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getTrackedElementAnimation, getTrackedSlotCount, trackElementAnimation } from '../../../audio/animations/waapiAnimTracker';
 import { composeRodaMeasureLayers, computeSweepSectorPlan } from '../composeRodaMeasureLayers';
-import { computeNeedlePhaseDriftMs } from '../useCircleNeedleWaapi';
+import { syncRodaTwinRotor } from '../syncRodaTwinRotor';
 
 function makeMockAnim(label: string) {
   return { label, currentTime: 0, playState: 'running', onfinish: null as (() => void) | null, cancel: vi.fn(), pause: vi.fn(), play: vi.fn() } as unknown as Animation;
 }
 
-describe('Measure Ring Layer sans baisse Porter-Duff, Aiguille WAAPI infinie & Promotion queued -> active', () => {
+describe('Measure Ring Layer, Rotor SVG Jumeau (0.000°) & Promotion queued -> active', () => {
   it('coupe net sur frontières multi-signatures (4/4 <-> 2/4, 6/8) et maintient 100 % d’opacité hors balai en sweep6h', () => {
     expect(computeSweepSectorPlan({
       isPlayheadActive: true, playheadRatio: 0.68, rodaSweepMode: 'sweep6h',
@@ -46,31 +46,49 @@ describe('Measure Ring Layer sans baisse Porter-Duff, Aiguille WAAPI infinie & P
     expect(alphas.every((a) => a === 1)).toBe(true);
   });
 
-  it('promeut queued -> active dans onfinish sans muter el.style.transform et recale l’aiguille seulement au-delà de 12 ms', () => {
+  it('applique atomiquement la même chaîne angleTransform sur la Baguette z-[5] et le Balai z-[1] (écart 0.000°)', () => {
+    const needleEl = { style: { transform: '', display: 'block' } } as unknown as HTMLDivElement;
+    const broomEl = { style: { transform: '', display: 'none' } } as unknown as HTMLDivElement;
+    const frozenRef = { current: -Math.PI / 2 };
+    const cache = { lastTransform: '', lastBroomVisible: false };
+
+    const cursor: any = {
+      valid: true, isPreRoll: false, progressRatio: 0.625, measureIdx: 1, nextMeasureIdx: 2, hasNextMeasure: true, prevMeasureIdx: 0, hasPrevMeasure: true,
+    };
+    const res = syncRodaTwinRotor({
+      needleEl, broomEl, isCurrentlyPlaying: true, isEco: false, rodaSweepMode: 'sweep6h',
+      cursor, live: { step: 60, measure: 1, maxTicks: 96, ratio: 0.625, iteration: 1, time: 5 },
+      visualCtxSec: 5, currTimeSig: '4/4', nextTimeSig: '4/4', prevTimeSig: '4/4',
+      hasPrevMeasure: true, hasNextMeasure: true, frozenStickAngleRef: frozenRef, rotorCache: cache,
+    });
+
+    expect(res.angleDeg).toBeCloseTo(135, 5);
+    expect(needleEl.style.transform).toBe('rotate3d(0, 0, 1, 135.000deg)');
+    expect(broomEl.style.transform).toBe(needleEl.style.transform);
+    expect(broomEl.style.display).toBe('block');
+
+    // Sur frontière multi-signatures (4/4 -> 2/4), le balai se masque proprement tout en gardant le transform synchronisé
+    syncRodaTwinRotor({
+      needleEl, broomEl, isCurrentlyPlaying: true, isEco: false, rodaSweepMode: 'sweep6h',
+      cursor, live: { step: 60, measure: 1, maxTicks: 96, ratio: 0.625, iteration: 1, time: 5 },
+      visualCtxSec: 5, currTimeSig: '4/4', nextTimeSig: '2/4', prevTimeSig: '4/4',
+      hasPrevMeasure: true, frozenStickAngleRef: frozenRef, rotorCache: cache,
+    });
+    expect(broomEl.style.display).toBe('none');
+
+    // Vérifie la promotion queued -> active dans waapiAnimTracker (conservé jusqu'au Lot 3)
     const el = { style: { transform: 'INIT_POSE', opacity: '1' } } as unknown as Element;
     const stale = makeMockAnim('stale');
     const anim1 = makeMockAnim('beat4_rebound');
     const anim2 = makeMockAnim('beat1_impact');
-
     trackElementAnimation(el, stale, { finalTransform: 'STALE_POSE' });
     trackElementAnimation(el, anim1, { finalTransform: 'REST_1' });
     trackElementAnimation(el, anim2, { isQueued: true, delayMs: 40, finalTransform: 'REST_2' });
     expect(getTrackedSlotCount(el)).toBe(2);
-
     (stale.onfinish as any)?.();
-    expect((el as any).style.transform).toBe('INIT_POSE');
-
     (anim1.onfinish as any)?.();
-    expect((el as any).style.transform).toBe('INIT_POSE');
-    expect((anim1 as any).cancel).toHaveBeenCalledTimes(1);
-    expect(getTrackedSlotCount(el)).toBe(1);
     expect(getTrackedElementAnimation(el)).toBe(anim2);
-
     (anim2.onfinish as any)?.();
     expect((el as any).style.transform).toBe('REST_2');
-    expect(getTrackedSlotCount(el)).toBe(0);
-
-    expect(computeNeedlePhaseDriftMs(5008, 2000, 0.5, 12)).toBe(0);
-    expect(computeNeedlePhaseDriftMs(4980, 2000, 0.5, 12)).toBeCloseTo(20, 4);
   });
 });

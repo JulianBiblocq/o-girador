@@ -9,7 +9,7 @@ import { getEffectiveMuteState, isToadaBus, useSequencerStore } from '../../stor
 import { TrackGroup } from '../../types';
 import { getTrackRadius } from './circleGeometry';
 import { drawPercussionTrack } from './drawPercussionTrack';
-import { drawRodaSweepWave } from './drawRodaSweepWave';
+import { recordPerfCanvasDraw } from '../../utils/perfTelemetryHud';
 import { RodaMeasureLayerPool } from './rodaMeasureLayerCache';
 import { computeSweepSectorPlan } from './rodaSweepSectorMath';
 import { resolveCachedTrackStepsForMeasure } from './rodaTrackFrameCache';
@@ -30,29 +30,31 @@ function drawClippedPieSector(
   ctx.closePath();
   ctx.clip();
   ctx.drawImage(src, 0, 0, px, px);
+  recordPerfCanvasDraw(1);
   ctx.restore();
 }
 
 export function composeRodaMeasureLayers(params: {
   ctx: CanvasRenderingContext2D; canvasPx: number; scaleFactor: number; pool: RodaMeasureLayerPool;
   isPlayheadActive: boolean; playheadRatio: number; rodaSweepMode?: 'sweep6h' | 'fullMeasure';
-  measureIdx: number; nextMeasureIdx: number; prevMeasureIdx: number | null; hasPrevMeasure: boolean;
+  measureIdx: number; nextMeasureIdx: number; prevMeasureIdx: number | null; hasPrevMeasure: boolean; hasNextMeasure?: boolean;
   currTimeSig: string; nextTimeSig: string; prevTimeSig: string;
   visibleTracks: TrackGroup[]; rawTracks: TrackGroup[]; dynamicScale: number; isEco: boolean;
   isLeftHanded: boolean; soloId: number | null; themeWood: string; themeBorder: string; themeText: string;
   activeVariationsRef?: React.MutableRefObject<{ [trackId: number]: any }>;
 }): void {
-  const { ctx, canvasPx: px, scaleFactor: sf, pool, isPlayheadActive, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, currTimeSig, nextTimeSig, prevTimeSig, visibleTracks, rawTracks, dynamicScale, isEco, isLeftHanded, soloId, themeWood, themeBorder, themeText, activeVariationsRef } = params;
+  const { ctx, canvasPx: px, scaleFactor: sf, pool, isPlayheadActive, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure = true, currTimeSig, nextTimeSig, prevTimeSig, visibleTracks, rawTracks, dynamicScale, isEco, isLeftHanded, soloId, themeWood, themeBorder, themeText, activeVariationsRef } = params;
 
   const plan = computeSweepSectorPlan({
     isPlayheadActive, playheadRatio, rodaSweepMode, currTimeSig, nextTimeSig, prevTimeSig, hasPrevMeasure,
-    isNextSlotReady: pool.next.measureIdx === nextMeasureIdx && pool.next.key !== '',
+    isNextSlotReady: hasNextMeasure && pool.next.measureIdx === nextMeasureIdx && pool.next.key !== '',
     isPrevSlotReady: prevMeasureIdx !== null && pool.prev.measureIdx === prevMeasureIdx && pool.prev.key !== '',
   });
 
   if (plan.mode === 'single') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(pool.curr.canvas, 0, 0, px, px);
+    recordPerfCanvasDraw(1);
   } else {
     const lead = plan.mode === 'sweepNext' ? pool.next.canvas : pool.curr.canvas;
     const trail = plan.mode === 'sweepNext' ? pool.curr.canvas : pool.prev.canvas;
@@ -97,9 +99,6 @@ export function composeRodaMeasureLayers(params: {
   if (pool.hasToadaContent && pool.toada.key !== '') {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(pool.toada.canvas, 0, 0, px, px);
-  }
-  if (plan.sweepRatio !== null && !isEco) {
-    ctx.setTransform(sf, 0, 0, sf, 0, 0);
-    drawRodaSweepWave(ctx, 600, 600, 130, 512, plan.sweepRatio, isEco);
+    recordPerfCanvasDraw(1);
   }
 }
