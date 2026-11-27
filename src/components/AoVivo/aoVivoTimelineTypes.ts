@@ -109,6 +109,7 @@ export interface AoVivoDomRefs {
 }
 
 export interface AoVivoDomWriteCache {
+  leftEl?: Element | null; rightEl?: Element | null; singleEl?: Element | null;
   leftTr: string; leftShTr: string; leftShOp: string; leftTipTr: string; leftSlap: boolean | null; leftFingers: string[];
   rightTr: string; rightShTr: string; rightShOp: string; rightTipTr: string; rightSlap: boolean | null; rightFingers: string[];
   singleTr: string; singlePivot: string; gongueKey: string;
@@ -117,6 +118,7 @@ export interface AoVivoDomWriteCache {
 
 export function createAoVivoDomWriteCache(): AoVivoDomWriteCache {
   return {
+    leftEl: null, rightEl: null, singleEl: null,
     leftTr: '', leftShTr: '', leftShOp: '', leftTipTr: '', leftSlap: null, leftFingers: ['', '', '', ''],
     rightTr: '', rightShTr: '', rightShOp: '', rightTipTr: '', rightSlap: null, rightFingers: ['', '', '', ''],
     singleTr: '', singlePivot: '', gongueKey: '',

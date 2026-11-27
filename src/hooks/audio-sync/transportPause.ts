@@ -13,6 +13,8 @@ import { tickSubscribers } from './audioSyncTypes';
 import { AudioEngine } from '../../AudioEngine';
 import { getAudioEngine } from './audioEngineNodes';
 import { freezeAt } from './frozenPlaybackState';
+import { bumpPlayLaunchSeq, clearPendingEndStopTimer } from './pendingEndStopTimer';
+import { resetVisualTickDispatcherAnchor } from './audioSyncVisualTickDispatcher';
 
 export interface TransportPauseContext {
   isPreRollActiveRef: { current: boolean };
@@ -39,6 +41,8 @@ export interface TransportPauseContext {
 }
 
 export function executeTransportPause(ctx: TransportPauseContext): void {
+  bumpPlayLaunchSeq();
+  clearPendingEndStopTimer((ctx as any).autoStopTimeoutRef);
   const wasPreRoll = ctx.isPreRollActiveRef.current;
   const rawTickSnap = getLastAudibleTick();
   const audibleTickSnapshot = (!wasPreRoll && rawTickSnap && !rawTickSnap.isPreRoll) ? { ...rawTickSnap } : null;
@@ -67,6 +71,7 @@ export function executeTransportPause(ctx: TransportPauseContext): void {
   clearMeasureTimeline();
   resetVisualAudioPll();
   resetDiscreteVisualStepKey();
+  resetVisualTickDispatcherAnchor();
   setLastAudibleTick(null);
   ctx.hitTriggersRef.current.clear();
 
@@ -75,7 +80,7 @@ export function executeTransportPause(ctx: TransportPauseContext): void {
   ctx.activeSequencerVocalsRef.current.clear();
   ctx.anticipatedMeasuresRef.current.clear();
   ctx.lastElapsedSecRef.current = 0;
-  deactivateMultimediaAudioSession();
+  if (typeof document !== 'undefined' && document.hidden) deactivateMultimediaAudioSession();
   releaseWakeLock();
 
   const totalM = Math.max(1, ctx.totalMeasuresRef.current || 1);

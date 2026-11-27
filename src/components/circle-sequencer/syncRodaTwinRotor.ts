@@ -1,11 +1,9 @@
 /**
- * syncRodaTwinRotor.ts — Rotor Compositeur C++ GPU Jumeau à `startTime` partagé (< 110 L) :
- * - Deux animations WAAPI `iterations: Infinity` sur `needleDiv` (`z-[5]`) & `broomDiv` (`z-[1]`)
- *   avec `needleAnim.startTime = broomAnim.startTime = measureStartPerfMs` (`Δθ === 0.000°`, `DOM: 0/f`,
- *   60/120 Hz natifs même en Mode Éco ou pendant un jank Main Thread de 140 ms).
+ * syncRodaTwinRotor.ts — Rotor Compositeur C++ GPU Jumeau à `startTime` partagé + Verrou Anti-Rotation à Vide (< 132 L) :
+ * - Annule immédiatement `iterations: Infinity` et fige l'angle réel si `!isAudioAdvancing` ou dépassement de `MeasureSpan`.
  */
 import React from 'react';
-import { audioSecToPerfMs, isVisualClockAnchored } from '../../audio/clock/audioVsyncPll';
+import { audioSecToPerfMs, isVisualClockAdvancing, isVisualClockAnchored } from '../../audio/clock/audioVsyncPll';
 import { VisualTimelineCursor } from '../../audio/clock/measureTimeline';
 import { recordPerfDomWrite, recordPerfRotorAngles } from '../../utils/perfTelemetryHud';
 import { LivePlaybackState } from './circleSequencerTypes';
@@ -36,6 +34,8 @@ export interface RodaRotorSyncParams {
   cursor: VisualTimelineCursor | null | undefined;
   live: LivePlaybackState | null | undefined;
   visualCtxSec: number;
+  audibleSec?: number;
+  isAudioAdvancing?: boolean;
   currTimeSig: string;
   nextTimeSig: string;
   prevTimeSig: string;
@@ -71,8 +71,12 @@ export function syncRodaTwinRotor(p: RodaRotorSyncParams): { progressRatio: numb
   }
 
   const cur = p.cursor;
+  const audioAdvancing = p.isAudioAdvancing ?? isVisualClockAdvancing();
+  const spanEndSec = cur ? (cur.endAudioSec ?? (cur.startAudioSec + cur.durationSec)) : 0;
+  const isPastSpanEnd = Boolean(cur && p.audibleSec !== undefined && p.audibleSec > spanEndSec + 0.05);
   const canUseCompositorWaapi = Boolean(
-    p.isCurrentlyPlaying && isPlayheadActive && cur?.valid && !cur.isPreRoll && !(cur as any).hasRamp &&
+    p.isCurrentlyPlaying && isPlayheadActive && audioAdvancing && !isPastSpanEnd &&
+    cur?.valid && !cur.isPreRoll && !(cur as any).hasRamp &&
     cur.durationSec > 0.08 && isVisualClockAnchored() &&
     p.needleEl && typeof (p.needleEl as any).animate === 'function' &&
     (!p.broomEl || typeof (p.broomEl as any).animate === 'function')

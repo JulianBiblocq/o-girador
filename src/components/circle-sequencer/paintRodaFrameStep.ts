@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { resolvePredictedNextMeasure, VisualTimelineCursor } from '../../audio/clock/measureTimeline';
+import { getLockedVisualDelaySec, isVisualClockAdvancing } from '../../audio/visualTickBuffer';
 import { audioEngine } from '../../hooks/useAudioSync';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
 import { getLiveVariationRodaSnapshots, syncLiveVariationRodaVisualFrame } from '../../hooks/audio-sync/liveVariationLookaheadEngine';
@@ -85,7 +86,9 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
 
   const rotor = syncRodaTwinRotor({
     needleEl: rt.needleGroupRef.current, broomEl: rt.broomGroupRef.current, isCurrentlyPlaying, isEco,
-    rodaSweepMode: sweepMode, cursor, live, visualCtxSec: ctxTime, currTimeSig: localTimeSig, nextTimeSig: nextSig,
+    rodaSweepMode: sweepMode, cursor, live, visualCtxSec: ctxTime,
+    audibleSec: Math.max(0, ctxTime - getLockedVisualDelaySec()), isAudioAdvancing: isVisualClockAdvancing(),
+    currTimeSig: localTimeSig, nextTimeSig: nextSig,
     prevTimeSig: prevSig, hasPrevMeasure: effHasPrev, hasNextMeasure, frozenStickAngleRef: rt.frozenStickAngleRef, rotorCache: rt.rotorCache,
   });
   const isPlayheadActive = isPlayingGrid || isFrozen;

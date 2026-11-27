@@ -78,10 +78,14 @@ export async function ensureTransportPlayReady(
     }
 
     if (activeEngine) {
+      const guardMs = <T>(p: Promise<T>, ms: number, fb: T): Promise<T> => {
+        let t: ReturnType<typeof setTimeout> | null = null;
+        return Promise.race([p, new Promise<T>((r) => { t = setTimeout(() => r(fb), ms); })]).finally(() => { if (t) clearTimeout(t); });
+      };
       try {
         await activeEngine.syncActiveInstrumentsMemory(extractActiveInstrumentsFromTracks(startTracks));
       } catch (_) {}
-      await activeEngine.waitForWorkletReady();
+      await guardMs(activeEngine.waitForWorkletReady(), 1500, false);
       activeEngine.syncTracksToWorklet(startTracks);
     }
 
@@ -102,7 +106,10 @@ export async function ensureTransportPlayReady(
     }
 
     if (vocalEngineService.getRehydratingPromise() || vocalEngineService.needsRehydration(startTracks)) {
-      try { await vocalEngineService.rehydrateVocalBuffers(startTracks); } catch (_) {}
+      let vt: ReturnType<typeof setTimeout> | null = null;
+      try {
+        await Promise.race([vocalEngineService.rehydrateVocalBuffers(startTracks), new Promise<void>((r) => { vt = setTimeout(r, 1500); })]);
+      } catch (_) {} finally { if (vt) clearTimeout(vt); }
     }
 
     if (startTracks && startTracks.length > 0) {

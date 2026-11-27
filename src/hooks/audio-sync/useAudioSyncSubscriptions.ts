@@ -13,16 +13,13 @@ import { deactivateMultimediaAudioSession } from '../../audio/iosAudioSessionUnl
 import {
   busChannels, channels, distortionSends, getAudioEngine, masterVolumeNode, meters, reverbSends, trackInputs,
 } from './audioEngineNodes';
+import { clearPendingEndStopTimer } from './pendingEndStopTimer';
 import { syncTrackChannels } from './syncTrackChannels';
 
 export interface UseAudioSyncSubscriptionsProps {
-  isPlaying: boolean;
-  setIsPlaying: (playing: boolean) => void;
-  isPlayingRef?: React.MutableRefObject<boolean>;
-  setIsPlayingRef?: React.MutableRefObject<(playing: boolean) => void>;
-  bpm?: number;
-  refs: any;
-  onStop: () => void;
+  isPlaying: boolean; setIsPlaying: (playing: boolean) => void;
+  isPlayingRef?: React.MutableRefObject<boolean>; setIsPlayingRef?: React.MutableRefObject<(playing: boolean) => void>;
+  bpm?: number; refs: any; onStop: () => void;
   onSeek: (m: number, s?: number, st?: number) => void;
   onNavigate: (m: number, s: number, st?: number, it?: number) => void;
 }
@@ -33,20 +30,13 @@ export function useAudioSyncSubscriptions({
   useEffect(() => {
     refs.isPlayingRef.current = isPlaying;
     if (isPlayingRef) isPlayingRef.current = isPlaying;
-    if (useSequencerStore.getState().isPlaying !== isPlaying) {
-      useSequencerStore.getState().setIsPlaying(isPlaying);
-    }
+    if (useSequencerStore.getState().isPlaying !== isPlaying) useSequencerStore.getState().setIsPlaying(isPlaying);
     if (!isPlaying && isBalancoMorphCycleActive()) resetLiveBalancoMorphToUnity();
     if (typeof window !== 'undefined') (window as any).__IS_PLAYING__ = isPlaying;
   }, [isPlaying, isPlayingRef, refs.isPlayingRef]);
 
-  useEffect(() => {
-    if (setIsPlayingRef) setIsPlayingRef.current = setIsPlaying;
-  }, [setIsPlayingRef, setIsPlaying]);
-
-  useEffect(() => {
-    if (bpm) Tone.Transport.bpm.value = bpm;
-  }, [bpm]);
+  useEffect(() => { if (setIsPlayingRef) setIsPlayingRef.current = setIsPlaying; }, [setIsPlayingRef, setIsPlaying]);
+  useEffect(() => { if (bpm) Tone.Transport.bpm.value = bpm; }, [bpm]);
 
   useEffect(() => {
     return useSequencerStore.subscribe((state, prev) => {
@@ -82,8 +72,14 @@ export function useAudioSyncSubscriptions({
         state.isLooping !== prev.isLooping || state.loopMode !== prev.loopMode || state.isLoopBypassed !== prev.isLoopBypassed;
 
       if (refs.isPlayingRef.current && (tempoChanged || routingChanged)) {
-        const nowAud = sampleVisualAudioClock().audibleSec;
-        const cur = resolveVisualCursor(nowAud);
+        if (routingChanged) {
+          clearPendingEndStopTimer(refs.autoStopTimeoutRef);
+          if (refs.isPlaybackEndingRef?.current && state.loopMode !== 1 && state.isLooping !== false) {
+            refs.isPlaybackEndingRef.current = false;
+            getAudioEngine()?.forceReanchor();
+          }
+        }
+        const nowAud = sampleVisualAudioClock().audibleSec, cur = resolveVisualCursor(nowAud);
         const totalM = Math.max(1, state.totalMeasures || 1);
         const curM = cur.valid ? cur.measureIdx : ((refs.measureCountRef.current ?? 0) % totalM);
         const nextM = resolvePredictedNextMeasure(curM, totalM, refs.soloPatternPlayIdRef?.current ?? null, state, refs.pendingMeasureRef?.current);
@@ -98,6 +94,8 @@ export function useAudioSyncSubscriptions({
       }
       if (tempoChanged || state.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx || squadCountChanged) {
         rebuildWorkletHorizonFromNow('bpm');
+      } else if (refs.isPlayingRef.current && routingChanged) {
+        rebuildWorkletHorizonFromNow('queued');
       }
     });
   }, [refs]);
@@ -116,10 +114,7 @@ export function useAudioSyncSubscriptions({
     };
     document.addEventListener('visibilitychange', handleVis);
     window.addEventListener(SATELLITE_VISIBILITY_EVENT, handleVis);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVis);
-      window.removeEventListener(SATELLITE_VISIBILITY_EVENT, handleVis);
-    };
+    return () => { document.removeEventListener('visibilitychange', handleVis); window.removeEventListener(SATELLITE_VISIBILITY_EVENT, handleVis); };
   }, [onStop, refs]);
 
   useEffect(() => {

@@ -14,6 +14,8 @@ import { bumpVariationSessionSeed } from '../../utils/deterministicVariationRng'
 import { resetPerfJankCounter } from '../../utils/perfTelemetryHud';
 import { resetAutomationRampMemory } from './audioSyncAutomationRamp';
 import { ensureTransportPlayReady } from './transportPlayReadiness';
+import { bumpPlayLaunchSeq, clearPendingEndStopTimer, getPlayLaunchSeq } from './pendingEndStopTimer';
+import { resetVisualTickDispatcherAnchor } from './audioSyncVisualTickDispatcher';
 import { clearMeasureTimeline, lockVisualOutputLatency, resetDiscreteVisualStepKey, resetVisualAudioPll, wakeVisualLoop } from '../../audio/visualTickBuffer';
 
 export interface PlayToggleContext extends TransportPauseContext, ResumePreparationContext {
@@ -28,18 +30,14 @@ export interface PlayToggleContext extends TransportPauseContext, ResumePreparat
   flatCompiledScheduleRef?: { current: Float64Array | null };
   lastAppliedTracksParamsRef?: { current: Record<string | number, string> };
   lastAppliedBussesRef?: { current: Record<string | number, string | number | null> };
-  setSoloPatternPlayId: (id: number | null) => void;
-  setIsLoading?: (loading: boolean) => void;
+  setSoloPatternPlayId: (id: number | null) => void; setIsLoading?: (loading: boolean) => void;
 }
 
 export async function handleTogglePlay(
   playOptions: { skipPreRoll?: boolean; forcePreRoll?: boolean; targetMeasure?: number; scheduledStartTime?: number } | undefined,
   ctx: PlayToggleContext
 ): Promise<void> {
-  // Ligne 1 100 % synchrone sur le geste utilisateur : bascule `playback` + réveil natif immédiat
-  if (!ctx.isPlayingRef.current) {
-    unlockAudioOnUserGestureSync((ctx.audioEngine || getAudioEngine())?.getAudioContext?.());
-  }
+  if (!ctx.isPlayingRef.current) unlockAudioOnUserGestureSync((ctx.audioEngine || getAudioEngine())?.getAudioContext?.());
   if (ctx.isStartingPlayRef?.current || ctx.isStartingRef.current) return;
 
   if (ctx.isPlayingRef.current) {
@@ -51,91 +49,73 @@ export async function handleTogglePlay(
     return;
   }
 
+  const launchSeq = bumpPlayLaunchSeq();
   ctx.isStartingRef.current = true;
   if (ctx.isStartingPlayRef) ctx.isStartingPlayRef.current = true;
   try {
     const activeEngine = ctx.audioEngine || getAudioEngine();
-
     if (ctx.soloPatternPlayIdRef.current !== null || useTransportStore.getState().soloPatternVariationId !== null) {
       ctx.soloPatternPlayIdRef.current = null;
       useTransportStore.getState().setSoloPatternPlayback(null, null);
     }
-
-    if (ctx.autoStopTimeoutRef.current) { clearTimeout(ctx.autoStopTimeoutRef.current); ctx.autoStopTimeoutRef.current = null; }
-    ctx.isPlaybackEndingRef.current = false;
-    ctx.lastPlayedSignalIdRef.current = null;
+    clearPendingEndStopTimer(ctx.autoStopTimeoutRef);
+    ctx.isPlaybackEndingRef.current = false; ctx.lastPlayedSignalIdRef.current = null;
     activeEngine?.stopAllBarulho();
 
     const startTracks = await ensureTransportPlayReady(activeEngine, ctx);
+    if (launchSeq !== getPlayLaunchSeq()) return;
     lockVisualOutputLatency(activeEngine?.getAudioContext?.());
-    resetVisualAudioPll();
-    resetDiscreteVisualStepKey();
-    resetPerfJankCounter();
-    resetAutomationRampMemory();
+    resetVisualAudioPll(); resetDiscreteVisualStepKey(); resetVisualTickDispatcherAnchor();
+    resetPerfJankCounter(); resetAutomationRampMemory();
 
-    const isResumeFromPause = Boolean(
-      useTransportStore.getState().isPaused && frozenPlaybackState.active &&
-      !playOptions?.forcePreRoll && playOptions?.targetMeasure === undefined
-    );
-    if (isResumeFromPause) {
-      ctx.isPreRollActiveRef.current = false;
-      ctx.preRollRemainingMeasuresRef.current = 0;
+    const isResume = Boolean(useTransportStore.getState().isPaused && frozenPlaybackState.active && !playOptions?.forcePreRoll && playOptions?.targetMeasure === undefined);
+    if (isResume) {
+      ctx.isPreRollActiveRef.current = false; ctx.preRollRemainingMeasuresRef.current = 0;
       useSequencerStore.getState().setIsPreRolling(false);
-      const resumeStartTime = prepareTransportResume(ctx, activeEngine);
-      activeEngine?.start(resumeStartTime);
-      ctx.setIsPlaying(true); ctx.isPlayingRef.current = true;
-      wakeVisualLoop();
-      requestWakeLock();
+      activeEngine?.start(prepareTransportResume(ctx, activeEngine));
+      ctx.setIsPlaying(true); ctx.isPlayingRef.current = true; wakeVisualLoop(); requestWakeLock();
       return;
     }
 
-    clearFreeze();
-    clearMeasureTimeline();
-    bumpVariationSessionSeed();
+    activeEngine?.purgeScheduledHits?.();
+    clearFreeze(); clearMeasureTimeline(); bumpVariationSessionSeed();
+    const seqStore = useSequencerStore.getState();
+    seqStore.setIsLoopBypassed(false); seqStore.setCurrentLoopIteration(1);
+    if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = 1;
     useTransportStore.getState().setIsPaused(false);
     const preRoll = useTransportStore.getState().preRollSettings;
     const { targetM, shouldExecutePreRoll } = resolveTargetMeasureAndPreRoll(
-      playOptions, ctx.measureCountRef.current, ctx.totalMeasuresRef.current,
-      startTracks, ctx.measureTimeSigsRef.current, ctx.soloPatternPlayIdRef.current
+      playOptions, ctx.measureCountRef.current, ctx.totalMeasuresRef.current, startTracks, ctx.measureTimeSigsRef.current, ctx.soloPatternPlayIdRef.current
     );
     ctx.targetPreRollMeasureRef.current = targetM;
 
     let scheduledMusicStartTime: number | undefined;
     if (shouldExecutePreRoll) {
       const targetSig = ctx.measureTimeSigsRef.current[targetM] || '4/4';
-      const targetBpm = isNaN(ctx.measureBpmsRef.current[targetM]) || ctx.measureBpmsRef.current[targetM] <= 0
-        ? (useSequencerStore.getState().bpm || 100) : ctx.measureBpmsRef.current[targetM];
-      const measuresCount = (preRoll && preRoll.enabled) ? (preRoll.measuresCount || 1) : 1;
+      const targetBpm = isNaN(ctx.measureBpmsRef.current[targetM]) || ctx.measureBpmsRef.current[targetM] <= 0 ? (seqStore.bpm || 100) : ctx.measureBpmsRef.current[targetM];
       scheduledMusicStartTime = executePreRollCountdown({
-        targetM, measuresCount, targetSig, targetBpm, startTracks,
+        targetM, measuresCount: (preRoll && preRoll.enabled) ? (preRoll.measuresCount || 1) : 1, targetSig, targetBpm, startTracks,
         soloPatternPlayId: ctx.soloPatternPlayIdRef.current, measureTimeSigs: ctx.measureTimeSigsRef.current,
-        isPreRollActiveRef: ctx.isPreRollActiveRef, engineTimeoutsRef: ctx.engineTimeoutsRef,
-        tickEventDetailRef: ctx.tickEventDetailRef, anticipatedMeasures: ctx.anticipatedMeasuresRef.current,
-        activeSequencerVocals: ctx.activeSequencerVocalsRef.current,
+        isPreRollActiveRef: ctx.isPreRollActiveRef, engineTimeoutsRef: ctx.engineTimeoutsRef, tickEventDetailRef: ctx.tickEventDetailRef,
+        anticipatedMeasures: ctx.anticipatedMeasuresRef.current, activeSequencerVocals: ctx.activeSequencerVocalsRef.current,
         trackInputs: ctx.trackInputs, channels: ctx.channels, busChannels: ctx.busChannels,
       });
     } else {
-      ctx.isPreRollActiveRef.current = false;
-      ctx.preRollRemainingMeasuresRef.current = 0;
-      useSequencerStore.getState().setIsPreRolling(false);
+      ctx.isPreRollActiveRef.current = false; ctx.preRollRemainingMeasuresRef.current = 0; seqStore.setIsPreRolling(false);
     }
 
     if (activeEngine) {
       activeEngine.currentMeasure = targetM; activeEngine.currentStep = 0;
       activeEngine.schedulingMeasure = targetM; activeEngine.schedulingStep = 0;
     }
-    ctx.currentStepIndexRef.current = -1;
-    ctx.measureCountRef.current = targetM;
+    ctx.currentStepIndexRef.current = -1; ctx.measureCountRef.current = targetM;
     try {
       if (Tone.Transport && Tone.Transport.state !== 'started' && typeof Tone.Transport.start === 'function') {
-        Tone.Transport.position = `${targetM}:0:0`;
-        Tone.Transport.start(scheduledMusicStartTime);
+        Tone.Transport.position = `${targetM}:0:0`; Tone.Transport.start(scheduledMusicStartTime);
       }
     } catch (_) {}
     activeEngine?.start(scheduledMusicStartTime);
-    ctx.setIsPlaying(true); ctx.isPlayingRef.current = true;
-    wakeVisualLoop();
-    requestWakeLock();
+    ctx.setIsPlaying(true); ctx.isPlayingRef.current = true; wakeVisualLoop(); requestWakeLock();
   } finally {
     ctx.isStartingRef.current = false;
     if (ctx.isStartingPlayRef) ctx.isStartingPlayRef.current = false;

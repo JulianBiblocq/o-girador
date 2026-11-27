@@ -90,10 +90,12 @@ function sampleGongueAtTime(restPose: GongueDynamicState, evs: AoVivoGongueEvent
 function applyDualSide(el: SVGSVGElement | null, ch: AoVivoStickChannel | undefined, t: number, isTimbal: boolean, side: 'left' | 'right', cache: AoVivoDomWriteCache): number {
   if (!el || !ch) return 0;
   let w = 0;
-  const p = sampleStickChannelAtTime(ch, t), sub = getSubDom(el);
+  const elK = side === 'left' ? 'leftEl' : 'rightEl';
   const trK = side === 'left' ? 'leftTr' : 'rightTr', shTrK = side === 'left' ? 'leftShTr' : 'rightShTr';
   const shOpK = side === 'left' ? 'leftShOp' : 'rightShOp', tipK = side === 'left' ? 'leftTipTr' : 'rightTipTr';
   const slapK = side === 'left' ? 'leftSlap' : 'rightSlap', fArr = side === 'left' ? cache.leftFingers : cache.rightFingers;
+  if (cache[elK] !== el) { cache[elK] = el; cache[trK] = ''; cache[shTrK] = ''; cache[shOpK] = ''; cache[tipK] = ''; cache[slapK] = null; }
+  const p = sampleStickChannelAtTime(ch, t), sub = getSubDom(el);
   if (cache[trK] !== p.tr) { el.style.transform = p.tr; cache[trK] = p.tr; w++; }
   if (sub.shadowEl && p.shTr && cache[shTrK] !== p.shTr) { sub.shadowEl.style.transform = p.shTr; cache[shTrK] = p.shTr; w++; }
   if (sub.shadowEl && p.shOp && cache[shOpK] !== p.shOp) { sub.shadowEl.style.opacity = p.shOp; cache[shOpK] = p.shOp; w++; }

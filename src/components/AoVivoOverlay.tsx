@@ -1,22 +1,17 @@
-import React, { useRef, useSyncExternalStore } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { useSequencerStore } from '../stores/useSequencerStore';
 import { getIsAoVivoLabOpen, subscribeAoVivoLabOpen } from '../audio/animations/aoVivoConfigStorage';
 import { AoVivoOverlayInner } from './AoVivo/AoVivoOverlayInner';
 
+/**
+ * Calque analytique `Ao Vivo` : affiché systématiquement dès que l'utilisateur a activé `AO VIVO`
+ * (`activeAoVivoTrackId !== null`) ou ouvert le laboratoire (`isLabOpen`), y compris en Mode Éco.
+ */
 export const AoVivoOverlay: React.FC = () => {
-  const isEco = useSequencerStore((state) => state.isEcoMode);
-  const isPlaying = useSequencerStore((state) => state.isPlaying);
   const activeAoVivoTrackId = useSequencerStore((state) => state.activeAoVivoTrackId);
   const isLabOpen = useSyncExternalStore(subscribeAoVivoLabOpen, getIsAoVivoLabOpen);
 
-  // Hystérésis stricte pendant la lecture : interdit tout démontage/remontage cyclique en plein jeu.
-  const lockedEcoDuringPlayRef = useRef(isEco);
-  if (!isPlaying) {
-    lockedEcoDuringPlayRef.current = isEco;
-  }
-  const effectiveEco = isPlaying ? lockedEcoDuringPlayRef.current : isEco;
-
-  if ((effectiveEco && !isLabOpen) || (activeAoVivoTrackId === null && !isLabOpen)) {
+  if (activeAoVivoTrackId === null && !isLabOpen) {
     return null;
   }
 

@@ -10,6 +10,7 @@ import { getMineiroRestTransform, resetMineiroPostureMemory } from '../../audio/
 import { CONFIG_TIMBAL_HANDS, getTimbalHandRestTransform, getTimbalShadowRestTransform } from '../../audio/animations/timbalKinematics';
 import { VisualTimelineCursor } from '../../audio/clock/measureTimeline';
 import { useTransportStore } from '../../stores/useTransportStore';
+import { recordPerfAoVivoHits } from '../../utils/perfTelemetryHud';
 import { resolveAlfaiaSecondaryFamily } from './AlfaiaSticksOverlay';
 import { compileAlfaiaStrokeEvents, DualCompilerRollState } from './aoVivoAlfaiaCompiler';
 import { compileCaixaStrokeEvents, compileTimbalStrokeEvents } from './aoVivoCaixaTimbalCompiler';
@@ -117,6 +118,10 @@ export function resolveCachedAoVivoTimeline(params: {
     tailDursMs = nextBar.lookaheadDurationsMs.slice(nextBar.currStepDursMs.length);
   }
   const timeline = nodes.length > 0 ? compileNodesIntoTimeline(family, activeTrack, isLeftHanded, nodes, tailSteps, tailDursMs, true) : null;
+  const hitCount = timeline
+    ? (timeline.leftStick?.events.length ?? 0) + (timeline.rightStick?.events.length ?? 0) + (timeline.singleNode?.events.length ?? 0) + (timeline.gongue?.events.length ?? 0)
+    : 0;
+  recordPerfAoVivoHits(hitCount);
   cacheRef.current = { key, timeline };
   return timeline;
 }

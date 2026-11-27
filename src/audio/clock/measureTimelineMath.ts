@@ -22,19 +22,31 @@ export function resolvePredictedNextMeasure(
   st: any,
   pendingM?: number | null
 ): number | null {
-  const safeTotal = Math.max(1, totalM || 1);
-  if (soloId !== null && soloId !== undefined) return currM;
+  const safeTotal = Math.max(1, totalM || 1), lastM = safeTotal - 1;
+  const safeCurr = ((currM % safeTotal) + safeTotal) % safeTotal;
+  if (soloId !== null && soloId !== undefined) return safeCurr;
   const q = pendingM ?? st?.queuedMeasure;
-  if (q !== null && q !== undefined) return Math.max(0, Math.min(safeTotal - 1, q));
-  const regionActive = Boolean(st?.isLoopRegionActive && st?.loopStartMeasure !== null && st?.loopEndMeasure !== null && !st?.isLoopBypassed);
-  if (regionActive && currM === st.loopEndMeasure && !st?.isLoopExitRequested && st?.isLooping !== false) {
-    return st.loopStartMeasure ?? 0;
+  if (q !== null && q !== undefined) return Math.max(0, Math.min(lastM, q));
+  if (st?.isLoopBypassed) return safeCurr >= lastM ? null : safeCurr + 1;
+
+  const loopMode = st?.loopMode ?? 'infinite', loopIter = st?.currentLoopIteration ?? 1;
+  const fixedReached = typeof loopMode === 'number' && loopMode > 0 && loopIter >= loopMode;
+  const regionActive = Boolean(st?.isLoopRegionActive && st?.loopStartMeasure !== null && st?.loopEndMeasure !== null);
+  if (regionActive) {
+    const lStart = Math.max(0, Math.min(lastM, st.loopStartMeasure));
+    const lEnd = Math.max(lStart, Math.min(lastM, st.loopEndMeasure));
+    if (safeCurr === lEnd) {
+      if (st?.isLoopExitRequested) return lEnd >= lastM ? null : lEnd + 1;
+      if (fixedReached || st?.isLooping === false) return null;
+      return lStart;
+    }
+    return safeCurr >= lastM ? lStart : safeCurr + 1;
   }
-  if (currM >= safeTotal - 1) {
-    const isOneShot = st?.loopMode === 1 || st?.isLooping === false || st?.isLoopExitRequested || st?.isLoopBypassed;
+  if (safeCurr >= lastM) {
+    const isOneShot = loopMode === 1 || st?.isLooping === false || st?.isLoopExitRequested || fixedReached;
     return isOneShot ? null : 0;
   }
-  return (currM + 1) % safeTotal;
+  return safeCurr + 1;
 }
 
 export function computeMeasureGridSteps(rawSig: string, tracks?: any[], measureIdx = 0, soloId: number | null = null): number {

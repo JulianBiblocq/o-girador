@@ -3,6 +3,7 @@
  */
 import { getOrRollMeasureVariationForHorizon, invalidateFutureVariationSnapshots, syncCurrentVariationOverrideFromSeq } from '../../../hooks/audio-sync/liveVariationLookaheadEngine';
 import { useSequencerStore } from '../../../stores/useSequencerStore';
+import { recordPerfWorkletHits } from '../../../utils/perfTelemetryHud';
 import { registerLiveBalancoHorizonRebuilder } from '../../groove/liveBalancoMorph';
 import { buildHorizonBarulhoLookaheadPoints, clearBarulhoLookaheadCache } from './percussionHorizonBarulhoLookahead';
 import { packMeasureHorizonEvents } from './percussionMeasureEventPacker';
@@ -24,7 +25,7 @@ export const computeHorizonMidPushTick = (maxTicks: number): number => Math.max(
 export const getCurrentWorkletMeasureSeqId = (): number => currentMeasureSeqId;
 export function resetWorkletHorizonState(): void {
   currentMeasureSeqId = 0; activeMeasureIdx = -1; activeMeasureStartFrame = 0;
-  lastHorizonCtx = null; pushedBySeqId.clear(); clearBarulhoLookaheadCache();
+  lastHorizonCtx = null; pushedBySeqId.clear(); clearBarulhoLookaheadCache(); recordPerfWorkletHits(0);
 }
 export function isTrackCoveredInWorkletHorizon(measureIdx: number, trackId: number): boolean {
   const entry = pushedBySeqId.get(currentMeasureSeqId);
@@ -80,7 +81,7 @@ function projectAndPushHorizon(ctx: HorizonPusherContext, minRebuildFrame: numbe
       variationNotes: snap.variationNotes, variedPatternsByTrackId: snap.variedPatternsByTrackId,
       engineDeps: engine, sampleRate, currentFrame, minRebuildFrame, previousEmittedNoteFrames: existing?.emittedNoteFrames, lookaheadPoints,
     });
-    if (packed.eventCount > 0) engine.pushWorkletEvents(packed.eventsData, packed.eventCount);
+    if (packed.eventCount > 0) { engine.pushWorkletEvents(packed.eventsData, packed.eventCount); recordPerfWorkletHits(packed.eventCount); }
     pushedBySeqId.set(pm.seqId, {
       seqId: pm.seqId, measureIdx: pm.measureIdx, startTimeSec: pm.timing.startTimeSec, endTimeSec: pm.timing.startTimeSec + pm.timing.durationSec,
       startFrame: pm.timing.startFrame, endFrame: pm.timing.endFrame, coveredTrackIds: packed.coveredTrackIds, emittedNoteFrames: packed.emittedNoteFrames,

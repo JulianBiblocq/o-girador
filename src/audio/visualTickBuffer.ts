@@ -8,6 +8,7 @@ export * from './visual-buffer/visualLatencyLock';
 export {
   audioSecToPerfMs,
   getVisualContextTimeSec,
+  isVisualClockAdvancing,
   isVisualClockAnchored,
   resetVisualAudioPll,
   sampleVisualAudioClock,

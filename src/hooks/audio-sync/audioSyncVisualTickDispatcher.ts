@@ -25,17 +25,23 @@ export interface VisualTickDispatchParams {
   sectionIteration: number;
   loopIteration?: number;
   measureSeqId?: number;
+  pendingMeasure?: number | null;
   isDocHidden: boolean;
 }
 
 let lastAnchoredSeqId = -1;
 let lastAnchoredMeasureDurSec = 0;
 
+export function resetVisualTickDispatcherAnchor(): void {
+  lastAnchoredSeqId = -1;
+  lastAnchoredMeasureDurSec = 0;
+}
+
 export function dispatchVisualTick(params: VisualTickDispatchParams): void {
   const {
     time, stepIdx, currentTicks, currentMeasureIdx, totalMeasures, soloPatternPlayId,
     measureTimeSigs, measureBpms, anchoredMeasureStartSecRef, anchoredMeasureIdxRef,
-    sectionIteration, loopIteration = 1, measureSeqId, isDocHidden,
+    sectionIteration, loopIteration = 1, measureSeqId, pendingMeasure, isDocHidden,
   } = params;
 
   const totalM = Math.max(1, totalMeasures || 1);
@@ -76,7 +82,7 @@ export function dispatchVisualTick(params: VisualTickDispatchParams): void {
 
     if (!isDocHidden) {
       recordMeasureSpan({
-        seqId: effSeqId, measureIdx: mMod, nextMeasureIdx: resolvePredictedNextMeasure(mMod, totalM, soloPatternPlayId, st),
+        seqId: effSeqId, measureIdx: mMod, nextMeasureIdx: resolvePredictedNextMeasure(mMod, totalM, soloPatternPlayId, st, pendingMeasure),
         startAudioSec, clampFloorAudioSec: time, totalMeasures: totalM, fallbackBpm: st.bpm || 100,
         measureTimeSigs, measureBpms, measureBpmTransitions: st.measureBpmTransitions,
         isSpeedTrainerActive: Boolean(st.isSpeedTrainerActive), speedTrainerBpm: st.speedTrainerCurrentBpm,

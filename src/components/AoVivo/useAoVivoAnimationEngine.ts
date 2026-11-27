@@ -20,6 +20,7 @@ import { resetAoVivoRestPosition } from './aoVivoReset';
 import { cancelAoVivoShockwave } from './AoVivoShockwave';
 import { createAoVivoDomWriteCache } from './aoVivoTimelineTypes';
 import { AoVivoResolvedFamily } from './resolveAoVivoFamily';
+import { recordPerfAoVivoHits } from '../../utils/perfTelemetryHud';
 
 export { computeAoVivoHitLeadMs };
 
@@ -50,6 +51,7 @@ export function useAoVivoAnimationEngine(
 
   const resetEngineToRest = () => {
     stopAoVivoPreviewRunner();
+    recordPerfAoVivoHits(0);
     timelineCacheRef.current = null;
     domCacheRef.current = createAoVivoDomWriteCache();
     cancelAoVivoShockwave(haloRef.current);

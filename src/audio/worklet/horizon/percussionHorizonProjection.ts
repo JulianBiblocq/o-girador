@@ -85,18 +85,23 @@ export function projectHorizonMeasures(input: HorizonProjectionInput): Projected
       if (loopBypassed) {
         if (currM < lastM) nextM = currM + 1;
       } else if (regionActive) {
-        const lStart = input.loopStartMeasure!, lEnd = input.loopEndMeasure!;
+        const lStart = Math.max(0, Math.min(lastM, input.loopStartMeasure!));
+        const lEnd = Math.max(lStart, Math.min(lastM, input.loopEndMeasure!));
         if (currM === lEnd) {
           const fixedReached = typeof input.loopMode === 'number' && input.loopMode > 0 && loopIter >= input.loopMode;
-          if (exitReq || fixedReached || !input.isLooping) {
+          if (exitReq) {
             exitReq = false; loopBypassed = true;
             if (lEnd < lastM) nextM = lEnd + 1;
+          } else if (fixedReached || !input.isLooping) {
+            nextM = null;
           } else {
             loopIter++; nextM = lStart;
             const nextSt = advanceSpeedTrainerBpm(stBpm, stTour, input.speedTrainerConfig);
             stBpm = nextSt.bpm; stTour = nextSt.tour;
           }
-        } else { nextM = currM + 1; }
+        } else {
+          nextM = currM >= lastM ? lStart : currM + 1;
+        }
       } else if (currM >= lastM) {
         const isLinear1x = input.loopMode === 1 || (input.loopMode as any) === 'off' || !input.isLooping;
         const fixedReached = typeof input.loopMode === 'number' && input.loopMode > 0 && loopIter >= input.loopMode;

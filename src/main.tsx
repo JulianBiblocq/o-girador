@@ -1,4 +1,6 @@
 
+import './utils/perfTelemetryHud';
+import './ToneLoader';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { SequencerProvider } from './contexts/SequencerContext';
@@ -45,7 +47,9 @@ if (typeof window !== 'undefined') {
   const inviteCode = urlParams.get('invite');
   if (inviteCode) {
     sessionStorage.setItem('o-girador-invite', inviteCode);
-    window.history.replaceState({}, document.title, window.location.pathname);
+    const clean = new URL(window.location.href);
+    clean.searchParams.delete('invite');
+    window.history.replaceState({}, document.title, clean.pathname + (clean.search || '') + clean.hash);
   }
 }
 

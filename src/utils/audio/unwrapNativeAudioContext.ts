@@ -32,10 +32,12 @@ export function unwrapNativeAudioNode(target: unknown): AudioNode | null {
 }
 
 export function isMobileOrTouchAudioDevice(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (window.innerWidth > 0 && window.innerWidth < 1024) return true;
-  if (typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 0) return true;
-  try { return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches); } catch { return false; }
+  if (typeof window === 'undefined' && typeof navigator === 'undefined') return false;
+  if (typeof navigator !== 'undefined') {
+    if ((navigator.maxTouchPoints ?? 0) > 0) return true;
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) return true;
+  }
+  try { return Boolean(typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches); } catch { return false; }
 }
 
 export function isNarrowMobileViewport(): boolean {

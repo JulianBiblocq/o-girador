@@ -14,7 +14,8 @@ import { TickStepContext } from './audioSyncTickStepContext';
 export type { TickStepContext };
 
 export function executeTickStep(time: number, ctx: TickStepContext): boolean {
-  let currentMeasureIdx = ctx.measureCountRef.current % (ctx.totalMeasuresRef.current || 1);
+  if (ctx.isPlaybackEndingRef.current) return true;
+  let currentMeasureIdx = ((ctx.measureCountRef.current % (ctx.totalMeasuresRef.current || 1)) + (ctx.totalMeasuresRef.current || 1)) % (ctx.totalMeasuresRef.current || 1);
   let currentTimeSig = ctx.measureTimeSigsRef.current[currentMeasureIdx] || '4/4';
   let currentTicks = getMaxTicks(currentTimeSig as any);
   ctx.maxTicksRef.current = currentTicks;
@@ -35,9 +36,9 @@ export function executeTickStep(time: number, ctx: TickStepContext): boolean {
   if (stepIdx >= currentTicks) {
     stepIdx = 0;
     ctx.currentStepIndexRef.current = 0;
-    advanceMeasureOnTickBoundary(currentMeasureIdx, ctx);
-    if (ctx.isPlayingRef && !ctx.isPlayingRef.current) return true;
-    currentMeasureIdx = ctx.measureCountRef.current % (ctx.totalMeasuresRef.current || 1);
+    advanceMeasureOnTickBoundary(currentMeasureIdx, ctx, time);
+    if ((ctx.isPlayingRef && !ctx.isPlayingRef.current) || ctx.isPlaybackEndingRef.current) return true;
+    currentMeasureIdx = ((ctx.measureCountRef.current % (ctx.totalMeasuresRef.current || 1)) + (ctx.totalMeasuresRef.current || 1)) % (ctx.totalMeasuresRef.current || 1);
     currentTimeSig = ctx.measureTimeSigsRef.current[currentMeasureIdx] || '4/4';
     currentTicks = getMaxTicks(currentTimeSig as any);
     ctx.maxTicksRef.current = currentTicks;
@@ -69,13 +70,14 @@ export function executeTickStep(time: number, ctx: TickStepContext): boolean {
     time, stepIdx, currentTicks, currentMeasureIdx, currentBpm, activeEngine, ctx,
   });
 
-  if (!isCatchupPastTick || stepIdx === 0) {
+  if (!isCatchupPastTick || stepIdx === 0 || ctx.anchoredMeasureIdxRef.current !== currentMeasureIdx) {
     dispatchVisualTick({
       time, stepIdx, currentTicks, currentMeasureIdx, totalMeasures: ctx.totalMeasuresRef.current,
       soloPatternPlayId: ctx.soloPatternPlayIdRef.current, measureTimeSigs: ctx.measureTimeSigsRef.current,
       measureBpms: ctx.measureBpmsRef.current, anchoredMeasureStartSecRef: ctx.anchoredMeasureStartSecRef,
       anchoredMeasureIdxRef: ctx.anchoredMeasureIdxRef, sectionIteration: ctx.sectionIterationRef.current,
-      loopIteration: ctx.currentLoopIterationRef?.current ?? 1, measureSeqId: getCurrentWorkletMeasureSeqId(), isDocHidden,
+      loopIteration: ctx.currentLoopIterationRef?.current ?? 1, measureSeqId: getCurrentWorkletMeasureSeqId(),
+      pendingMeasure: ctx.pendingMeasureRef?.current, isDocHidden,
     });
   }
 

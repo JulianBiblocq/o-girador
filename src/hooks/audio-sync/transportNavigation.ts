@@ -8,6 +8,8 @@ import { useTransportStore } from '../../stores/useTransportStore';
 import { rebuildWorkletHorizonFromNow } from '../../audio/worklet/horizon/percussionHorizonPusher';
 import { recalculateLookaheadForQueuedMeasure, resetLiveVariationLookahead } from './liveVariationLookaheadEngine';
 import { clearFreeze } from './frozenPlaybackState';
+import { clearPendingEndStopTimer } from './pendingEndStopTimer';
+import { resetVisualTickDispatcherAnchor } from './audioSyncVisualTickDispatcher';
 import { tickSubscribers } from './audioSyncTypes';
 import type { NavigationContext } from './transportNavigationTypes';
 
@@ -38,10 +40,12 @@ export function seekToMeasure(
   ctx.setCurrentMeasure(clampedM);
   ctx.hasFinishedRef.current = false;
   ctx.isPlaybackEndingRef.current = false;
+  clearPendingEndStopTimer((ctx as any).autoStopTimeoutRef);
   ctx.maxTicksRef.current = currentTicks;
   clearMeasureTimeline();
   resetVisualAudioPll();
   resetDiscreteVisualStepKey();
+  resetVisualTickDispatcherAnchor();
 
   if (ctx.isPlayingRef.current) {
     if (ctx.isPreRollActiveRef?.current) {
@@ -109,8 +113,11 @@ export function handleTimelineNavigate(
   const targetMeasure = ((measureIdx % totalM) + totalM) % totalM;
 
   if (ctx.isPlayingRef.current) {
+    clearPendingEndStopTimer((ctx as any).autoStopTimeoutRef);
+    ctx.isPlaybackEndingRef.current = false;
     ctx.pendingMeasureRef.current = targetMeasure;
     ctx.pendingIterationRef.current = iteration;
+    useSequencerStore.getState().armQueuedMeasure(targetMeasure, targetMeasure);
     const tracks = ctx.tracksRef?.current || useSequencerStore.getState().tracks;
     recalculateLookaheadForQueuedMeasure(
       targetMeasure, tracks, ctx.soloPatternPlayIdRef?.current ?? null, ctx.soloPatternVariationIdRef?.current ?? null
