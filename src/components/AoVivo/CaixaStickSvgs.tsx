@@ -7,7 +7,7 @@ import {
   resolveCaixaActiveFamily,
   subscribeCaixaSticksConfig,
 } from '../../audio/animations/caixaKinematics';
-import { cancelTrackedElementAnimation, getTrackedElementAnimation } from '../../audio/animations/waapiAnimTracker';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 export interface CaixaStickSvgProps {
   style?: React.CSSProperties;
@@ -100,16 +100,10 @@ export const CaixaSticksOverlay: React.FC<CaixaSticksOverlayProps> = ({ instId, 
     () =>
       subscribeCaixaSticksConfig(() => {
         setTick((n) => n + 1);
+        if (useSequencerStore.getState().isPlaying) return;
         const famNow = resolveCaixaActiveFamily(instId);
         [leftStickRef.current, rightStickRef.current].forEach((el, idx) => {
-          if (!el) return;
-          const tracked = getTrackedElementAnimation(el);
-          if (!tracked || tracked.playState !== 'running') {
-            cancelTrackedElementAnimation(el);
-            el.style.transform = getCaixaStickRestTransform(idx === 0, famNow);
-            const sh = el.querySelector('[data-stick-shadow]') as SVGGElement | null;
-            if (sh) cancelTrackedElementAnimation(sh);
-          }
+          if (el) el.style.transform = getCaixaStickRestTransform(idx === 0, famNow);
         });
       }),
     [instId, leftStickRef, rightStickRef]

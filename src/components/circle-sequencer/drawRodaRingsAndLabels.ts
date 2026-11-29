@@ -1,22 +1,25 @@
 /**
- * drawRodaRingsAndLabels.ts — Dessin statique des anneaux pointillés (`drawTrackRing`) et des noms à 12h
- * hors fondu de mesure (`bgCanvas`), garantissant 0 scintillement au passage du balai 6h (< 105 lignes).
+ * drawRodaRingsAndLabels.ts — Dessin statique `0 FPS` des anneaux pointillés (`drawTrackRing`) et des noms à 12h
+ * sur `bgCanvas` (`z-0`), invariant d'une mesure à l'autre pendant `isPlaying === true` (< 105 lignes).
  */
 import { instrumentsConfig } from '../../data';
 import { getEffectiveMuteState, isToadaBus } from '../../stores/useSequencerStore';
 import { Pattern, TrackGroup } from '../../types';
-import {
-  computeMeasurePatternStepOffset, computeRodaStepAngles, resolveActiveBeatResolutions,
-} from '../../utils/rodaTimeSigGeometry';
-import { resolveEffectivePatternStepsForSoloOrLive } from '../../utils/soloVariationMatcher';
+import { computeRodaStepAngles, resolveActiveBeatResolutions } from '../../utils/rodaTimeSigGeometry';
 import { resolveActivePattern } from '../../workers/compiler/patternResolver';
 import { drawTrackRing } from './drawTrackRings';
 import { resolvePatternForMeasure } from './measurePatternHelpers';
 import { isRodaDrawableTrack } from './sortTracksByRodaOrder';
 
+function patternHasAnyStep(pat: Pattern | null | undefined): boolean {
+  const steps = pat?.activeSteps;
+  if (!Array.isArray(steps)) return false;
+  return steps.some((s: any) => s !== 0 && s !== '0' && s !== '' && s !== null && s !== undefined);
+}
+
 export function resolveRodaRingHasNotesAndLabel(
   track: TrackGroup, allTracks: TrackGroup[], measureIdx: number, activeTimeSig: string,
-  soloId: number | null, soloVarId: string | null, activeVariationsMap: Record<number, any> | undefined,
+  soloId: number | null, _soloVarId: string | null, _activeVariationsMap: Record<number, any> | undefined,
   isPlayheadActive: boolean, getLiveActivePatternId: (t: TrackGroup) => number | null
 ): { hasAnyNotes: boolean; label: string; firstStepAngle: number } {
   const inst = instrumentsConfig[track.instrumentIdx];
@@ -26,30 +29,27 @@ export function resolveRodaRingHasNotesAndLabel(
   if (isVoice) {
     const pux = isToada ? allTracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador') : (inst?.id !== 'coro' ? track : undefined);
     const coro = isToada ? allTracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro') : (inst?.id === 'coro' ? track : undefined);
-    const puxPat = resolvePatternForMeasure(pux, measureIdx, soloId);
-    const coroPat = resolvePatternForMeasure(coro, measureIdx, soloId);
-    const refPat = puxPat || coroPat;
-    const angles = computeRodaStepAngles(activeTimeSig, resolveActiveBeatResolutions(activeTimeSig, refPat));
-    const isPause = !puxPat && !coroPat;
-    const label = isPause ? 'Baque' : (track.customName || inst?.name || (isToada ? 'Toada' : 'Voix'));
-    return { hasAnyNotes: !isPause, label, firstStepAngle: angles[0] ?? -Math.PI / 2 };
+    const hasSongVocals = isPlayheadActive
+      ? Boolean(pux?.patterns?.some(patternHasAnyStep) || coro?.patterns?.some(patternHasAnyStep))
+      : Boolean(resolvePatternForMeasure(pux, measureIdx, soloId) || resolvePatternForMeasure(coro, measureIdx, soloId));
+    const angles = computeRodaStepAngles(activeTimeSig);
+    const label = !hasSongVocals ? 'Baque' : (track.customName || inst?.name || (isToada ? 'Toada' : 'Voix'));
+    return { hasAnyNotes: hasSongVocals, label, firstStepAngle: angles[0] ?? -Math.PI / 2 };
   }
 
   let activePattern = resolveActivePattern(track, allTracks, measureIdx, soloId !== null, soloId) as Pattern | null;
   const fallbackId = getLiveActivePatternId(track);
   if (!activePattern && fallbackId !== null) activePattern = track.patterns.find((p) => p.id === fallbackId) ?? null;
 
-  const canVary = Boolean(isPlayheadActive && activePattern?.variations?.length && (soloId !== null || activePattern.measureAllowVariations?.[measureIdx] !== false));
-  const { steps: rawSteps, beatResolutions: varBeatRes } = resolveEffectivePatternStepsForSoloOrLive({
-    pattern: activePattern, trackId: track.id, tracks: allTracks, soloPatternPlayId: soloId,
-    soloPatternVariationId: soloVarId, liveStepsMap: activeVariationsMap, canUseLiveVariation: canVary,
-  });
-  const beatRes = resolveActiveBeatResolutions(activeTimeSig, activePattern ? { ...activePattern, beatResolutions: varBeatRes } : null);
-  const stepAngles = computeRodaStepAngles(activeTimeSig, beatRes), count = stepAngles.length;
-  const pred = soloId !== null ? undefined : (m: number) => resolveActivePattern(track, allTracks, m, false, null)?.id === activePattern?.id;
-  const offset = computeMeasurePatternStepOffset(activePattern, count, measureIdx, pred);
-  const slice = rawSteps && offset > 0 ? rawSteps.slice(offset, offset + count) : rawSteps;
-  const hasAnyNotes = Boolean(slice && slice.slice(0, count).some((s: any) => s !== 0 && s !== '0' && s !== ''));
+  const ownerTrack = track.linkedToTrackId && !track.isLinkMaster
+    ? (allTracks.find((t) => String(t.id) === String(track.linkedToTrackId)) || track)
+    : track;
+  const hasAnyNotes = isPlayheadActive
+    ? Boolean(soloId !== null ? patternHasAnyStep(activePattern) : ownerTrack.patterns?.some((p) => p.measureAssignments?.some(Boolean) && patternHasAnyStep(p)) || patternHasAnyStep(activePattern))
+    : patternHasAnyStep(activePattern);
+
+  const beatRes = isPlayheadActive ? undefined : resolveActiveBeatResolutions(activeTimeSig, activePattern);
+  const stepAngles = computeRodaStepAngles(activeTimeSig, beatRes);
   const nPlayers = track.sectionPlayers?.length ?? 0;
   const label = `${track.customName || inst?.name || ''}${nPlayers > 1 ? ` ×${nPlayers}` : ''}`;
   return { hasAnyNotes, label, firstStepAngle: stepAngles[0] ?? -Math.PI / 2 };
@@ -89,11 +89,7 @@ export function drawRodaRingsAndLabels(
     if (!isEco && label) {
       const x0 = centerX + Math.cos(firstStepAngle) * tRad, y0 = centerY + Math.sin(firstStepAngle) * tRad;
       const isMuted = soloId == null && getEffectiveMuteState(allTracks, track.id);
-      ctx.save();
-      ctx.globalAlpha = isMuted ? 0.26 : 1.0;
-      ctx.fillStyle = themeText;
-      ctx.font = 'bold 10px serif';
-      ctx.textAlign = 'left';
+      ctx.save(); ctx.globalAlpha = isMuted ? 0.26 : 1.0; ctx.fillStyle = themeText; ctx.font = 'bold 10px serif'; ctx.textAlign = 'left';
       ctx.fillText(label, x0 + 20, y0 + 3);
       ctx.restore();
     }

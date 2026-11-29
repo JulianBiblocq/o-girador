@@ -76,13 +76,13 @@ export function computeEffectiveAuxSendLinearGain(
   const trackLin = faderPositionToGain(trackPos);
   if (trackLin <= 0) return 0.0;
   const sendDb = percentToDb(rawPct);
-  const sendLin = sendDb <= -99 || !Number.isFinite(sendDb) ? 0.0 : Math.pow(10, sendDb / 20);
+  const sendLin = sendDb <= -90 || !Number.isFinite(sendDb) ? 0.0 : Math.pow(10, sendDb / 20);
   return trackLin * sendLin * computePostBusCascadeLinearGain(tracks, track.id, volumeOverrides);
 }
 
 export function ensureAuxSendNodes(trackId: string | number, revDb: number, distDb: number): void {
-  const revLin = !Number.isFinite(revDb) || revDb <= -99.5 ? 0 : Math.pow(10, Math.min(12, revDb) / 20);
-  const distLin = !Number.isFinite(distDb) || distDb <= -99.5 ? 0 : Math.pow(10, Math.min(12, distDb) / 20);
+  const revLin = !Number.isFinite(revDb) || revDb <= -90 ? 0 : Math.pow(10, Math.min(12, revDb) / 20);
+  const distLin = !Number.isFinite(distDb) || distDb <= -90 ? 0 : Math.pow(10, Math.min(12, distDb) / 20);
   if (!reverbSends[trackId]) reverbSends[trackId] = new Tone.Gain(revLin);
   if (!distortionSends[trackId]) distortionSends[trackId] = new Tone.Gain(distLin);
 }

@@ -1,11 +1,11 @@
 import { subscribeToTick, unsubscribeFromTick } from '../../hooks/useAudioSync';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
-import { subscribeToVisualFrame, unsubscribeFromVisualFrame } from '../../audio/visualTickBuffer';
+import { subscribeToVisualFrame, unsubscribeFromVisualFrame, VisualTimelineCursor } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 
 export interface RodaIdleDirtyCallbacks {
-  paintRodaFrame: (ctxTime: number) => void;
+  paintRodaFrame: (ctxTime: number, cursor?: VisualTimelineCursor | null) => void;
   scheduleIdleRedraw: () => void;
   invalidateAndRedraw: () => void;
 }

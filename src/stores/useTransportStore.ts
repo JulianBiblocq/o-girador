@@ -9,6 +9,7 @@ export const defaultPreRollSettings: PreRollSettings = {
 };
 
 export interface TransportState {
+  isPlaying: boolean;
   isPaused: boolean;
   isMetroOn: boolean;
   isVisualMetronomeActive: boolean;
@@ -19,6 +20,7 @@ export interface TransportState {
   soloPatternVariationId: string | null;
   preRollSettings: PreRollSettings;
 
+  setIsPlaying: (isPlaying: boolean) => void;
   setIsPaused: (isPaused: boolean) => void;
   setIsMetroOn: (isMetroOn: boolean) => void;
   setIsVisualMetronomeActive: (isVisualMetronomeActive: boolean) => void;
@@ -33,6 +35,7 @@ export interface TransportState {
 }
 
 export const useTransportStore = create<TransportState>((set) => ({
+  isPlaying: false,
   isPaused: false,
   isMetroOn: false,
   isVisualMetronomeActive: false,
@@ -43,6 +46,7 @@ export const useTransportStore = create<TransportState>((set) => ({
   soloPatternVariationId: null,
   preRollSettings: defaultPreRollSettings,
 
+  setIsPlaying: (isPlaying) => set({ isPlaying }),
   setIsPaused: (isPaused) => set({ isPaused }),
   setIsMetroOn: (isMetroOn) => set({ isMetroOn }),
   setIsVisualMetronomeActive: (isVisualMetronomeActive) => set({ isVisualMetronomeActive }),

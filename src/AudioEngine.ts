@@ -92,7 +92,7 @@ export class AudioEngine implements HorizonEngineLike {
   public forceReanchor(): void { this.clock.forceReanchor(); }
   public getIsPlaying(): boolean { return this.clock.isPlaying; } public getCurrentTime(): number { return this.audioContext.currentTime; }
   public getSampleRate(): number { return this.audioContext.sampleRate; } public getAudioContext(): AudioContext { return this.audioContext; }
-  public waitForWorkletReady(): Promise<boolean> { return this.workletManager.init(this.audioContext, this.configMap, useSequencerStore.getState().tracks, this.sampleLoader.bufferPool); }
+  public waitForWorkletReady(): Promise<boolean> { return this.workletManager.init(this.audioContext, this.configMap, useSequencerStore.getState().tracks, this.sampleLoader.bufferPool); } public waitForClockReady(): Promise<boolean> { return this.clock.waitForClockReady(); }
   public syncTracksToWorklet(tracks: TrackGroup[], liveBpm?: number): void { this.workletManager.syncTracks(tracks, liveBpm); }
   public isTrackRoutedToWorklet(trackId: number | string, _instId: string): boolean { return this.workletManager.isReady && this.workletManager.hasWorkletSlot(trackId); }
   public getTrackSlot(trackId: number | string): number { return this.workletManager.slotRouter.getTrackSlot(trackId); }

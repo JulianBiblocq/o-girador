@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { frozenPlaybackState, freezeAt, setFrozenStep, clearFreeze } from '../frozenPlaybackState';
 import { executeTransportStop } from '../transportStop';
 import { executeTransportRewind, resetRewindDoubleClickHistory } from '../transportRewind';
-import { computeStickAngle } from '../../../components/circle-sequencer/computeStickAngle';
+import { resolveRodaProgressRatio } from '../../../components/circle-sequencer/syncRodaTwinRotor';
 import { isEditableTarget } from '../../../utils/crossRealmDom';
 import { useTransportStore } from '../../../stores/useTransportStore';
 import { useSequencerStore } from '../../../stores/useSequencerStore';
@@ -69,9 +69,8 @@ describe('Mission 1 — frozenPlaybackState, Pause/Stop, Rewind & Barrière Clav
     expect(frozenPlaybackState.totalSteps).toBe(12);
     expect(frozenPlaybackState.progress).toBeCloseTo(0.5, 5);
 
-    const frozenAngleRef = { current: -Math.PI / 2 };
-    const angle = computeStickAngle({ step: 36, measure: 2, maxTicks: 72, ratio: 0.5, iteration: 1, time: 0 }, false, 10, frozenAngleRef);
-    expect(angle).toBeCloseTo(-Math.PI / 2 + Math.PI, 5);
+    const pausedRatio = resolveRodaProgressRatio(false, null, { step: 36, measure: 2, maxTicks: 72, ratio: 0.5, iteration: 1, time: 0 }, 10);
+    expect(-Math.PI / 2 + pausedRatio.progressRatio * Math.PI * 2).toBeCloseTo(-Math.PI / 2 + Math.PI, 5);
 
     setFrozenStep(1, 3, 8, 48);
     expect(frozenPlaybackState.measure).toBe(1);
@@ -81,8 +80,8 @@ describe('Mission 1 — frozenPlaybackState, Pause/Stop, Rewind & Barrière Clav
 
     clearFreeze();
     expect(frozenPlaybackState.active).toBe(false);
-    const restAngle = computeStickAngle({ step: -1, measure: 1, maxTicks: 48, ratio: 0, iteration: 1, time: 0 }, false, 10, frozenAngleRef);
-    expect(restAngle).toBeCloseTo(-Math.PI / 2, 5);
+    const restRatio = resolveRodaProgressRatio(false, null, { step: -1, measure: 1, maxTicks: 48, ratio: 0, iteration: 1, time: 0 }, 10);
+    expect(-Math.PI / 2 + restRatio.progressRatio * Math.PI * 2).toBeCloseTo(-Math.PI / 2, 5);
   });
 
   it('1er Stop cale à 12h (step = -1) sur la mesure courante ; 2e Stop à l arrêt ramène à la Mesure 1 (0)', () => {

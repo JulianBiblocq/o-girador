@@ -4,6 +4,7 @@ import { getBeatsPerMeasure } from '../../utils/measureHelpers';
 import { getMaxTicks } from '../../data';
 import { scheduleCountInBeepsAndTicks } from './audioSyncCountInBeeps';
 import { schedulePreRollVocals } from './audioSyncPreRollVocals';
+import { recordMeasureSpan } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { tickSubscribers } from './audioSyncTypes';
 
@@ -45,6 +46,12 @@ export function executePreRollCountdown(p: PreRollPlannerParams): number {
   const rawCtx = (Tone.getContext().rawContext || Tone.context) as AudioContext;
   const t0 = (rawCtx ? rawCtx.currentTime : Tone.context.currentTime) + 0.06;
   const scheduledMusicStartTime = t0 + (totalBeats * beatDurationSec);
+  const storeSnap = useSequencerStore.getState();
+  recordMeasureSpan({
+    seqId: 0, measureIdx: targetM, nextMeasureIdx: targetM, startAudioSec: t0, clampFloorAudioSec: t0,
+    isPreRoll: true, preRollDurationSec: scheduledMusicStartTime - t0, totalMeasures: storeSnap.totalMeasures || 1,
+    fallbackBpm: targetBpm, measureTimeSigs, measureBpms: storeSnap.measureBpms, tracks: startTracks, soloPatternPlayId,
+  });
 
   Tone.Draw.schedule(() => {
     useSequencerStore.getState().setIsPreRolling(false);

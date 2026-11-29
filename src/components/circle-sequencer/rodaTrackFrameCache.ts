@@ -5,7 +5,7 @@
  */
 import { TrackGroup } from '../../types';
 import { useTransportStore } from '../../stores/useTransportStore';
-import { buildCandidateAnglesForSweep, resolveTrackStepsForMeasure } from './rodaSweepMath';
+import { buildCandidateAnglesForSweep, resolveTrackStepsForMeasure } from './rodaDiscreteStepState';
 
 type ResolvedMeasureSlot = ReturnType<typeof resolveTrackStepsForMeasure>;
 

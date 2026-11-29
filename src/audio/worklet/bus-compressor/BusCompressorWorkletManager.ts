@@ -19,6 +19,7 @@ export class BusCompressorWorkletManager {
   private modulePromise: Promise<AudioContext | null> | null = null;
   private readonly nodes = new Map<string, AudioWorkletNode>();
   private readonly grDb = new Map<string, number>();
+  private telemetryEnabled = false;
 
   /** Résout le contexte natif une fois le module Worklet chargé (ou `null` si non supporté). */
   public ensureModule(audioContext: unknown): Promise<AudioContext | null> {
@@ -60,7 +61,7 @@ export class BusCompressorWorkletManager {
         channelCount: 2,
         channelCountMode: 'explicit',
         channelInterpretation: 'speakers',
-        processorOptions: { params: { ...initialParams } },
+        processorOptions: { params: { ...initialParams, telemetryEnabled: this.telemetryEnabled } },
       });
       node.onprocessorerror = (err) => console.error(`[BusCompressorWorklet] Bus ${key} processor error:`, err);
       node.port.onmessage = (e: MessageEvent<BusCompTelemetryMessage>) => {
@@ -81,8 +82,16 @@ export class BusCompressorWorkletManager {
     if (!params.enabled || params.ecoBypass) this.grDb.set(key, 0);
     const node = this.nodes.get(key);
     if (!node) return;
-    const msg: UpdateBusCompParamsMessage = { type: 'UPDATE_PARAMS', params: { ...params } };
+    const msg: UpdateBusCompParamsMessage = { type: 'UPDATE_PARAMS', params: { ...params, telemetryEnabled: this.telemetryEnabled } };
     try { node.port.postMessage(msg); } catch (_) {}
+  }
+
+  public setTelemetryEnabled(enabled: boolean): void {
+    if (this.telemetryEnabled === enabled) return;
+    this.telemetryEnabled = enabled;
+    if (!enabled) this.resetAllTelemetry();
+    const msg: UpdateBusCompParamsMessage = { type: 'UPDATE_PARAMS', params: { telemetryEnabled: enabled } };
+    this.nodes.forEach((node) => { try { node.port.postMessage(msg); } catch (_) {} });
   }
 
   public getBusGrDb(busId: string | number): number {

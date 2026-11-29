@@ -1,9 +1,13 @@
-import React, { useRef, useEffect } from 'react';
-import { subscribeToTick, unsubscribeFromTick } from '../../hooks/useAudioSync';
+import React, { useEffect, useRef } from 'react';
+import {
+  getLastAudibleTick,
+  subscribeToVisualFrame,
+  unsubscribeFromVisualFrame,
+  VisualTimelineCursor,
+} from '../../audio/visualTickBuffer';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
-import { getLastAudibleTick } from '../../audio/visualTickBuffer';
+import { subscribeToTick, unsubscribeFromTick } from '../../hooks/useAudioSync';
 import { useSequencerStore } from '../../stores/useSequencerStore';
-import { getAudioTime } from '../circle-sequencer/circleAudioTime';
 import { livePlayheadZoomState } from '../../utils/timeline/timelineZoomUtils';
 
 export interface UsePlayheadFollowerOptions {
@@ -66,11 +70,8 @@ export function usePlayheadFollower({
     const lastTick = getLastAudibleTick();
     if (lastTick && useSequencerStore.getState().isPlaying) {
       anchorRef.current = { step: lastTick.step, measure: lastTick.measure, ratio: lastTick.ratio, iteration: lastTick.iteration || 1, time: lastTick.time, measureStartTime: lastTick.measureStartTime || 0, measureDuration: lastTick.measureDuration || 0, isPreRoll: Boolean(lastTick.isPreRoll), isPaused: false };
-    } else if (frozenPlaybackState.active) {
-      applyStaticPos(frozenPlaybackState.measure, frozenPlaybackState.progress, true);
-    } else if (!useSequencerStore.getState().isPlaying) {
-      applyStaticPos(useSequencerStore.getState().currentMeasure || 0, 0, true);
-    }
+    } else if (frozenPlaybackState.active) applyStaticPos(frozenPlaybackState.measure, frozenPlaybackState.progress, true);
+    else if (!useSequencerStore.getState().isPlaying) applyStaticPos(useSequencerStore.getState().currentMeasure || 0, 0, true);
 
     const unsubStore = useSequencerStore.subscribe((state, prev) => {
       if (!state.isPlaying && (state.currentMeasure !== prev.currentMeasure || prev.isPlaying)) {
@@ -93,44 +94,40 @@ export function usePlayheadFollower({
       anchorRef.current = { step, measure, ratio, iteration, time, measureStartTime: isNewM ? (measureStartTime || prev.measureStartTime) : prev.measureStartTime, measureDuration: measureDuration ?? prev.measureDuration, isPreRoll: false, isPaused: false };
     };
 
-    let rafId: number | null = null;
-    const renderRaf = () => {
+    const onVisualFrame = (nowAudio: number, cursor?: VisualTimelineCursor | null) => {
       const a = anchorRef.current, el = playheadRef.current, isPlayingNow = useSequencerStore.getState().isPlaying;
-      if (!isPlayingNow && frozenPlaybackState.active) {
-        if (livePlayheadZoomState.measure !== frozenPlaybackState.measure || Math.abs(livePlayheadZoomState.ratio - frozenPlaybackState.progress) > 1e-5) {
-          applyStaticPos(frozenPlaybackState.measure, frozenPlaybackState.progress, true);
-        }
-      } else if (el && a.step >= 0 && !a.isPreRoll && !a.isPaused && isPlayingNow) {
-        if (livePlayheadZoomState.lastScrollX >= 0) { layout.current.lastScrollX = livePlayheadZoomState.lastScrollX; livePlayheadZoomState.lastScrollX = -1; }
-        const nowAudio = getAudioTime();
-        let progress = a.ratio;
-        if (a.measureDuration > 0 && a.measureStartTime > 0 && (nowAudio - a.time) >= 0 && (nowAudio - a.time) <= 0.25) {
-          progress = Math.max(0, Math.min(1, (nowAudio - a.measureStartTime) / a.measureDuration));
-        }
-        const scale = getLiveScale();
-        const mLeft = (leftsRef.current?.[a.measure] ?? (a.measure * measureWRef.current)) * scale;
-        const mW = Math.max(1, (widthsRef.current?.[a.measure] ?? measureWRef.current) * scale);
-        const exactX = mLeft + progress * mW, prevExactX = lastExactXRef.current, isVis = exactX >= layout.current.lastScrollX;
-        lastExactXRef.current = exactX;
-        Object.assign(livePlayheadZoomState, { measure: a.measure, ratio: progress, measureDuration: a.measureDuration, lastTickPerfMs: performance.now() });
-        el.style.display = 'block'; el.style.visibility = isVis ? 'visible' : 'hidden';
-        el.style.transform = `translate3d(${headerWidth + exactX}px, 0, 0)`;
-        const hKey = `${a.measure}_${mLeft}_${mW}_${isVis}`;
-        if (measureHighlightRef.current && lastHighlightKeyRef.current !== hKey) {
-          lastHighlightKeyRef.current = hKey;
-          Object.assign(measureHighlightRef.current.style, { display: 'block', visibility: isVis ? 'visible' : 'hidden', transform: `translate3d(${headerWidth + mLeft}px, 0, 0) scaleX(${mW})` });
-        }
-        const dx = prevExactX >= 0 ? exactX - prevExactX : 0;
-        if (!livePlayheadZoomState.isZooming && layout.current.vw > 0) {
-          const isRupture = dx < -2 || Math.abs(dx) > mW * 0.5;
-          const target = isRupture ? Math.max(0, exactX - layout.current.vw * 0.1) : (exactX > layout.current.lastScrollX + layout.current.vw - (mW * 1.2) || exactX < layout.current.lastScrollX) ? Math.max(0, exactX - layout.current.vw * 0.15) : null;
-          if (target !== null) { scrollEl.scrollLeft = target; layout.current.lastScrollX = target; }
-        }
+      if (!el || !isPlayingNow || a.isPreRoll || a.isPaused) return;
+      const mIdx = cursor?.valid ? cursor.measureIdx : a.measure;
+      const dur = cursor?.valid ? cursor.durationSec : a.measureDuration;
+      let progress = cursor?.valid ? cursor.progressRatio : a.ratio;
+      if (!cursor?.valid && a.step >= 0 && dur > 0 && a.measureStartTime > 0) {
+        progress = Math.max(0, Math.min(0.999999, (nowAudio - a.measureStartTime) / dur));
+      } else if (!cursor?.valid && a.step < 0) return;
+
+      if (livePlayheadZoomState.lastScrollX >= 0) { layout.current.lastScrollX = livePlayheadZoomState.lastScrollX; livePlayheadZoomState.lastScrollX = -1; }
+      const scale = getLiveScale();
+      const mLeft = (leftsRef.current?.[mIdx] ?? (mIdx * measureWRef.current)) * scale;
+      const mW = Math.max(1, (widthsRef.current?.[mIdx] ?? measureWRef.current) * scale);
+      const exactX = mLeft + progress * mW, prevExactX = lastExactXRef.current, isVis = exactX >= layout.current.lastScrollX;
+      lastExactXRef.current = exactX;
+      Object.assign(livePlayheadZoomState, { measure: mIdx, ratio: progress, measureDuration: dur, lastTickPerfMs: performance.now() });
+      el.style.display = 'block'; el.style.visibility = isVis ? 'visible' : 'hidden';
+      el.style.transform = `translate3d(${headerWidth + exactX}px, 0, 0)`;
+      const hKey = `${mIdx}_${mLeft}_${mW}_${isVis}`;
+      if (measureHighlightRef.current && lastHighlightKeyRef.current !== hKey) {
+        lastHighlightKeyRef.current = hKey;
+        Object.assign(measureHighlightRef.current.style, { display: 'block', visibility: isVis ? 'visible' : 'hidden', transform: `translate3d(${headerWidth + mLeft}px, 0, 0) scaleX(${mW})` });
       }
-      rafId = requestAnimationFrame(renderRaf);
+      const dx = prevExactX >= 0 ? exactX - prevExactX : 0;
+      if (!livePlayheadZoomState.isZooming && layout.current.vw > 0) {
+        const isRupture = dx < -2 || Math.abs(dx) > mW * 0.5;
+        const target = isRupture ? Math.max(0, exactX - layout.current.vw * 0.1) : (exactX > layout.current.lastScrollX + layout.current.vw - (mW * 1.2) || exactX < layout.current.lastScrollX) ? Math.max(0, exactX - layout.current.vw * 0.15) : null;
+        if (target !== null) { scrollEl.scrollLeft = target; layout.current.lastScrollX = target; }
+      }
     };
 
-    subscribeToTick(handleTick); rafId = requestAnimationFrame(renderRaf);
-    return () => { if (rafId !== null) cancelAnimationFrame(rafId); unsubStore(); unsubscribeFromTick(handleTick); ro.disconnect(); scrollEl.removeEventListener('scroll', onScroll); };
+    subscribeToTick(handleTick);
+    subscribeToVisualFrame(onVisualFrame);
+    return () => { unsubStore(); unsubscribeFromTick(handleTick); unsubscribeFromVisualFrame(onVisualFrame); ro.disconnect(); scrollEl.removeEventListener('scroll', onScroll); };
   }, [headerWidth, isActive, playheadRef, measureHighlightRef]);
 }

@@ -25,7 +25,7 @@ export function useAudioSyncTransportHandlers({
   setSoloPatternVariationId,
   setCurrentMeasure,
 }: UseAudioSyncTransportHandlersProps) {
-  const onStop = useCallback((opts?: { resetToStart?: boolean }) => executeTransportStop({
+  const onStop = useCallback((opts?: { resetToStart?: boolean; restingMeasureOverride?: number }) => executeTransportStop({
     ...refs, audioEngine: getAudioEngine(), setIsPlaying, setSoloPatternPlayId, setCurrentMeasure,
   }, opts), [setCurrentMeasure, setSoloPatternPlayId, refs, setIsPlaying]);
 

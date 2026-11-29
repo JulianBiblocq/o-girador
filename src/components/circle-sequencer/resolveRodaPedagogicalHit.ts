@@ -4,10 +4,11 @@ import { instrumentsConfig } from '../../data';
 import { isToadaBus, useSequencerStore } from '../../stores/useSequencerStore';
 import { getTrackDisplayName } from '../../utils/colorHelpers';
 import { computeMeasurePatternStepOffset, computeRodaStepAngles, getStepAngularSpan, resolveActiveBeatResolutions } from '../../utils/rodaTimeSigGeometry';
+import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
 import { getLiveVariationRodaSnapshots } from '../../hooks/audio-sync/liveVariationLookaheadEngine';
 import { computeBaseStampRadius, getTrackRadius } from './circleGeometry';
 import { resolvePatternForMeasure } from './measurePatternHelpers';
-import { buildCandidateAnglesForSweep, resolveStepSweepBlend, resolveTrackStepsForMeasure } from './rodaSweepMath';
+import { buildCandidateAnglesForSweep, resolveDiscreteStepAtP, resolveTrackStepsForMeasure } from './rodaDiscreteStepState';
 import { buildPercussionPedagogyTarget, buildVocalRoleCard } from '../pedagogy/resolvePedagogyPopoverModel';
 import { StrokeInfoPopoverTarget } from '../pedagogy/strokeInfoTypes';
 import { LivePlaybackState } from './circleSequencerTypes';
@@ -32,16 +33,17 @@ export function resolveRodaPedagogicalHit(params: {
   let bestTrack: TrackGroup | null = null, bestRingRadius = 0, minRingDelta = Infinity;
   for (let i = 0; i < totalTracks; i++) {
     const tRad = getTrackRadius(i, totalTracks), delta = Math.abs(distance - tRad);
-    if (delta <= ringTol && delta < minRingDelta) {
-      minRingDelta = delta; bestTrack = visibleTracks[i]; bestRingRadius = tRad;
-    }
+    if (delta <= ringTol && delta < minRingDelta) { minRingDelta = delta; bestTrack = visibleTracks[i]; bestRingRadius = tRad; }
   }
   if (!bestTrack) return null;
 
   const st = useSequencerStore.getState();
   const isPlaying = Boolean(stateRef.current.isPlaying);
-  const measureIdx = isPlaying && livePlaybackRef.current.measure >= 0 ? livePlaybackRef.current.measure : (stateRef.current.currentMeasure ?? st.currentMeasure ?? 0);
-  const playheadRatio = livePlaybackRef.current.ratio || 0, soloPlayId = stateRef.current.soloPatternPlayId ?? null;
+  const isFrozen = !isPlaying && frozenPlaybackState.active;
+  const isPlayheadActive = isPlaying || isFrozen;
+  const measureIdx = isFrozen ? frozenPlaybackState.measure : (isPlaying && livePlaybackRef.current.measure >= 0 ? livePlaybackRef.current.measure : (stateRef.current.currentMeasure ?? st.currentMeasure ?? 0));
+  const playheadRatio = isFrozen ? frozenPlaybackState.progress : (livePlaybackRef.current.ratio || 0);
+  const soloPlayId = stateRef.current.soloPatternPlayId ?? null;
   const lang = stateRef.current.lang || st.lang || 'fr', isLeftHanded = Boolean(stateRef.current.isLeftHanded ?? st.isLeftHanded);
   const inst = instrumentsConfig[bestTrack.instrumentIdx];
   if (!inst) return null;
@@ -76,45 +78,37 @@ export function resolveRodaPedagogicalHit(params: {
 
   const totalM = st.totalMeasures || 1;
   const isAtLoopEnd = st.isLoopRegionActive && st.loopEndMeasure !== null && measureIdx === st.loopEndMeasure && !st.isLoopExitRequested;
-  const fallbackNextM = isAtLoopEnd ? (st.loopStartMeasure ?? 0) : (measureIdx + 1) % totalM;
-  const nextMeasureIdx = st.queuedMeasure !== null && st.queuedMeasure !== undefined ? st.queuedMeasure : fallbackNextM;
+  const nextMeasureIdx = st.queuedMeasure ?? (isAtLoopEnd ? (st.loopStartMeasure ?? 0) : (measureIdx + 1) % totalM);
   const snapshots = getLiveVariationRodaSnapshots(nextMeasureIdx);
   const currSnap = snapshots.currentStepsByTrackId || activeVariationsRef?.current || null;
   const curRes = resolveTrackStepsForMeasure(bestTrack, allTracks, measureIdx, soloPlayId, currSnap, st.measureTimeSigs, st.timeSig);
   const nextRes = resolveTrackStepsForMeasure(bestTrack, allTracks, nextMeasureIdx, soloPlayId, snapshots.nextStepsByTrackId, st.measureTimeSigs, st.timeSig);
   const prevRes = snapshots.hasPrevMeasure && snapshots.prevMeasureIdx !== null
     ? resolveTrackStepsForMeasure(bestTrack, allTracks, snapshots.prevMeasureIdx, soloPlayId, snapshots.prevStepsByTrackId, st.measureTimeSigs, st.timeSig)
-    : { activeSteps: [], baseSteps: [], pattern: null, stepAngles: [], stepCount: curRes.stepCount };
+    : curRes;
 
-  const candidates = buildCandidateAnglesForSweep(curRes.stepAngles, nextRes.stepAngles, prevRes.stepAngles, isPlaying, st.rodaSweepMode);
+  const canN = curRes.timeSig === nextRes.timeSig, canP = Boolean(snapshots.hasPrevMeasure && snapshots.prevMeasureIdx !== null && curRes.timeSig === prevRes.timeSig);
+  const candidates = buildCandidateAnglesForSweep(curRes.stepAngles, nextRes.stepAngles, prevRes.stepAngles, isPlayheadActive, st.rodaSweepMode, canN, canP);
   let bestHit: { rawState: any; baseState: any; mIdx: number; stepIdx: number; pat: Pattern | null; subIdx?: 0 | 1; dist: number } | null = null;
 
   for (let i = 0; i < candidates.length; i++) {
     const { p, angle } = candidates[i];
-    const blend = resolveStepSweepBlend({
-      p, isPlaying, playheadRatio, rodaSweepMode: st.rodaSweepMode,
-      currentMeasureIdx: measureIdx, nextMeasureIdx, prevMeasureIdx: snapshots.prevMeasureIdx, hasPrevMeasure: snapshots.hasPrevMeasure,
-      currStepCount: curRes.stepCount, currentActiveSteps: curRes.activeSteps, currentBaseSteps: curRes.baseSteps, currStepAngles: curRes.stepAngles,
-      nextStepCount: nextRes.stepCount, nextActiveSteps: nextRes.activeSteps, nextBaseSteps: nextRes.baseSteps, nextStepAngles: nextRes.stepAngles,
-      prevStepCount: prevRes.stepCount, prevActiveSteps: prevRes.activeSteps, prevBaseSteps: prevRes.baseSteps, prevStepAngles: prevRes.stepAngles,
+    const sel = resolveDiscreteStepAtP({
+      p, isPlayheadActive, playheadRatio, rodaSweepMode: st.rodaSweepMode,
+      measureIdx, nextMeasureIdx, prevMeasureIdx: snapshots.prevMeasureIdx, hasPrevMeasure: snapshots.hasPrevMeasure,
+      curr: curRes, next: nextRes, prev: prevRes,
     });
-    const useSec = blend.isBlending && (blend.secondaryAlpha ?? 0) >= 0.5 && blend.secondaryMeasureIdx !== undefined;
-    const rawState = useSec ? blend.secondaryState : blend.primaryState;
-    if (!isNonEmpty(rawState)) continue;
-    const baseState = useSec ? blend.secondaryBaseState : blend.primaryBaseState;
-    const mIdx = useSec ? blend.secondaryMeasureIdx! : blend.primaryMeasureIdx;
-    const localStepIdx = useSec ? (blend.secondaryStepIdx ?? 0) : blend.primaryStepIdx;
-    const resForM = mIdx === measureIdx ? curRes : (mIdx === nextMeasureIdx ? nextRes : prevRes);
-    const actualStepIdx = computeMeasurePatternStepOffset(resForM.pattern, resForM.stepCount, mIdx) + localStepIdx;
+    if (!isNonEmpty(sel.rawState)) continue;
+    const actualStepIdx = computeMeasurePatternStepOffset(sel.pattern, sel.stepCount, sel.ownerMeasureIdx) + sel.stepIdx;
     const dMain = Math.hypot(mouseX - (600 + Math.cos(angle) * bestRingRadius), mouseY - (600 + Math.sin(angle) * bestRingRadius));
     if (dMain <= 26 && (!bestHit || dMain < bestHit.dist)) {
-      bestHit = { rawState, baseState, mIdx, stepIdx: actualStepIdx, pat: resForM.pattern, subIdx: Array.isArray(rawState) ? 0 : undefined, dist: dMain };
+      bestHit = { rawState: sel.rawState, baseState: sel.baseState, mIdx: sel.ownerMeasureIdx, stepIdx: actualStepIdx, pat: sel.pattern, subIdx: Array.isArray(sel.rawState) ? 0 : undefined, dist: dMain };
     }
-    if (Array.isArray(rawState) && rawState.length === 2 && isNonEmpty(rawState[1])) {
-      const subAngle = angle + 0.5 * getStepAngularSpan(resForM.stepAngles, localStepIdx);
+    if (Array.isArray(sel.rawState) && sel.rawState.length === 2 && isNonEmpty(sel.rawState[1])) {
+      const subAngle = angle + 0.5 * getStepAngularSpan(sel.stepAngles, sel.stepIdx);
       const dSub = Math.hypot(mouseX - (600 + Math.cos(subAngle) * bestRingRadius), mouseY - (600 + Math.sin(subAngle) * bestRingRadius));
       if (dSub <= 20 && (!bestHit || dSub < bestHit.dist)) {
-        bestHit = { rawState, baseState, mIdx, stepIdx: actualStepIdx, pat: resForM.pattern, subIdx: 1, dist: dSub };
+        bestHit = { rawState: sel.rawState, baseState: sel.baseState, mIdx: sel.ownerMeasureIdx, stepIdx: actualStepIdx, pat: sel.pattern, subIdx: 1, dist: dSub };
       }
     }
   }

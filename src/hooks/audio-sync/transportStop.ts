@@ -2,14 +2,17 @@ import * as Tone from 'tone';
 import { getMaxTicks } from '../../data';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
-import { flushVisualBuffers, getLastAudibleTick, purgeVisualTickBuffer, resetVisualTickBuffer, setLastAudibleTick } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, flushVisualBuffers, getLastAudibleTick, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, resetVisualTickBuffer, setLastAudibleTick } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getExpandedMeasures } from '../../utils/measureHelpers';
 import { deactivateMultimediaAudioSession } from '../../audio/iosAudioSessionUnlock';
 import { releaseWakeLock } from './wakeLockHelper';
 import { resetLiveVariationLookahead } from './liveVariationLookaheadEngine';
+import { resetAutomationRampMemory } from './audioSyncAutomationRamp';
 import { clearFreeze, frozenPlaybackState } from './frozenPlaybackState';
+import { bumpPlayLaunchSeq, clearPendingEndStopTimer } from './pendingEndStopTimer';
+import { resetVisualTickDispatcherAnchor } from './audioSyncVisualTickDispatcher';
 import { tickSubscribers } from './audioSyncTypes';
 import { AudioEngine } from '../../AudioEngine';
 import { getAudioEngine } from './audioEngineNodes';
@@ -34,7 +37,12 @@ export interface TransportStopContext {
   setCurrentMeasure: (m: number) => void;
 }
 
-export function executeTransportStop(ctx: TransportStopContext, opts?: { resetToStart?: boolean }): void {
+export function executeTransportStop(
+  ctx: TransportStopContext,
+  opts?: { resetToStart?: boolean; restingMeasureOverride?: number }
+): void {
+  bumpPlayLaunchSeq();
+  clearPendingEndStopTimer(ctx.autoStopTimeoutRef);
   const store = useSequencerStore.getState();
   const wasPlaying = ctx.isPlayingRef.current;
   const wasPaused = useTransportStore.getState().isPaused || frozenPlaybackState.active;
@@ -44,7 +52,9 @@ export function executeTransportStop(ctx: TransportStopContext, opts?: { resetTo
 
   const totalM = Math.max(1, ctx.totalMeasuresRef?.current ?? store.totalMeasures ?? 1);
   let rawRestingMeasure = 0;
-  if (!opts?.resetToStart && (wasPlaying || wasPaused)) {
+  if (opts?.restingMeasureOverride !== undefined) {
+    rawRestingMeasure = opts.restingMeasureOverride;
+  } else if (!opts?.resetToStart && (wasPlaying || wasPaused)) {
     if (wasPaused && frozenPlaybackState.active) rawRestingMeasure = frozenPlaybackState.measure;
     else if (wasPreRoll && ctx.targetPreRollMeasureRef) rawRestingMeasure = ctx.targetPreRollMeasureRef.current;
     else if (audibleSnap) rawRestingMeasure = audibleSnap.measure;
@@ -52,7 +62,6 @@ export function executeTransportStop(ctx: TransportStopContext, opts?: { resetTo
   }
   const restingMeasure = Math.max(0, Math.min(Math.max(0, totalM - 1), rawRestingMeasure));
 
-  if (ctx.autoStopTimeoutRef.current) { clearTimeout(ctx.autoStopTimeoutRef.current); ctx.autoStopTimeoutRef.current = null; }
   ctx.speedTrainerTimeoutsRef.current.forEach((t) => clearTimeout(t));
   ctx.speedTrainerTimeoutsRef.current = [];
   if (store.isSpeedTrainerActive) { store.stopSpeedTrainer(); try { Tone.Transport.bpm.value = store.bpm; } catch (_) {} }
@@ -82,6 +91,7 @@ export function executeTransportStop(ctx: TransportStopContext, opts?: { resetTo
   useTransportStore.getState().setIsPaused(false);
   try { Tone.Draw?.cancel?.(); } catch (_) {}
   flushVisualBuffers(); purgeVisualTickBuffer(); resetVisualTickBuffer(); setLastAudibleTick(null);
+  clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey(); resetVisualTickDispatcherAnchor(); resetAutomationRampMemory();
   ctx.hitTriggersRef.current.clear(); ctx.lastPlayedPatternRef.current = {};
   store.resetFirstPassRegistry();
   resetLiveVariationLookahead(ctx.activeVariationsRef);
@@ -94,7 +104,8 @@ export function executeTransportStop(ctx: TransportStopContext, opts?: { resetTo
   ctx.activeSequencerVocalsRef.current.forEach((v) => { try { v.stop(); } catch (_) {} });
   ctx.activeSequencerVocalsRef.current.clear(); ctx.anticipatedMeasuresRef.current.clear();
   ctx.lastElapsedSecRef.current = 0; ctx.isPlayingRef.current = false; ctx.setIsPlaying(false);
-  deactivateMultimediaAudioSession();
+  store.setIsPlaying(false); useTransportStore.getState().setIsPlaying(false);
+  if (typeof document !== 'undefined' && document.hidden) deactivateMultimediaAudioSession();
   releaseWakeLock();
 
   ctx.anchoredMeasureStartSecRef.current = 0; ctx.anchoredMeasureIdxRef.current = -1;

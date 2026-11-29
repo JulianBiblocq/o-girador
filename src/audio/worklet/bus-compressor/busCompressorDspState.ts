@@ -15,11 +15,13 @@ export interface BusCompressorDspParams {
   mixPct: number;
   /** Mode Éco (`ecoConfig.disableFx`) : rampe vers `activeMix = 0` puis copie directe. */
   ecoBypass: boolean;
+  /** Active l'émission `port.postMessage` 30 Hz uniquement lorsque le Mixeur/Modale est affiché. */
+  telemetryEnabled?: boolean;
 }
 
 export const DEFAULT_BUS_COMPRESSOR_DSP_PARAMS: Readonly<BusCompressorDspParams> = {
   enabled: false, thresholdDb: -16, ratio: 3, attackMs: 22, releaseMs: 110,
-  kneeDb: 6, sidechainHpfHz: 115, makeupDb: 0, mixPct: 75, ecoBypass: false,
+  kneeDb: 6, sidechainHpfHz: 115, makeupDb: 0, mixPct: 75, ecoBypass: false, telemetryEnabled: false,
 };
 
 export const BUS_COMP_BYPASS_RAMP_SEC = 0.02;
@@ -105,6 +107,7 @@ export function mergeBusCompressorDspParams(target: BusCompressorDspParams, patc
     (typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : cur);
   if (typeof patch.enabled === 'boolean') target.enabled = patch.enabled;
   if (typeof patch.ecoBypass === 'boolean') target.ecoBypass = patch.ecoBypass;
+  if (typeof patch.telemetryEnabled === 'boolean') target.telemetryEnabled = patch.telemetryEnabled;
   target.thresholdDb = num(patch.thresholdDb, -40, 0, target.thresholdDb);
   target.ratio = num(patch.ratio, 1, 10, target.ratio);
   target.attackMs = num(patch.attackMs, 1, 50, target.attackMs);

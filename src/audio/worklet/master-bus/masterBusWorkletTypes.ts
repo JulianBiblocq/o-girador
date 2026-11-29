@@ -14,7 +14,7 @@ export interface MasterBusDspParams {
   compressorEnabled: boolean; scHpfHz: number; thresholdDb: number; ratio: number;
   attackMs: number; releaseMs: number; kneeDb: number; makeupDb: number; compMixPct: number;
   softClipEnabled: boolean; softClipDriveDb: number; ceilingDb: number;
-  ecoBypassAesthetic: boolean; monoCheck: boolean;
+  ecoBypassAesthetic: boolean; monoCheck: boolean; telemetryEnabled?: boolean;
   sumSidechainToMix?: boolean; masterGainLin?: number; compensateConsoleHeadroom?: boolean;
 }
 
@@ -24,7 +24,7 @@ export const DEFAULT_MASTER_BUS_DSP_PARAMS: MasterBusDspParams = {
   compressorEnabled: true, scHpfHz: 130, thresholdDb: -6, ratio: 2,
   attackMs: 15, releaseMs: 150, kneeDb: 6, makeupDb: 0, compMixPct: 100,
   softClipEnabled: true, softClipDriveDb: 1.2, ceilingDb: -0.3,
-  ecoBypassAesthetic: false, monoCheck: false,
+  ecoBypassAesthetic: false, monoCheck: false, telemetryEnabled: false,
   sumSidechainToMix: true, masterGainLin: 1, compensateConsoleHeadroom: true,
 };
 

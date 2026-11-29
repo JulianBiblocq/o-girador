@@ -1,39 +1,14 @@
 /**
- * O Girador - Routeur Multi-Sorties AudioWorklet (`0..23`) <-> Canaux Natifs (< 140 lignes)
+ * O Girador - Routeur Multi-Sorties AudioWorklet (`0..23`) <-> Canaux Natifs (< 130 lignes)
+ * Maintient un `ConstantSourceNode` SAC isolé par slot pour ne jamais passiver les autres pistes au `releaseTrackSlot`.
  */
 
 import { getTone } from '../../ToneLoader';
+import { unwrapNativeAudioContext, unwrapNativeAudioNode } from '../../utils/audio/unwrapNativeAudioContext';
 import { MAX_WORKLET_OUTPUTS } from './percussionWorkletTypes';
 
+export { unwrapNativeAudioContext, unwrapNativeAudioNode };
 export const PREVIEW_WORKLET_SLOT = 0;
-
-export function unwrapNativeAudioContext(ctx: unknown): AudioContext | null {
-  let curr: any = ctx;
-  const hasWin = typeof window !== 'undefined';
-  const NativeCtx = hasWin ? (window.AudioContext || (window as any).webkitAudioContext) : null;
-  for (let i = 0; i < 6 && curr; i++) {
-    if (hasWin && NativeCtx && window.BaseAudioContext) {
-      if (curr instanceof window.BaseAudioContext && curr.constructor === NativeCtx) return curr as AudioContext;
-    } else if (!hasWin && curr && typeof curr.createGain === 'function' && !curr._nativeAudioContext && !curr._nativeContext) {
-      return curr as AudioContext;
-    }
-    curr = curr._nativeAudioContext || curr._nativeContext || curr.rawContext || curr.context || null;
-  }
-  return null;
-}
-
-export function unwrapNativeAudioNode(target: unknown): AudioNode | null {
-  let curr: any = target;
-  const hasWinNode = typeof window !== 'undefined' && typeof window.AudioNode !== 'undefined';
-  for (let i = 0; i < 10 && curr; i++) {
-    if (hasWinNode ? curr instanceof window.AudioNode : (typeof curr.connect === 'function' && !curr._nativeAudioNode && !curr._gainNode && !curr.input)) {
-      return curr as AudioNode;
-    }
-    curr = curr._nativeAudioNode || curr._nativeGainNode || curr._nativeBiquadFilterNode || curr._nativeAudioDestinationNode || curr._nativeNode
-      || curr._gainNode || (curr.input && curr.input !== curr ? curr.input : null) || (curr.output && curr.output !== curr ? curr.output : null);
-  }
-  return null;
-}
 
 export class PercussionWorkletSlotRouter {
   private readonly slotOwnerTrackId = new Int32Array(MAX_WORKLET_OUTPUTS).fill(-1);
@@ -41,7 +16,7 @@ export class PercussionWorkletSlotRouter {
   private readonly trackToSlot = new Map<number, number>();
   private readonly slotBridgeGains: (GainNode | null)[] = new Array(MAX_WORKLET_OUTPUTS).fill(null);
   private readonly slotTargetChannel: unknown[] = new Array(MAX_WORKLET_OUTPUTS).fill(null);
-  private sacKeepAlive: ConstantSourceNode | null = null;
+  private readonly slotKeepAlives: (ConstantSourceNode | null)[] = new Array(MAX_WORKLET_OUTPUTS).fill(null);
 
   public get routedSlotCount(): number {
     let c = 0; for (let s = 1; s < MAX_WORKLET_OUTPUTS; s++) if (this.slotConnected[s] === 1) c++;
@@ -52,22 +27,33 @@ export class PercussionWorkletSlotRouter {
     return audioContext ? audioContext.destination : null;
   }
 
-  private connectBridgeToTarget(audioContext: AudioContext, bridgeGain: GainNode, target: unknown): boolean {
+  private disposeSlotKeepAlive(slot: number): void {
+    const ka = this.slotKeepAlives[slot];
+    if (!ka) return;
+    this.slotKeepAlives[slot] = null;
+    try { ka.stop(); } catch (_) {}
+    try { ka.disconnect(); } catch (_) {}
+  }
+
+  private connectBridgeToTarget(slot: number, audioContext: AudioContext, bridgeGain: GainNode, target: unknown): boolean {
     const nativeTarget = unwrapNativeAudioNode(target);
     if (!nativeTarget || (typeof window !== 'undefined' && window.AudioNode && !(nativeTarget instanceof window.AudioNode))) {
       console.error('[PercussionWorkletSlotRouter] Target is not a native window.AudioNode:', target);
       return false;
     }
+    this.disposeSlotKeepAlive(slot);
     try {
-      if (!this.sacKeepAlive && typeof audioContext.createConstantSource === 'function') {
-        this.sacKeepAlive = audioContext.createConstantSource();
-        this.sacKeepAlive.offset.value = 0; this.sacKeepAlive.start(0);
+      if (typeof audioContext.createConstantSource === 'function') {
+        const ka = audioContext.createConstantSource();
+        ka.offset.value = 0; ka.start(0);
+        const Tone = getTone();
+        if (Tone?.connect) Tone.connect(ka, target as any);
+        this.slotKeepAlives[slot] = ka;
       }
-      const Tone = getTone();
-      if (this.sacKeepAlive && Tone?.connect) Tone.connect(this.sacKeepAlive, target as any);
     } catch (_) {}
     try { bridgeGain.connect(nativeTarget); return true; } catch (err) {
       console.error('[PercussionWorkletSlotRouter] Native bridgeGain.connect failed:', err);
+      this.disposeSlotKeepAlive(slot);
       return false;
     }
   }
@@ -79,7 +65,7 @@ export class PercussionWorkletSlotRouter {
       bridge.gain.value = 1.0; this.slotBridgeGains[s] = bridge;
       try { workletNode.connect(bridge, s, 0); } catch (err) { console.error('[PercussionWorkletSlotRouter] workletNode.connect failed on slot', s, err); }
       if (s === PREVIEW_WORKLET_SLOT || this.slotOwnerTrackId[s] !== -1) {
-        const ok = this.connectBridgeToTarget(audioContext, bridge, this.slotTargetChannel[s] ?? this.getDefaultDestination(audioContext));
+        const ok = this.connectBridgeToTarget(s, audioContext, bridge, this.slotTargetChannel[s] ?? this.getDefaultDestination(audioContext));
         this.slotConnected[s] = ok ? 1 : 0;
         if (!ok && s > 0) { this.trackToSlot.delete(this.slotOwnerTrackId[s]); this.slotOwnerTrackId[s] = -1; }
       }
@@ -104,7 +90,7 @@ export class PercussionWorkletSlotRouter {
     const bridge = this.slotBridgeGains[slot];
     if (bridge) {
       try { bridge.disconnect(); } catch (_) {}
-      const ok = this.connectBridgeToTarget(audioContext, bridge, target);
+      const ok = this.connectBridgeToTarget(slot, audioContext, bridge, target);
       this.slotConnected[slot] = ok ? 1 : 0;
       if (!ok) { this.releaseTrackSlot(numId); return -1; }
     }
@@ -114,10 +100,7 @@ export class PercussionWorkletSlotRouter {
   public releaseTrackSlot(trackId: number | string): number {
     const slot = this.trackToSlot.get(Number(trackId));
     if (slot === undefined) return -1;
-    const prevTarget = this.slotTargetChannel[slot];
-    if (this.sacKeepAlive && prevTarget) {
-      try { getTone()?.disconnect?.(this.sacKeepAlive, prevTarget as any); } catch (_) {}
-    }
+    this.disposeSlotKeepAlive(slot);
     try { this.slotBridgeGains[slot]?.disconnect(); } catch (_) {}
     this.slotOwnerTrackId[slot] = -1; this.slotConnected[slot] = 0; this.slotTargetChannel[slot] = null;
     this.trackToSlot.delete(Number(trackId));
@@ -133,12 +116,12 @@ export class PercussionWorkletSlotRouter {
   private detachBridgeGains(): void {
     this.slotConnected.fill(0);
     for (let s = 0; s < MAX_WORKLET_OUTPUTS; s++) {
+      this.disposeSlotKeepAlive(s);
       if (this.slotBridgeGains[s]) { try { this.slotBridgeGains[s]!.disconnect(); } catch (_) {} this.slotBridgeGains[s] = null; }
     }
   }
   public dispose(): void {
     this.detachBridgeGains();
-    if (this.sacKeepAlive) { try { this.sacKeepAlive.stop(); this.sacKeepAlive.disconnect(); } catch (_) {} this.sacKeepAlive = null; }
     this.slotOwnerTrackId.fill(-1); this.slotTargetChannel.fill(null); this.trackToSlot.clear();
   }
 }

@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { CONFIG_ALFAIA_STICKS, AlfaiaSecondaryStickFamily, getAlfaiaStickRestTransform, subscribeAlfaiaSticksConfig } from '../../audio/animations/alfaiaKinematics';
-import { cancelTrackedElementAnimation, getTrackedElementAnimation } from '../../audio/animations/waapiAnimTracker';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import {
   AlfaiaBacalhauStickSvg,
   AlfaiaFinaStickSvg,
   AlfaiaMainMacanetaSvg,
   AlfaiaTwinMacanetaSvg,
 } from './AlfaiaStickSvgs';
-import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import {
   collectAlfaiaTrackStepsList,
@@ -69,20 +68,15 @@ export const AlfaiaSticksOverlay: React.FC<AlfaiaSticksOverlayProps> = ({
 
   useEffect(() => {
     const syncIdleRest = (famNow: AlfaiaSecondaryStickFamily) => {
+      if (useSequencerStore.getState().isPlaying) return;
       [leftStickRef.current, rightStickRef.current].forEach((el, idx) => {
         if (!el) return;
         const isLeft = idx === 0;
         const fam: AlfaiaSecondaryStickFamily =
           (isLeft && isLeftHanded) || (!isLeft && !isLeftHanded) ? 'macaneta' : famNow;
-        const tracked = getTrackedElementAnimation(el);
-        if (!tracked || tracked.playState !== 'running') {
-          cancelTrackedElementAnimation(el);
-          el.style.transform = getAlfaiaStickRestTransform(isLeft, fam);
-          const sh = el.querySelector('[data-stick-shadow]') as SVGGElement | null;
-          if (sh) cancelTrackedElementAnimation(sh);
-          const tip = el.querySelector('[data-bacalhau-tip]') as SVGGElement | null;
-          if (tip) { cancelTrackedElementAnimation(tip); tip.style.transform = 'rotateZ(0deg) skewX(0deg) scaleX(1)'; }
-        }
+        el.style.transform = getAlfaiaStickRestTransform(isLeft, fam);
+        const tip = el.querySelector('[data-bacalhau-tip]') as SVGGElement | null;
+        if (tip) tip.style.transform = 'rotateZ(0deg) skewX(0deg) scaleX(1)';
       });
     };
     syncIdleRest(secondaryFamily);

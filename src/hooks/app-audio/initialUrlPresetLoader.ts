@@ -1,7 +1,18 @@
 /**
- * initialUrlPresetLoader.ts — Chargement initial depuis paramètres d'URL (`?file`, `?baque`, `?loadPreset`) ou hash (< 55 lignes).
+ * initialUrlPresetLoader.ts — Chargement initial depuis paramètres d'URL (`?file`, `?baque`, `?loadPreset`) ou hash (< 60 L).
+ * Préserve strictement `?perf=1` lors du nettoyage de l'URL.
  */
 import LZString from 'lz-string';
+
+function stripConsumedUrlSource(deleteParam?: string, clearHash = false): void {
+  try {
+    const clean = new URL(window.location.href);
+    if (deleteParam) clean.searchParams.delete(deleteParam);
+    const nextHash = clearHash ? '' : clean.hash;
+    const qs = clean.searchParams.toString();
+    window.history.replaceState({}, document.title, clean.pathname + (qs ? `?${qs}` : '') + nextHash);
+  } catch (_) {}
+}
 
 export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: any, cachedAutosave?: any): Promise<boolean> {
   const urlParams = new URLSearchParams(window.location.search);
@@ -11,7 +22,7 @@ export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: 
       const response = await fetch(fileUrl);
       if (response.ok) {
         await audio.applyPreset(await response.json());
-        window.history.replaceState({}, document.title, window.location.pathname);
+        stripConsumedUrlSource('file');
         return true;
       }
     } catch (err) {
@@ -24,7 +35,7 @@ export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: 
     const decompressed = LZString.decompressFromEncodedURIComponent(baqueParam);
     if (decompressed) {
       await audio.applyPreset(JSON.parse(decompressed));
-      window.history.replaceState({}, document.title, window.location.pathname);
+      stripConsumedUrlSource('baque');
       return true;
     }
   }
@@ -42,7 +53,7 @@ export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: 
     try {
       const decodedStr = decodeURIComponent(escape(window.atob(hash.substring(1))));
       await audio.applyPreset(JSON.parse(decodedStr));
-      window.history.replaceState({}, document.title, window.location.pathname);
+      stripConsumedUrlSource(undefined, true);
       return true;
     } catch (_) {}
   }

@@ -1,124 +1,121 @@
 import { getMaxTicks } from '../../data';
+import { getLockedOutputLatencySec } from '../../audio/visualTickBuffer';
 import { getMeasureStartTick } from './audioParamsCache';
+import { getAudioEngine } from './audioEngineNodes';
 import { handleSpeedTrainerLap } from './speedTrainerProgress';
+import { schedulePendingEndStopTimer } from './pendingEndStopTimer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { AdvanceMeasureContext } from './measureAdvanceTypes';
 
 export type { AdvanceMeasureContext };
 
 function applyPendingLoopRange(pending: { startMeasure: number; endMeasure: number }, store: any, ctx: AdvanceMeasureContext): void {
-  store.setPendingLoopRange(null);
-  store.setLoopStartMeasure(pending.startMeasure);
-  store.setLoopEndMeasure(pending.endMeasure);
-  store.setIsLoopRegionActive(true);
-  ctx.loopStartRef.current = pending.startMeasure;
-  ctx.loopEndRef.current = pending.endMeasure;
+  store.setPendingLoopRange(null); store.setLoopStartMeasure(pending.startMeasure);
+  store.setLoopEndMeasure(pending.endMeasure); store.setIsLoopRegionActive(true);
+  ctx.loopStartRef.current = pending.startMeasure; ctx.loopEndRef.current = pending.endMeasure;
   ctx.isLoopRegionActiveRef.current = true;
   if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = 1;
   ctx.measureCountRef.current = pending.startMeasure;
 }
 
-export function advanceMeasureOnTickBoundary(currentMeasureIdx: number, ctx: AdvanceMeasureContext): void {
+function triggerAudibleLoopEndStop(restingM: number, ctx: AdvanceMeasureContext, boundarySec?: number): void {
+  const c = ctx as any;
+  if (c.isPlaybackEndingRef) c.isPlaybackEndingRef.current = true;
+  const eng = c.audioEngine || getAudioEngine(), nowSec = eng?.getCurrentTime ? eng.getCurrentTime() : boundarySec;
+  const delayMs = boundarySec !== undefined && typeof nowSec === 'number' && boundarySec > nowSec
+    ? Math.max(0, (boundarySec - nowSec + getLockedOutputLatencySec()) * 1000) : 0;
+  schedulePendingEndStopTimer(delayMs, () => {
+    if (!c.isPlayingRef || c.isPlayingRef.current) (ctx.handleStop as any)({ restingMeasureOverride: restingM });
+  }, c.autoStopTimeoutRef);
+}
+
+export function advanceMeasureOnTickBoundary(currentMeasureIdx: number, ctx: AdvanceMeasureContext, boundarySec?: number): void {
+  const totalMeasures = Math.max(1, ctx.totalMeasuresRef.current || 1), lastM = totalMeasures - 1;
+  const safeCurr = ((currentMeasureIdx % totalMeasures) + totalMeasures) % totalMeasures;
   if (ctx.soloPatternPlayIdRef?.current !== null && ctx.soloPatternPlayIdRef?.current !== undefined) {
-    ctx.measureCountRef.current = currentMeasureIdx;
-    ctx.currentMeasureStartTickRef.current = getMeasureStartTick(currentMeasureIdx, ctx.measureTimeSigsRef.current);
+    ctx.measureCountRef.current = safeCurr;
+    ctx.currentMeasureStartTickRef.current = getMeasureStartTick(safeCurr, ctx.measureTimeSigsRef.current);
     ctx.absoluteTickCountRef.current = ctx.currentMeasureStartTickRef.current;
     return;
   }
 
   const store = useSequencerStore.getState();
-  const totalMeasures = ctx.totalMeasuresRef.current || 1;
-  const lastMeasureIdx = totalMeasures - 1;
   const queuedTarget = ctx.pendingMeasureRef?.current ?? store.queuedMeasure;
   if (queuedTarget !== null && queuedTarget !== undefined) {
-    const consumedSeq = store.queuedMeasureSeq;
-    const clampedTarget = Math.max(0, Math.min(lastMeasureIdx, queuedTarget));
+    const consumedSeq = store.queuedMeasureSeq, clamped = Math.max(0, Math.min(lastM, queuedTarget));
     if (ctx.pendingMeasureRef) ctx.pendingMeasureRef.current = null;
     if (ctx.pendingIterationRef && ctx.pendingIterationRef.current !== null) {
       if (ctx.sectionIterationRef) ctx.sectionIterationRef.current = ctx.pendingIterationRef.current;
       ctx.pendingIterationRef.current = null;
     }
-    ctx.measureCountRef.current = clampedTarget;
-    if (typeof document !== 'undefined' && document.hidden) {
-      store.clearQueuedMeasure(consumedSeq);
-    }
-    const nextSig = ctx.measureTimeSigsRef.current[clampedTarget] || '4/4';
-    ctx.maxTicksRef.current = getMaxTicks(nextSig as any);
-    ctx.currentMeasureStartTickRef.current = getMeasureStartTick(clampedTarget, ctx.measureTimeSigsRef.current);
+    ctx.measureCountRef.current = clamped;
+    if (typeof document !== 'undefined' && document.hidden) store.clearQueuedMeasure(consumedSeq);
+    ctx.maxTicksRef.current = getMaxTicks((ctx.measureTimeSigsRef.current[clamped] || '4/4') as any);
+    ctx.currentMeasureStartTickRef.current = getMeasureStartTick(clamped, ctx.measureTimeSigsRef.current);
     ctx.absoluteTickCountRef.current = ctx.currentMeasureStartTickRef.current;
     return;
   }
 
-  const isLoopRegionActive = Boolean(ctx.isLoopRegionActiveRef.current && ctx.loopStartRef.current !== null && ctx.loopEndRef.current !== null);
-  const loopStartMeasure = isLoopRegionActive ? ctx.loopStartRef.current! : 0;
-  const loopEndMeasure = isLoopRegionActive ? ctx.loopEndRef.current! : lastMeasureIdx;
+  const regionActive = Boolean(ctx.isLoopRegionActiveRef.current && ctx.loopStartRef.current !== null && ctx.loopEndRef.current !== null);
+  const lStart = regionActive ? Math.max(0, Math.min(lastM, ctx.loopStartRef.current!)) : 0;
+  const lEnd = regionActive ? Math.max(lStart, Math.min(lastM, ctx.loopEndRef.current!)) : lastM;
   const loopMode = ctx.loopModeRef?.current ?? store.loopMode ?? 'infinite';
-  const isExitRequested = Boolean(ctx.isLoopExitRequestedRef?.current || store.isLoopExitRequested);
-  const isLoopBypassed = Boolean(store.isLoopBypassed);
+  const exitReq = Boolean(ctx.isLoopExitRequestedRef?.current || store.isLoopExitRequested);
   const isLooping = ctx.isLoopingRef ? ctx.isLoopingRef.current : store.isLooping;
-  const currentIter = ctx.currentLoopIterationRef?.current ?? store.currentLoopIteration ?? 1;
-  if (isLoopBypassed) {
-    if (currentMeasureIdx >= lastMeasureIdx) { ctx.handleStop(); return; }
-    ctx.measureCountRef.current = currentMeasureIdx + 1;
-  } else if (isLoopRegionActive) {
-    if (currentMeasureIdx === loopEndMeasure) {
-      const isFixedLoopsReached = typeof loopMode === 'number' && loopMode > 0 && currentIter >= loopMode;
-      if (isExitRequested || isFixedLoopsReached || !isLooping) {
+  const curIter = ctx.currentLoopIterationRef?.current ?? store.currentLoopIteration ?? 1;
+  const fixedReached = typeof loopMode === 'number' && loopMode > 0 && curIter >= loopMode;
+
+  if (store.isLoopBypassed) {
+    if (safeCurr >= lastM) { triggerAudibleLoopEndStop(regionActive ? lStart : 0, ctx, boundarySec); return; }
+    ctx.measureCountRef.current = safeCurr + 1;
+  } else if (regionActive) {
+    if (safeCurr === lEnd) {
+      if (exitReq) {
         if (ctx.isLoopExitRequestedRef) ctx.isLoopExitRequestedRef.current = false;
-        store.clearLoopExitRequest();
+        store.clearLoopExitRequest(); store.setCurrentLoopIteration(1);
         if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = 1;
         store.setIsLoopBypassed(true);
-        if (loopEndMeasure >= lastMeasureIdx) { ctx.handleStop(); return; }
-        ctx.measureCountRef.current = loopEndMeasure + 1;
+        if (lEnd >= lastM) { triggerAudibleLoopEndStop(lStart, ctx, boundarySec); return; }
+        ctx.measureCountRef.current = lEnd + 1;
+      } else if (fixedReached || !isLooping) {
+        if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = 1;
+        store.setCurrentLoopIteration(1);
+        triggerAudibleLoopEndStop(lStart, ctx, boundarySec);
+        return;
       } else if (store.pendingLoopRange) {
         applyPendingLoopRange(store.pendingLoopRange, store, ctx);
       } else {
-        const nextIter = currentIter + 1;
+        const nextIter = curIter + 1;
         if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = nextIter;
-        ctx.measureCountRef.current = loopStartMeasure;
-        handleSpeedTrainerLap({
-          speedTrainerCurrentBpmRef: ctx.speedTrainerCurrentBpmRef as any,
-          speedTrainerConsolidationLapsDoneRef: ctx.speedTrainerConsolidationLapsDoneRef as any,
-          handleStop: ctx.handleStop,
-        });
+        store.setCurrentLoopIteration(nextIter); ctx.measureCountRef.current = lStart;
+        handleSpeedTrainerLap({ speedTrainerCurrentBpmRef: ctx.speedTrainerCurrentBpmRef as any, speedTrainerConsolidationLapsDoneRef: ctx.speedTrainerConsolidationLapsDoneRef as any, handleStop: ctx.handleStop });
       }
     } else {
-      ctx.measureCountRef.current = currentMeasureIdx + 1;
+      ctx.measureCountRef.current = safeCurr >= lastM ? lStart : safeCurr + 1;
     }
   } else if (store.pendingLoopRange) {
-    const activeSection = (store.songSections || []).find((s) => s.startMeasure <= currentMeasureIdx && currentMeasureIdx <= s.endMeasure);
-    if (activeSection && currentMeasureIdx === activeSection.endMeasure) {
-      applyPendingLoopRange(store.pendingLoopRange, store, ctx);
-    } else {
-      const nextMeasure = currentMeasureIdx + 1;
-      if (nextMeasure >= totalMeasures) { ctx.handleStop(); return; }
-      ctx.measureCountRef.current = nextMeasure;
-    }
-  } else if (currentMeasureIdx >= lastMeasureIdx) {
-    const isLinear1x = loopMode === 1 || !isLooping;
-    const isFixedLoopsReached = typeof loopMode === 'number' && loopMode > 0 && currentIter >= loopMode;
-    if (isExitRequested || isLinear1x || isFixedLoopsReached) {
+    const activeSec = (store.songSections || []).find((s) => s.startMeasure <= safeCurr && safeCurr <= s.endMeasure);
+    if (activeSec && safeCurr === activeSec.endMeasure) applyPendingLoopRange(store.pendingLoopRange, store, ctx);
+    else if (safeCurr + 1 >= totalMeasures) { triggerAudibleLoopEndStop(0, ctx, boundarySec); return; }
+    else ctx.measureCountRef.current = safeCurr + 1;
+  } else if (safeCurr >= lastM) {
+    if (exitReq || loopMode === 1 || !isLooping || fixedReached) {
       if (ctx.isLoopExitRequestedRef) ctx.isLoopExitRequestedRef.current = false;
-      store.clearLoopExitRequest();
+      store.clearLoopExitRequest(); store.setCurrentLoopIteration(1);
       if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = 1;
-      ctx.handleStop();
+      triggerAudibleLoopEndStop(0, ctx, boundarySec);
       return;
     }
-    const nextIter = currentIter + 1;
+    const nextIter = curIter + 1;
     if (ctx.currentLoopIterationRef) ctx.currentLoopIterationRef.current = nextIter;
-    ctx.measureCountRef.current = 0;
-    handleSpeedTrainerLap({
-      speedTrainerCurrentBpmRef: ctx.speedTrainerCurrentBpmRef as any,
-      speedTrainerConsolidationLapsDoneRef: ctx.speedTrainerConsolidationLapsDoneRef as any,
-      handleStop: ctx.handleStop,
-    });
+    store.setCurrentLoopIteration(nextIter); ctx.measureCountRef.current = 0;
+    handleSpeedTrainerLap({ speedTrainerCurrentBpmRef: ctx.speedTrainerCurrentBpmRef as any, speedTrainerConsolidationLapsDoneRef: ctx.speedTrainerConsolidationLapsDoneRef as any, handleStop: ctx.handleStop });
   } else {
-    ctx.measureCountRef.current = currentMeasureIdx + 1;
+    ctx.measureCountRef.current = safeCurr + 1;
   }
 
   const nextMIdx = ctx.measureCountRef.current;
-  const nextSig = ctx.measureTimeSigsRef.current[nextMIdx] || '4/4';
-  ctx.maxTicksRef.current = getMaxTicks(nextSig as any);
+  ctx.maxTicksRef.current = getMaxTicks((ctx.measureTimeSigsRef.current[nextMIdx] || '4/4') as any);
   ctx.currentMeasureStartTickRef.current = getMeasureStartTick(nextMIdx, ctx.measureTimeSigsRef.current);
   ctx.absoluteTickCountRef.current = ctx.currentMeasureStartTickRef.current;
 }

@@ -12,8 +12,6 @@ import { getPhysicalStepFromRatio } from './measurePatternHelpers';
 import { isRodaDrawableTrack } from './sortTracksByRodaOrder';
 import { drawToadaTrack } from './drawToadaTrack';
 import { drawPercussionTrack } from './drawPercussionTrack';
-import { computeContinuousSweepRatio } from './rodaSweepMath';
-import { drawRodaSweepWave } from './drawRodaSweepWave';
 import { syncLiveVariationRodaVisualFrame } from '../../hooks/audio-sync/liveVariationLookaheadEngine';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
 
@@ -55,11 +53,6 @@ export function renderTrackStepLayer(
   }
 
   const rodaTracks = activeVisibleTracks.filter(isRodaDrawableTrack), totalRings = rodaTracks.length;
-  const rodaSweepMode = useSequencerStore.getState().rodaSweepMode || 'sweep6h';
-  if (!renderOpts?.staticOnly && totalRings > 0 && rodaSweepMode === 'sweep6h' && isPlayheadActive) {
-    const sweepRatio = computeContinuousSweepRatio(isPlayheadActive, playheadRatio, rodaSweepMode, measureIdx, undefined, stateVal.measureTimeSigs, stateVal.timeSig);
-    drawRodaSweepWave(ctx, centerX, centerY, 130, 512, sweepRatio, isEco);
-  }
   const soloId = stateVal.soloPatternPlayId ?? null;
   const skipRL = Boolean(renderOpts?.skipRingsAndLabels);
 

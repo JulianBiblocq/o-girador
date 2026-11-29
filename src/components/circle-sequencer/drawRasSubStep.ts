@@ -1,7 +1,8 @@
 import { InstrumentConfig, TrackGroup } from '../../types';
 import { getVisualStrokeSymbol, isDarkText } from '../../data';
+import { recordPerfCanvasDraw } from '../../utils/perfTelemetryHud';
 import { formatStrokeSymbol } from './percussionSatelliteHelpers';
-import { getOrCreateXiloStampSprite } from './xiloStampSpriteCache';
+import { getOrCreateXiloAtlasStamp } from './xiloTextureAtlas';
 
 export const drawRasSubStep = (
   ctx: CanvasRenderingContext2D,
@@ -22,13 +23,7 @@ export const drawRasSubStep = (
   playheadRatio: number = 0,
   isEco: boolean = false
 ): void => {
-  if (
-    secondState === 0 ||
-    secondState === '0' ||
-    secondState === '' ||
-    secondState === undefined ||
-    secondState === null
-  ) {
+  if (secondState === 0 || secondState === '0' || secondState === '' || secondState === undefined || secondState === null) {
     return;
   }
 
@@ -42,35 +37,29 @@ export const drawRasSubStep = (
   const subRadiusSize = 9 * dynamicScale;
 
   const isAccent = visualStateStr === visualStateStr.toUpperCase();
-  const fillColor =
-    currentInst.colors && currentInst.colors[primaryVisual as string]
-      ? currentInst.colors[primaryVisual as string]
-      : currentInst.color || '#fff';
+  const fillColor = currentInst.colors && currentInst.colors[primaryVisual as string]
+    ? currentInst.colors[primaryVisual as string]
+    : currentInst.color || '#fff';
   const txtColor = isDarkText(currentInst.id, String(secondState)) ? '#1a1a1a' : '#f4ecd8';
   const text = formatStrokeSymbol(currentInst.id, visualStateStr);
 
-  const sprite = getOrCreateXiloStampSprite(fillColor, txtColor, text, subRadiusSize, dynamicScale, isAccent);
-  if (sprite) {
-    let hitIntensity = 0;
-    if (isPlaying && !isEco) {
-      const stickAngle = -Math.PI / 2 + playheadRatio * Math.PI * 2;
-      const deltaRad = ((stickAngle - finalAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      const decayArcRad = 0.42;
-      if (deltaRad <= decayArcRad) {
-        hitIntensity = Math.pow(1 - deltaRad / decayArcRad, 1.55);
-      }
-    }
-    const pulseScale = 1 + 0.18 * hitIntensity;
-    if (hitIntensity > 0.01) {
-      const prevAlpha = ctx.globalAlpha;
-      const haloSize = sprite.logicalSize * pulseScale * 1.13;
-      const haloHalf = haloSize * 0.5;
-      ctx.globalAlpha = prevAlpha * (0.35 * hitIntensity);
-      ctx.drawImage(sprite.canvas, secondX - haloHalf, secondY - haloHalf, haloSize, haloSize);
-      ctx.globalAlpha = prevAlpha;
-    }
-    const drawSize = sprite.logicalSize * pulseScale;
-    const half = drawSize * 0.5;
-    ctx.drawImage(sprite.canvas, secondX - half, secondY - half, drawSize, drawSize);
+  const stamp = getOrCreateXiloAtlasStamp(fillColor, txtColor, text, subRadiusSize, dynamicScale, isAccent);
+  let hitIntensity = 0;
+  if (isPlaying && !isEco) {
+    const stickAngle = -Math.PI / 2 + playheadRatio * Math.PI * 2;
+    const deltaRad = ((stickAngle - finalAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    if (deltaRad <= 0.42) hitIntensity = Math.pow(1 - deltaRad / 0.42, 1.55);
   }
+  const pulseScale = 1 + 0.18 * hitIntensity;
+  if (hitIntensity > 0.01) {
+    const prevAlpha = ctx.globalAlpha;
+    const haloSize = stamp.logicalSize * pulseScale * 1.13, haloHalf = haloSize * 0.5;
+    ctx.globalAlpha = prevAlpha * (0.35 * hitIntensity);
+    ctx.drawImage(stamp.canvas, stamp.sx, stamp.sy, stamp.sw, stamp.sh, secondX - haloHalf, secondY - haloHalf, haloSize, haloSize);
+    recordPerfCanvasDraw(1);
+    ctx.globalAlpha = prevAlpha;
+  }
+  const drawSize = stamp.logicalSize * pulseScale, half = drawSize * 0.5;
+  ctx.drawImage(stamp.canvas, stamp.sx, stamp.sy, stamp.sw, stamp.sh, secondX - half, secondY - half, drawSize, drawSize);
+  recordPerfCanvasDraw(1);
 };

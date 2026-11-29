@@ -10,7 +10,7 @@ import {
 import { getMarkers, getMaxTicks } from '../../universes/maracatu/presets/timingMarkers';
 import { buildMeasureStepGrid } from '../../workers/compiler/measureStepGridHelper';
 import { resolveBeatsFromTimeSig } from '../../components/circle-sequencer/circleGeometry';
-import { resolveStepSweepBlend } from '../../components/circle-sequencer/rodaSweepMath';
+import { resolveDiscreteStepAtP } from '../../components/circle-sequencer/rodaDiscreteStepState';
 import { computePercussionNoteSwing } from '../../hooks/audio-sync/percussionSwingHelper';
 import { computeStepBalancoPercent } from '../balancoUtils';
 import { resolveFocusMeasureSteps } from '../../components/focus-balanco/resolveFocusMeasureSteps';
@@ -72,15 +72,14 @@ const degFrom12h = (rad: number) => Math.round(angleToNormalizedRodaRatio(rad) *
 
   const active = Array(21).fill(0);
   active[3] = 'D';
-  const blend = resolveStepSweepBlend({
-    p: 0.25, isPlaying: false, playheadRatio: 0, rodaSweepMode: 'fullMeasure',
-    currentMeasureIdx: 0, nextMeasureIdx: 1, prevMeasureIdx: null, hasPrevMeasure: false,
-    currStepCount: 21, currentActiveSteps: active, currentBaseSteps: active, currStepAngles: angles,
-    nextStepCount: 21, nextActiveSteps: active, nextBaseSteps: active, nextStepAngles: angles,
-    prevStepCount: 21, prevActiveSteps: [], prevBaseSteps: [], prevStepAngles: [],
+  const slot = { activeSteps: active, baseSteps: active, pattern: null, stepAngles: angles, stepCount: 21, timeSig: '4/4' };
+  const sel = resolveDiscreteStepAtP({
+    p: 0.25, isPlayheadActive: false, playheadRatio: 0, rodaSweepMode: 'fullMeasure',
+    measureIdx: 0, nextMeasureIdx: 1, prevMeasureIdx: null, hasPrevMeasure: false,
+    curr: slot, next: slot, prev: slot,
   });
-  assert.equal(blend.primaryState, 'D');
-  assert.equal(blend.primaryStepIdx, 3);
+  assert.equal(sel.rawState, 'D');
+  assert.equal(sel.stepIdx, 3);
 }
 
 // 3. Masquage non-destructif d'un motif 4/4 (16 pas) sur 2/4 et alignement compilateur audio 6/8

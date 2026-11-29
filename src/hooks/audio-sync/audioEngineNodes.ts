@@ -38,6 +38,21 @@ import {
 export const voiceSynths: { [id: string]: any } = {};
 export let audioEngine: AudioEngine | null = null;
 export let inputManager: InputManager | null = null;
+let audioInitPromise: Promise<AudioEngine | null> | null = null;
+let resolveAudioInit: ((eng: AudioEngine | null) => void) | null = null;
+
+export function beginAudioInitBarrier(): (eng: AudioEngine | null) => void {
+  if (!audioInitPromise) audioInitPromise = new Promise<AudioEngine | null>((r) => { resolveAudioInit = r; });
+  return (eng: AudioEngine | null) => {
+    resolveAudioInit?.(eng);
+    resolveAudioInit = null;
+    audioInitPromise = null;
+  };
+}
+
+export function getAudioInitPromise(): Promise<AudioEngine | null> | null {
+  return audioInitPromise;
+}
 
 export function setAudioEngine(engine: AudioEngine | null): void {
   audioEngine = engine;

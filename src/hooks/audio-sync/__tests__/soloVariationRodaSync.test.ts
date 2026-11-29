@@ -7,7 +7,7 @@ import { buildFlatSongSchedule } from '../../../workers/compiler/flatScheduleBui
 import { rollMeasureVariations } from '../rollMeasureVariations';
 import { advanceLiveVariationLookahead, resetLiveVariationLookahead } from '../liveVariationLookaheadEngine';
 import { isTracksStructureEqual } from '../../../components/circle-sequencer/measurePatternHelpers';
-import { resolveTrackStepsForMeasure } from '../../../components/circle-sequencer/rodaSweepMath';
+import { resolveTrackStepsForMeasure } from '../../../components/circle-sequencer/rodaDiscreteStepState';
 import { resolveAoVivoPatternAndSteps } from '../../../components/AoVivo/aoVivoReset';
 import { resolveDawPattern } from '../../../components/daw/dawStepMath';
 import { instrumentsConfig } from '../../../data';

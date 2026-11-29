@@ -1,12 +1,13 @@
 /**
- * Ruban dynamique des sections scrollable au doigt et auto-centré à 12h sans reflow en lecture (< 125 lignes).
+ * Ruban dynamique des sections scrollable au doigt et auto-centré à 12h sans reflow en lecture (< 138 lignes).
  */
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
+import { Repeat } from 'lucide-react';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { getLastAudibleTick, getLiveOrStoreMeasure, subscribeToTick, unsubscribeFromTick } from '../../audio/visualTickBuffer';
+import { clearPendingEndStopTimer } from '../../hooks/audio-sync/pendingEndStopTimer';
 import { SongSection } from '../../types';
 import { filterTopLevelSections } from '../../utils/sections/resolveTopLevelSectionForMeasure';
-import { Repeat } from 'lucide-react';
 
 interface Props {
   isPlaying: boolean;
@@ -64,10 +65,12 @@ export const MobileSectionLooper: React.FC<Props> = ({ isPlaying, onNavigateMeas
     const container = containerRef.current;
     const { containerW, pillCenters } = layoutCacheRef.current;
     const cx = pillCenters[activeIdx];
-    if (container && cx !== undefined && containerW > 0) {
-      container.scrollLeft = Math.max(0, cx - containerW * 0.5);
-    }
-  }, [activeIdx]);
+    if (!container || cx === undefined || containerW <= 0) return;
+    const targetLeft = Math.max(0, cx - containerW * 0.5);
+    if (!isPlaying) { container.scrollLeft = targetLeft; return; }
+    const timer = window.setTimeout(() => { if (containerRef.current) containerRef.current.scrollLeft = targetLeft; }, 55);
+    return () => window.clearTimeout(timer);
+  }, [activeIdx, isPlaying]);
 
   useEffect(() => { if (!isPlaying) setActiveIdx(findSecIdx(storeMeasure)); }, [isPlaying, storeMeasure, findSecIdx]);
 
@@ -86,6 +89,9 @@ export const MobileSectionLooper: React.FC<Props> = ({ isPlaying, onNavigateMeas
 
   const handleSectionClick = (sec: SongSection, e: React.MouseEvent) => {
     e.stopPropagation();
+    clearPendingEndStopTimer();
+    const st = useSequencerStore.getState();
+    st.clearLoopExitRequest(); st.setIsLoopBypassed(false); st.setCurrentLoopIteration(1);
     if (e.shiftKey && loopStartMeasure !== null) {
       setLoopStartMeasure(Math.min(loopStartMeasure, sec.startMeasure));
       setLoopEndMeasure(Math.max(loopEndMeasure ?? loopStartMeasure, sec.endMeasure));
@@ -96,7 +102,8 @@ export const MobileSectionLooper: React.FC<Props> = ({ isPlaying, onNavigateMeas
       setIsLoopRegionActive(false); setPendingLoopRange(null);
     } else {
       setLoopStartMeasure(sec.startMeasure); setLoopEndMeasure(sec.endMeasure); setIsLoopRegionActive(true);
-      if (!isPlaying) onNavigateMeasure?.(sec.startMeasure);
+      const liveM = getLiveOrStoreMeasure(storeMeasure);
+      if (!isPlaying || liveM < sec.startMeasure || liveM > sec.endMeasure) onNavigateMeasure?.(sec.startMeasure);
     }
   };
 
@@ -112,15 +119,13 @@ export const MobileSectionLooper: React.FC<Props> = ({ isPlaying, onNavigateMeas
         const isCurrent = idx === activeIdx;
         const isLooped = isLoopRegionActive && loopStartMeasure !== null && loopEndMeasure !== null && sec.startMeasure >= loopStartMeasure && sec.endMeasure <= loopEndMeasure;
         const themeStyle = isLooped
-          ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border-[var(--cordel-ink-dark)] ring-1 ring-[var(--cordel-parchment-bg)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
+          ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
           : isCurrent
             ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
             : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-[var(--cordel-border)] hover:border-[var(--cordel-accent)] shadow-[1px_1px_0px_var(--cordel-shadow-color)]';
         return (
           <button
-            key={sec.id}
-            ref={(el) => { pillRefs.current[idx] = el; }}
-            onClick={(e) => handleSectionClick(sec, e)}
+            key={sec.id} ref={(el) => { pillRefs.current[idx] = el; }} onClick={(e) => handleSectionClick(sec, e)}
             className={`h-7 min-h-[28px] px-2.5 text-xs font-cactus font-bold uppercase border-2 shrink-0 flex items-center gap-1 cursor-pointer ${themeStyle}`}
             title={`${sec.name} (${sec.startMeasure + 1}-${sec.endMeasure + 1})`}
           >

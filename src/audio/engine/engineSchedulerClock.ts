@@ -53,11 +53,11 @@ export class EngineSchedulerClock {
 
     if (!this.clockHandle?.hasWorkletTicked && !this.clockHandle?.clockNode && this.isPlaying && this.clockHandle?.fallbackTimerId !== null) {
       globalThis.clearInterval(this.clockHandle.fallbackTimerId);
-      this.clockHandle.fallbackTimerId = globalThis.setInterval(() => {
-        if (this.isPlaying) this.scheduler();
-      }, this.LOOKAHEAD_INTERVAL) as unknown as number;
+      this.clockHandle.fallbackTimerId = globalThis.setInterval(() => { if (this.isPlaying) this.scheduler(); }, this.LOOKAHEAD_INTERVAL) as unknown as number;
     }
   }
+
+  public waitForClockReady(): Promise<boolean> { return this.clockHandle.ensureWorkletReady(); }
 
   public start(scheduledStartTime?: number): void {
     if (this.isPlaying) return;

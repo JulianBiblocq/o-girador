@@ -1,6 +1,7 @@
 // @ts-ignore — vitest est exécuté via npx vitest hors devDependencies locales
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAlfaiaPredictiveKeyframes, getHandMemory, resetHandPostureMemory } from '../../../audio/animations/alfaiaKinematics';
+import { compileKeyframesToCurve, sampleCompiledCurve } from '../../../audio/animations/aoVivoCurveSampler';
 import { computeBallisticDurationMs, computeImpactHoldTiming } from '../../../audio/animations/aoVivoBallisticMath';
 import { findGongueLookahead } from '../../../audio/animations/gongueLookahead';
 import { useTransportStore } from '../../../stores/useTransportStore';
@@ -8,31 +9,15 @@ import { getCachedCandidateAnglesForSweep } from '../../circle-sequencer/rodaTra
 import { findSameHandLookahead } from '../alfaiaSameHandLookahead';
 import { computeAoVivoSwingAndMicroOffsetSec } from '../aoVivoHitTiming';
 import { resolveAoVivoMeasureAndLookahead } from '../aoVivoMeasureLookahead';
-import { runClockSyncedWaapi } from '../aoVivoWaapiClockSync';
 import { findCaixaSameHandLookahead } from '../caixaSameHandLookahead';
 import { findTimbalSameHandLookahead } from '../timbalSameHandLookahead';
 
-function createMockElement() {
-  const getAnimationsSpy = vi.fn(() => []);
-  const el = {
-    style: { transform: '', opacity: '' },
-    getAnimations: getAnimationsSpy,
-    animate: vi.fn((_kf: Keyframe[], opts: KeyframeAnimationOptions) => ({
-      currentTime: 0,
-      playState: 'running',
-      opts,
-      cancel: vi.fn(),
-    })),
-  } as unknown as HTMLElement;
-  return { el, getAnimationsSpy };
-}
-
-describe('Ao Vivo — Balistique Invariante, Anti-Aliasing LTPO, Swing & Sous-Pas', () => {
+describe('Ao Vivo — Balistique Invariante, Échantillonneur Analytique Zéro-WAAPI, Swing & Sous-Pas', () => {
   beforeEach(() => {
     resetHandPostureMemory();
   });
 
-  it('maintient une durée balistique invariante (225ms/160ms), un rebond élastique immédiat sans plateau figé et une pose compacte sous 115ms', () => {
+  it('maintient une durée balistique invariante (225ms/160ms), un rebond élastique immédiat et une pose compacte sous 115ms', () => {
     expect(computeBallisticDurationMs(true, 180)).toBe(172);
     expect(computeBallisticDurationMs(true, 300)).toBe(225);
     expect(computeBallisticDurationMs(true, 750)).toBe(225);
@@ -43,51 +28,35 @@ describe('Ao Vivo — Balistique Invariante, Anti-Aliasing LTPO, Swing & Sous-Pa
     expect(timing225.tImpactMs).toBe(24);
     expect(timing225.tCushionMs - timing225.tImpactMs).toBe(22);
 
-    // Sous 115ms (sous-pas / double-croche ultra-rapide), force `low_tucked` même avant un coup fort
     generateAlfaiaPredictiveKeyframes('D', false, 'macaneta', 'strong', 80, false, 90);
     expect(getHandMemory(false).posture).toBe('low_tucked');
   });
 
-  it('gère les 4 branches de runClockSyncedWaapi sans jamais sauter le contact peau ni appeler getAnimations()', () => {
-    const { el, getAnimationsSpy } = createMockElement();
-    const animRef = { current: null as Animation | null };
+  it('échantillonne analytiquement les courbes CSS 3D (translate3d, rotate, scale, cubic-bezier) sans jamais appeler el.animate()', () => {
+    const animateSpy = vi.fn();
     const kf: Keyframe[] = [
-      { transform: 'translateY(64px)', offset: 0 },
-      { transform: 'translateY(-110px)', offset: 18 / 225 },
-      { transform: 'translateY(-107px)', offset: 52 / 225 },
-      { transform: 'translateY(64px)', offset: 1 },
+      { transform: 'translate3d(-20px, 64px, 0) scale(1)', opacity: 0.4, offset: 0, easing: 'ease-out' },
+      { transform: 'translate3d(0px, -110px, 0) scale(1.06, 0.96)', opacity: 1.0, offset: 24 / 225, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      { transform: 'translate3d(-10px, 40px, 0) scale(1)', opacity: 0.5, offset: 1 },
     ];
-
-    // 1. Frappe swinguée dans le futur (deltaMs = -28ms) -> delay: 28, fill: 'both'
-    const aSwing = runClockSyncedWaapi({ el, keyframes: kf, durationMs: 225, deltaMs: -28, tImpactMs: 18, tHoldEndMs: 52, animRef }) as any;
-    expect(aSwing.opts).toMatchObject({ duration: 225, delay: 28, fill: 'both' });
-    expect(aSwing.currentTime).toBe(0);
-
-    // 2. Jitter LTPO 30Hz (deltaMs = +34ms <= tHoldEnd + 12) -> clampé à tImpact + 6 = 24ms (contact peau garanti !)
-    const aLtpo = runClockSyncedWaapi({ el, keyframes: kf, durationMs: 225, deltaMs: 34, tImpactMs: 18, tHoldEndMs: 52, animRef }) as any;
-    expect(aLtpo.currentTime).toBe(24);
-    expect(aSwing.cancel).toHaveBeenCalledTimes(1);
-
-    // 3. Retard intermédiaire hors maintien (deltaMs = 95ms < 0.85 * 225) -> currentTime = 95ms
-    const aMid = runClockSyncedWaapi({ el, keyframes: kf, durationMs: 225, deltaMs: 95, tImpactMs: 18, tHoldEndMs: 52, animRef }) as any;
-    expect(aMid.currentTime).toBe(95);
-
-    // 4. Frame expirée (deltaMs >= 0.85 * 225) -> ignorée + pose finale appliquée, 0 appel getAnimations()
-    const expired = runClockSyncedWaapi({ el, keyframes: kf, durationMs: 225, deltaMs: 200, tImpactMs: 18, tHoldEndMs: 52, animRef });
-    expect(expired).toBeNull();
-    expect(el.style.transform).toBe('translateY(64px)');
-    expect(getAnimationsSpy).not.toHaveBeenCalled();
+    const curve = compileKeyframesToCurve(kf);
+    expect(sampleCompiledCurve(curve, 0).transform).toBe('translate3d(-20px, 64px, 0) scale(1)');
+    expect(sampleCompiledCurve(curve, 24 / 225).transform).toBe('translate3d(0px, -110px, 0) scale(1.06, 0.96)');
+    expect(sampleCompiledCurve(curve, 24 / 225).opacity).toBe('1');
+    const mid = sampleCompiledCurve(curve, 0.5);
+    expect(mid.transform).toContain('translate3d(');
+    expect(mid.transform).not.toContain('NaN');
+    expect(sampleCompiledCurve(curve, 1).transform).toBe('translate3d(-10px, 40px, 0) scale(1)');
+    expect(animateSpy).not.toHaveBeenCalled();
   });
 
   it('applique offset - 0.5 sur les sous-pas scindés et intègre measureBpms[nextMeasureIdx] dans realMsUntilNext', () => {
     const steps: any[] = [['D', 'd'], 'D', 0, 'D'];
-    // Depuis la 2e croche du pas 0 (isSubStep = true), le pas 1 est à 0.5 * 150ms = 75ms (et non 150ms ni 0.5 * 75ms)
     expect(findSameHandLookahead(steps, 0, 150, true, true).msUntilNext).toBe(75);
     expect(findCaixaSameHandLookahead(steps, 0, 150, true, true).msUntilNext).toBe(75);
     expect(findTimbalSameHandLookahead([['G', 'g'], 'G'], 0, 150, true, true).msUntilNext).toBe(75);
     expect(findGongueLookahead([['G', 'g'], 'G'], 0, 150, true).msUntilNext).toBe(75);
 
-    // Changement de tempo M0 (100 BPM = 150ms/pas) -> M1 (150 BPM = 100ms/pas) : pas 15 de M0 vers pas 1 de M1 = 150 + 100 = 250ms
     const trk = {
       id: 1, instrumentIdx: 0,
       patterns: [{ id: 10, steps: 16, activeSteps: [0, 'D', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'D'], measureAssignments: { 0: true, 1: true } }],
@@ -109,7 +78,6 @@ describe('Ao Vivo — Balistique Invariante, Anti-Aliasing LTPO, Swing & Sous-Pa
       effectivePattern: pat, concreteTrack: mutedTrack, stepInMeasure: 1, targetStep: 1,
       strokeIndex: 0, stepDurationSec: 0.2, currentSig: '4/4', effectiveMicrotimings: [0, 10, 0, 0],
     });
-    // Swing (+30% * 0.1s = +0.03s) + Microtiming (+10% * 0.1s = +0.01s) = +0.04s exact même muté
     expect(offsetSec).toBeCloseTo(0.04, 5);
     useTransportStore.getState().setGlobalSwing(prevSwing);
 

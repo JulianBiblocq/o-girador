@@ -1,87 +1,108 @@
 // @ts-ignore — vitest est exécuté via npx vitest hors devDependencies locales
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  drainVisualLoopAtTime,
-  flushVisualBuffers,
-  getLockedOutputLatencySec,
-  getLockedVisualDelaySec,
-  lockVisualOutputLatency,
-  purgeVisualTickBuffer,
-  pushVisualTick,
-  subscribeToLookaheadTick,
-  subscribeToTick,
-  subscribeToVisualFrame,
-  unsubscribeFromLookaheadTick,
-  unsubscribeFromTick,
-  unsubscribeFromVisualFrame,
+  clearMeasureTimeline, drainVisualLoopAtTime, flushVisualBuffers, getLockedOutputLatencySec,
+  getLockedVisualDelaySec, lockVisualOutputLatency, purgeVisualTickBuffer, pushVisualTick,
+  reanchorTimelineOnLiveTempoChange, recordMeasureSpan, resetDiscreteVisualStepKey, resetVisualAudioPll,
+  resolveEffectiveMeasureBpm, resolveVisualCursor, sampleVisualAudioClock, subscribeToLookaheadTick,
+  subscribeToTick, subscribeToVisualFrame, unsubscribeFromLookaheadTick, unsubscribeFromTick,
+  unsubscribeFromVisualFrame, updateTimelineNextMeasure,
 } from '../../../audio/visualTickBuffer';
 import { clearFreeze, freezeAt } from '../../../hooks/audio-sync/frozenPlaybackState';
-import { computeMonotonicMeasureProgress, createMonotonicProgressTracker } from '../../circle-sequencer/computeStickAngle';
+import { useSequencerStore } from '../../../stores/useSequencerStore';
+import { resolveRodaProgressRatio } from '../../circle-sequencer/syncRodaTwinRotor';
 
-describe('Roda Fluidité — Verrouillage outputLatency, Monotonie Intra-Mesure & Canal 85ms', () => {
+describe('Lot 1 — PLL Audio-VSync (WebKit + Bluetooth < 1.0s), MeasureTimeline O(1) & Canal Discret', () => {
   beforeEach(() => {
-    flushVisualBuffers();
-    clearFreeze();
+    flushVisualBuffers(); clearMeasureTimeline(); resetVisualAudioPll(); resetDiscreteVisualStepKey(); clearFreeze();
+    useSequencerStore.setState({ isPlaying: false, isPreRolling: false });
   });
 
-  it('verrouille outputLatency au Play et garantit une progression Roda strictement monotone sans saut mi-mesure', () => {
-    let hwLat = 0.042;
-    const mockCtx = { get outputLatency() { return hwLat; } } as AudioContext;
-    expect(lockVisualOutputLatency(mockCtx)).toBeCloseTo(0.042, 5);
-    hwLat = 0.068; // oscillation matérielle WASAPI/AAudio en plein jeu -> ignorée tant qu'on ne relock pas
-    expect(getLockedOutputLatencySec()).toBeCloseTo(0.042, 5);
-    expect(getLockedVisualDelaySec()).toBeGreaterThanOrEqual(0.042);
+  it('valide la tolérance Bluetooth (600 ms < 1.0 s en hw) et bascule sans saut sur la PLL EMA si rejeté (>= 1.0 s ou performanceTime=0)', () => {
+    let hwLat = 0.040, curTime = 10.600, btLagSec = 0.600, tsValid = true;
+    const mockCtx = {
+      get outputLatency() { return hwLat; },
+      get currentTime() { return curTime; },
+      getOutputTimestamp: () => tsValid ? { contextTime: curTime - btLagSec, performanceTime: 4998 } : { contextTime: 0, performanceTime: 0 },
+    } as unknown as AudioContext;
 
-    const tracker = createMonotonicProgressTracker();
-    const live = {
-      step: 12, measure: 0, maxTicks: 96, ratio: 12 / 96, iteration: 1,
-      time: 10.3, measureStartTime: 10.0, measureDuration: 2.0, measureSeqId: 1,
-    };
-    const p1 = computeMonotonicMeasureProgress(live, true, 10.50, tracker);
-    const pJitterBack = computeMonotonicMeasureProgress(live, true, 10.48, tracker);
-    expect(p1).toBeCloseTo(0.25, 5);
-    expect(pJitterBack).toBe(p1);
+    expect(lockVisualOutputLatency(mockCtx)).toBeCloseTo(0.040, 5);
+    hwLat = 0.075;
+    expect(getLockedOutputLatencySec()).toBeCloseTo(0.040, 5);
+    expect(getLockedVisualDelaySec()).toBeGreaterThanOrEqual(0.040);
 
-    // Changement de BPM mi-mesure (2.0s -> 1.6s à progress = 0.5) : 0 saut d'angle
-    const pMid = computeMonotonicMeasureProgress(live, true, 11.0, tracker);
-    expect(pMid).toBeCloseTo(0.5, 5);
-    live.measureDuration = 1.6;
-    live.measureStartTime = 11.0 - pMid * 1.6;
-    expect(computeMonotonicMeasureProgress(live, true, 11.0, tracker)).toBeCloseTo(0.5, 5);
+    // Enceinte Bluetooth à 600 ms de tampon matériel (< 1.0 s) : accepté en mode matériel 'hw'
+    const sBt = sampleVisualAudioClock(5000, mockCtx, true);
+    expect(sBt.mode).toBe('hw');
+    expect(sBt.audibleSec).toBeCloseTo(10.002, 3);
 
-    // Pause Hard Freeze & Stop 12h
-    freezeAt({ measure: 2, step: 6, totalSteps: 16, progress: 0.375, tick: 36, maxTicks: 96, iteration: 1, loopIteration: 1 });
-    expect(computeMonotonicMeasureProgress(live, false, 11.2, tracker)).toBeCloseTo(0.375, 5);
-    clearFreeze();
-    expect(computeMonotonicMeasureProgress({ ...live, step: -1 }, false, 11.2, tracker)).toBe(0);
+    // Dérive aberrante >= 1.0 s ou WebKit performanceTime === 0 : repli Quartz sans oscillation (-80..+150 ms impossible)
+    btLagSec = 1.35;
+    curTime = 10.610;
+    const sRej = sampleVisualAudioClock(5008.333, mockCtx, true);
+    expect(sRej.mode).toBe('ema');
+    expect(Math.abs(sRej.audibleSec - (sBt.audibleSec + 0.008333))).toBeLessThan(0.001);
+    // Trame en retard JS (execNowMs - rafNowMs = 140 ms >= 6 ms) : l'ancre ignore le pic de retard !
+    curTime = 10.800;
+    const sJank = sampleVisualAudioClock(5016.666, mockCtx, true, 5156.666);
+    expect(sJank.audibleSec).toBeCloseTo(sRej.audibleSec + 0.008333, 4);
   });
 
-  it('ordonne Lookahead (+85ms) -> Audible (0ms) -> VisualFrame dans la même trame VSync et purge proprement', () => {
+  it('gère isPreRoll, queuedMeasure / isLoopExitRequested live, SpeedTrainer, 2/4 & 6/8 et recalage BPM à 0.00°', () => {
+    expect(resolveEffectiveMeasureBpm({ measureIdx: 0, totalMeasures: 4, fallbackBpm: 76, measureBpms: [0, 0, 0, 0] })).toBe(76);
+    expect(resolveEffectiveMeasureBpm({ measureIdx: 0, totalMeasures: 4, fallbackBpm: 76, measureBpms: [90], isSpeedTrainerActive: true, speedTrainerBpm: 112 })).toBe(112);
+
+    // Précompte isPreRoll: true sur [8.0s, 10.0s[ puis transition exacte à 10.0s vers M=0
+    recordMeasureSpan({
+      seqId: 0, measureIdx: 0, nextMeasureIdx: 0, startAudioSec: 8.0, isPreRoll: true, preRollDurationSec: 2.0,
+      totalMeasures: 4, fallbackBpm: 120, measureTimeSigs: { 0: '2/4', 1: '6/8', 3: '4/4' },
+    });
+    const cPre = resolveVisualCursor(9.2);
+    expect(cPre.isPreRoll).toBe(true);
+    expect(resolveRodaProgressRatio(true, cPre, null, 9.2).isPlayheadActive).toBe(false);
+    expect(resolveVisualCursor(10.05).isPreRoll).toBe(false);
+
+    recordMeasureSpan({
+      seqId: 1, measureIdx: 0, nextMeasureIdx: 1, startAudioSec: 10.0, totalMeasures: 4,
+      fallbackBpm: 120, measureTimeSigs: { 0: '2/4', 1: '6/8', 3: '4/4' }, measureBpms: [0, 0, 0, 0],
+    });
+    expect(resolveVisualCursor(10.50).progressRatio).toBeCloseTo(0.50, 5);
+    expect(resolveVisualCursor(10.50).gridSteps).toBe(8);
+
+    // Changement live de queuedMeasure en cours de mesure (M=0 -> saut programmé vers M=3) + sortie de boucle (null)
+    updateTimelineNextMeasure(10.60, 3);
+    expect(resolveVisualCursor(10.60).nextMeasureIdx).toBe(3);
+    expect(resolveVisualCursor(11.10).measureIdx).toBe(3);
+    updateTimelineNextMeasure(10.60, 1);
+
+    // Changement live de BPM mi-mesure (120 -> 96 BPM à t = 10.50 s) : 0 saut de phase + projection 6/8
+    reanchorTimelineOnLiveTempoChange(10.50, { fallbackBpm: 96, nextMeasureIdx: 1 });
+    expect(resolveVisualCursor(10.50).progressRatio).toBeCloseTo(0.50, 5);
+    const cNext = resolveVisualCursor(11.15);
+    expect(cNext.measureIdx).toBe(1);
+    expect(cNext.currTimeSig).toBe('6/8');
+    expect(cNext.gridSteps).toBe(12);
+
+    freezeAt({ measure: 1, step: 3, totalSteps: 12, progress: 0.25, tick: 18, maxTicks: 72 });
+    expect(resolveRodaProgressRatio(false, cNext, null, 12).progressRatio).toBeCloseTo(0.25, 5);
+    clearFreeze();
+    expect(resolveRodaProgressRatio(false, null, { step: -1, measure: 0, maxTicks: 96, ratio: 0, iteration: 1, time: 0 }, 12).progressRatio).toBe(0);
+  });
+
+  it('émet les pas discrets PLL uniquement au changement de stepIdx et conserve Lookahead (+85ms) -> VisualFrame', () => {
     const log: string[] = [];
-    const onLook = (e: any) => log.push(`look:${e.step}`);
-    const onAud = (e: any) => log.push(`aud:${e.step}`);
-    const onFrame = () => log.push('frame');
-    subscribeToLookaheadTick(onLook);
-    subscribeToTick(onAud);
-    subscribeToVisualFrame(onFrame);
+    const onLook = (e: any) => log.push(`look:${e.step}`), onAud = (e: any) => log.push(`aud:${e.measure}:${e.step}`), onFrame = () => log.push('frame');
+    subscribeToLookaheadTick(onLook); subscribeToTick(onAud); subscribeToVisualFrame(onFrame);
 
-    pushVisualTick({ drawTime: 5.00, step: 0, measure: 0, maxTicks: 96, ratio: 0, visualStep16: 0, visualStep12: 0, time: 5.00, iteration: 1 });
-    pushVisualTick({ drawTime: 5.07, step: 1, measure: 0, maxTicks: 96, ratio: 1 / 96, visualStep16: 0, visualStep12: 0, time: 5.07, iteration: 1 });
+    useSequencerStore.setState({ isPlaying: true, isPreRolling: false });
+    recordMeasureSpan({ seqId: 1, measureIdx: 0, nextMeasureIdx: 1, startAudioSec: 5.0, totalMeasures: 2, fallbackBpm: 120 });
+    pushVisualTick({ drawTime: 5.05, step: 6, measure: 0, maxTicks: 96, ratio: 6 / 96, visualStep16: 1, visualStep12: 0, time: 5.05, iteration: 1 });
 
-    drainVisualLoopAtTime(4.99);
-    expect(log).toEqual(['look:0', 'look:1', 'frame']);
-
-    log.length = 0;
-    drainVisualLoopAtTime(5.01);
-    expect(log).toEqual(['aud:0', 'frame']);
+    drainVisualLoopAtTime(5.04, resolveVisualCursor(5.00), 5.00);
+    drainVisualLoopAtTime(5.06, resolveVisualCursor(5.02), 5.02);
+    expect(log).toEqual(['look:6', 'aud:0:0', 'frame', 'frame']);
 
     purgeVisualTickBuffer();
-    log.length = 0;
-    drainVisualLoopAtTime(5.20);
-    expect(log).toEqual(['frame']);
-
-    unsubscribeFromLookaheadTick(onLook);
-    unsubscribeFromTick(onAud);
-    unsubscribeFromVisualFrame(onFrame);
+    unsubscribeFromLookaheadTick(onLook); unsubscribeFromTick(onAud); unsubscribeFromVisualFrame(onFrame);
   });
 });

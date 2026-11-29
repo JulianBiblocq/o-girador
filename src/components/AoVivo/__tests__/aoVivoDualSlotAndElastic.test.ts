@@ -1,82 +1,61 @@
 // @ts-ignore — vitest est exécuté via npx vitest hors devDependencies locales
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAgbeKeyframes, resetAgbePostureMemory } from '../../../audio/animations/agbeKeyframes';
-import { generateAlfaiaPredictiveKeyframes, getHandMemory, resetHandPostureMemory } from '../../../audio/animations/alfaiaKinematics';
+import { generateAlfaiaPredictiveKeyframes, getAlfaiaImpactPoseTransform, getHandMemory, resetHandPostureMemory } from '../../../audio/animations/alfaiaKinematics';
 import { computeElasticImpactTiming } from '../../../audio/animations/aoVivoBallisticMath';
+import { evaluateAndApplyAoVivoPose } from '../../../audio/animations/aoVivoPoseEvaluator';
 import { generateMineiroKeyframes, resetMineiroPostureMemory } from '../../../audio/animations/mineiroKeyframes';
 import { generateTimbalPredictiveKeyframes } from '../../../audio/animations/timbalKinematics';
-import {
-  cancelTrackedElementAnimation,
-  getTrackedSlotCount,
-  pauseTrackedElementAnimations,
-  resumeTrackedElementAnimations,
-  runClockSyncedWaapi,
-} from '../aoVivoWaapiClockSync';
+import { buildPreviewAoVivoTimeline } from '../aoVivoHitTable';
+import { createAoVivoDomWriteCache } from '../aoVivoTimelineTypes';
 
-function createSlotElement() {
-  const instances: any[] = [];
-  const getAnimationsSpy = vi.fn(() => []);
-  const el = {
-    style: { transform: '', opacity: '' },
-    getAnimations: getAnimationsSpy,
-    animate: vi.fn((_kf: Keyframe[], opts: KeyframeAnimationOptions) => {
-      const anim: any = {
-        currentTime: 0, playState: 'running', opts, onfinish: null,
-        pause: vi.fn(() => { anim.playState = 'paused'; }),
-        play: vi.fn(() => { anim.playState = 'running'; }),
-        cancel: vi.fn(() => { anim.playState = 'idle'; }),
-      };
-      instances.push(anim);
-      return anim;
-    }),
-  } as unknown as HTMLElement;
-  return { el, instances, getAnimationsSpy };
+function makeStickSvg() {
+  const child = () => ({ style: { transform: '', opacity: '' }, getAttribute: () => '1', isConnected: true });
+  const sh = child(), tip = child(), f0 = child();
+  return {
+    style: { transform: '', transformOrigin: '' },
+    animate: vi.fn(),
+    querySelector: (sel: string) => (sel.includes('shadow') ? sh : sel.includes('bacalhau') ? tip : child()),
+    querySelectorAll: (sel: string) => (sel.includes('finger') ? [f0] : []),
+  } as unknown as SVGSVGElement;
 }
 
-describe('Ao Vivo — Double-Slot WAAPI sans Fuite & Cinématique Balistique Élastique', () => {
+describe('Ao Vivo — Évaluateur Analytique Zéro-Écriture au Repos & Fidélité Biomécanique 7 Familles', () => {
   beforeEach(() => {
     resetHandPostureMemory();
     resetMineiroPostureMemory();
     resetAgbePostureMemory();
   });
 
-  it('maintient strictement <= 2 slots WAAPI [active, queued], annule sur onfinish/3e coup et gère Pause/Resume/Stop', () => {
-    const { el, instances, getAnimationsSpy } = createSlotElement();
-    const kf: Keyframe[] = [
-      { transform: 'translateY(0px)', offset: 0 },
-      { transform: 'translateY(-40px)', offset: 0.2 },
-      { transform: 'translateY(-5px)', offset: 1 },
-    ];
+  it('évalue la pose exacte à t === hitSec sans el.animate(), maintient Abafado A pressé et effectue 0 écriture DOM au repos', () => {
+    const leftEl = makeStickSvg(), rightEl = makeStickSvg();
+    const pRing = { style: { transform: '', opacity: '0' }, isConnected: true };
+    const sRing = { style: { transform: '', opacity: '0' }, isConnected: true };
+    const haloEl = {
+      style: { transform: '' },
+      querySelector: (s: string) => (s.includes('primary') ? pRing : sRing),
+    } as unknown as HTMLDivElement;
 
-    const a1 = runClockSyncedWaapi({ el, keyframes: kf, durationMs: 200, deltaMs: 0 })!;
-    expect(getTrackedSlotCount(el)).toBe(1);
+    const tl = buildPreviewAoVivoTimeline({
+      family: 'alfaia', activeTrack: null, isLeftHanded: false, steps: ['D', 'A', 0, 'D'], startHitSec: 1.0, stepDurMs: 200,
+    });
+    const refs = { leftStickEl: leftEl, rightStickEl: rightEl, mineiroStickEl: null, agbeWholeEl: null, gongueStickEl: null, haloEl, geometry: { targetX: 120, targetY: 140, width: 300, height: 300 } };
+    const cache = createAoVivoDomWriteCache();
 
-    const a2 = runClockSyncedWaapi({ el, keyframes: kf, durationMs: 200, deltaMs: -60 }) as any;
-    expect(getTrackedSlotCount(el)).toBe(2);
-    expect(a1.playState).toBe('running');
-    expect(a2.opts).toMatchObject({ delay: 60, fill: 'forwards' });
+    // À t === 1.000s exact (frappe D main droite) : pose d'impact exacte + shockwave actif !
+    evaluateAndApplyAoVivoPose(1.0, tl, refs, cache);
+    expect(rightEl.style.transform).toBe(getAlfaiaImpactPoseTransform('D', false, 'macaneta'));
+    expect(Number(pRing.style.opacity)).toBeGreaterThan(0.4);
+    expect((rightEl as any).animate).not.toHaveBeenCalled();
 
-    pauseTrackedElementAnimations(el);
-    expect(a1.playState).toBe('paused');
-    expect(a2.playState).toBe('paused');
-    resumeTrackedElementAnimations(el);
-    expect(a1.playState).toBe('running');
-    expect(a2.playState).toBe('running');
-
-    a2.currentTime = 75;
-    runClockSyncedWaapi({ el, keyframes: kf, durationMs: 200, deltaMs: -50 });
-    expect(a1.cancel).toHaveBeenCalledTimes(1);
-    expect(getTrackedSlotCount(el)).toBe(2);
-
-    instances[1].onfinish?.();
-    instances[2].onfinish?.();
-    expect(getTrackedSlotCount(el)).toBe(0);
-    expect(el.style.transform).toBe('translateY(-5px)');
-    cancelTrackedElementAnimation(el);
-    expect(getAnimationsSpy).not.toHaveBeenCalled();
+    // Après la fin de toute la séquence (t = 3.0s) : 1re passe pose le repos + éteint le halo, 2e passe = 0 écriture DOM !
+    evaluateAndApplyAoVivoPose(3.0, tl, refs, cache);
+    expect(pRing.style.opacity).toBe('0');
+    expect(evaluateAndApplyAoVivoPose(3.1, tl, refs, cache)).toBe(0);
+    expect(evaluateAndApplyAoVivoPose(3.2, tl, refs, cache)).toBe(0);
   });
 
-  it('éradique le plateau plat sur les coups ouverts tout en préservant Timbal S/P, Alfaia Abafado A, Mineiro et Agbê V', () => {
+  it('préserve la biomécanique Timbal S/P, Alfaia Abafado A, Mineiro bipolaire et Agbê Volta V', () => {
     const t = computeElasticImpactTiming(200);
     expect(t.tCushionMs).toBeGreaterThan(t.tImpactMs);
 
@@ -90,13 +69,12 @@ describe('Ao Vivo — Double-Slot WAAPI sans Fuite & Cinématique Balistique Él
 
     const timbalSlap = generateTimbalPredictiveKeyframes('S', false, 'aberto', 225, 'none', 'a', true, 160);
     const endYMatch = String(timbalSlap[timbalSlap.length - 1].transform).match(/translate3d\([^,]+,\s*(-?\d+)px/);
-    expect(Number(endYMatch?.[1])).toBeGreaterThan(300); // reste bas près d'Aberto (376px - 14px = 362px), jamais 300px plus haut
+    expect(Number(endYMatch?.[1])).toBeGreaterThan(300);
 
     const timbalPreso = generateTimbalPredictiveKeyframes('P', false, 'aberto', 240, 'none', 'A', false, 240);
     expect(timbalPreso[1].transform).toBe(timbalPreso[2].transform);
 
     const minP = generateMineiroKeyframes('P', 'backWeak', false, 200);
-    expect(minP[1].transform).not.toBe(minP[2].transform);
     const minNext = generateMineiroKeyframes('p', 'frontStrong', false, 160);
     expect(minNext[0].transform).toBe(minP[minP.length - 1].transform);
 

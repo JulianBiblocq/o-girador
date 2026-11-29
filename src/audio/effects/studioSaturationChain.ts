@@ -7,6 +7,7 @@
 import * as Tone from 'tone';
 import type { TubeSaturationCharacter } from './studioFxPresets';
 import { safeRampTo } from '../../utils/audio/safeAudioParamRamp';
+import { isNarrowMobileViewport } from '../../utils/audio/unwrapNativeAudioContext';
 import { CONSOLE_HEADROOM_GAIN } from '../worklet/master-bus/masterBusWorkletTypes';
 
 const PRE_DRIVE_GAIN = 1 / CONSOLE_HEADROOM_GAIN;
@@ -21,7 +22,7 @@ const DEFAULT_SAT_OPTS: Required<StudioSaturationOptions> = {
 };
 
 export function resolveSaturationOversample(isEcoMode: boolean): OverSampleType {
-  return isEcoMode ? 'none' : '4x';
+  return isEcoMode || isNarrowMobileViewport() ? 'none' : '4x';
 }
 
 export function syncSaturationOversampleSmooth(satNode: any, disableFx: boolean): void {

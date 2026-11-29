@@ -18,32 +18,34 @@ export function predictAoVivoNextMeasureIdx(
   soloPlayId: number | null,
   state: Record<string, any>
 ): number | null {
-  if (soloPlayId !== null && soloPlayId !== undefined) return measure;
   const totalM = Math.max(1, state.totalMeasures || 1), lastM = totalM - 1;
+  const safeM = ((measure % totalM) + totalM) % totalM;
+  if (soloPlayId !== null && soloPlayId !== undefined) return safeM;
   if (state.queuedMeasure !== null && state.queuedMeasure !== undefined) {
     return Math.max(0, Math.min(lastM, state.queuedMeasure));
   }
   const loopMode = state.loopMode ?? 'infinite', loopIter = state.currentLoopIteration ?? 1;
   const isLooping = state.isLooping !== false, exitReq = Boolean(state.isLoopExitRequested);
+  const fixedReached = typeof loopMode === 'number' && loopMode > 0 && loopIter >= loopMode;
   const regionActive = Boolean(
     state.isLoopRegionActive && state.loopStartMeasure !== null && state.loopEndMeasure !== null && !state.isLoopBypassed
   );
-  if (state.isLoopBypassed) return measure >= lastM ? null : measure + 1;
+  if (state.isLoopBypassed) return safeM >= lastM ? null : safeM + 1;
   if (regionActive) {
-    const lEnd = state.loopEndMeasure as number;
-    if (measure === lEnd) {
-      const fixedReached = typeof loopMode === 'number' && loopMode > 0 && loopIter >= loopMode;
-      if (exitReq || fixedReached || !isLooping) return lEnd >= lastM ? null : lEnd + 1;
-      return state.loopStartMeasure as number;
+    const lStart = Math.max(0, Math.min(lastM, state.loopStartMeasure as number));
+    const lEnd = Math.max(lStart, Math.min(lastM, state.loopEndMeasure as number));
+    if (safeM === lEnd) {
+      if (exitReq) return lEnd >= lastM ? null : lEnd + 1;
+      if (fixedReached || !isLooping) return null;
+      return lStart;
     }
-    return measure + 1;
+    return safeM >= lastM ? lStart : safeM + 1;
   }
-  if (measure >= lastM) {
+  if (safeM >= lastM) {
     const isLinear1x = loopMode === 1 || !isLooping;
-    const fixedReached = typeof loopMode === 'number' && loopMode > 0 && loopIter >= loopMode;
     return exitReq || isLinear1x || fixedReached ? null : 0;
   }
-  return measure + 1;
+  return safeM + 1;
 }
 
 function sliceBarStepsAndDurations(

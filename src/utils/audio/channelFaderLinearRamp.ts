@@ -38,7 +38,7 @@ export function rampNativeLinearGain(
   immediate = false
 ): void {
   if (!paramOrWrapper) return;
-  const safeTarget = typeof targetLinearGain === 'number' && Number.isFinite(targetLinearGain) && targetLinearGain > 1e-6
+  const safeTarget = typeof targetLinearGain === 'number' && Number.isFinite(targetLinearGain) && targetLinearGain > 3.162277e-5
     ? Math.min(8, targetLinearGain)
     : 0;
 
@@ -111,7 +111,7 @@ export function computeAuxSendLinearGain(sendPercent: number, disabledOrMuted = 
     return 0;
   }
   const db = 40 * Math.log10(Math.max(0.00001, sendPercent / 100));
-  if (!Number.isFinite(db) || db <= -99.5) return 0;
+  if (!Number.isFinite(db) || db <= -90) return 0;
   return Math.pow(10, Math.min(12, db) / 20);
 }
 
