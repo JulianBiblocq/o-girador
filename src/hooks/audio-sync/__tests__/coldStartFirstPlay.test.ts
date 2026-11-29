@@ -20,7 +20,7 @@ import { handleTogglePlay } from '../transportPlayToggle';
 
 const ref = <T>(v: T) => ({ current: v });
 
-describe('[LOT4-COLDFIX] Cold Reload (F5) -> 1st Play sans Pause->Play', () => {
+describe('[PERF] Cold Reload (F5) -> 1st Play sans Pause->Play', () => {
   const origWin = (globalThis as any).window;
   let rafCbs = new Map<number, FrameRequestCallback>(), nextRafId = 1;
 

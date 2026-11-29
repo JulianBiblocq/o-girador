@@ -21,7 +21,7 @@ import { executeTransportStop } from '../transportStop';
 
 const ref = <T>(v: T) => ({ current: v });
 
-describe('[LOT3B-FIX] Autopsie Cycles de Vie : Play #1 -> Stop / ×1 -> Play #2, PLL 180ms, Section & HUD', () => {
+describe('[PERF] Autopsie Cycles de Vie : Play #1 -> Stop / ×1 -> Play #2, PLL 180ms, Section & HUD', () => {
   beforeEach(() => {
     clearPendingEndStopTimer(); clearMeasureTimeline(); resetVisualAudioPll(); resetWorkletHorizonState(); setPerfHudEnabledForTest(false);
     useSequencerStore.setState({ isPlaying: false, isPreRolling: false, isLoopBypassed: false, isLoopExitRequested: false, currentLoopIteration: 1 });
@@ -100,7 +100,7 @@ describe('[LOT3B-FIX] Autopsie Cycles de Vie : Play #1 -> Stop / ×1 -> Play #2,
     vi.useRealTimers();
   });
 
-  it('valide Bluetooth 180ms/220ms vs gel PLL + arrêt WAAPI, HitTable AoVivo, balai Eco et bandeau [LOT3B-FIX] à 0 FPS', () => {
+  it('valide Bluetooth 180ms/220ms vs gel PLL + arrêt WAAPI, HitTable AoVivo, balai Eco et bandeau [PERF] à 0 FPS', () => {
     const curT = 10.0, ctx: any = { state: 'running', get currentTime() { return curT; }, getOutputTimestamp: () => ({ contextTime: curT - 0.04, performanceTime: 1000 }) };
     expect(sampleVisualAudioClock(1000, ctx, true).isAudioAdvancing).toBe(true);
     expect(sampleVisualAudioClock(1090, ctx, true).isAudioAdvancing).toBe(true);
@@ -131,7 +131,7 @@ describe('[LOT3B-FIX] Autopsie Cycles de Vie : Play #1 -> Stop / ×1 -> Play #2,
     if (typeof document !== 'undefined' && document.body) {
       setPerfHudEnabledForTest(true);
       const hud = document.querySelector('[data-testid="perf-telemetry-hud"]') as HTMLElement | null;
-      expect(hud?.style.pointerEvents).toBe('none'); expect(hud?.textContent).toContain('[LOT4-COLDFIX]');
+      expect(hud?.style.pointerEvents).toBe('none'); expect(hud?.textContent).toContain('[PERF]');
       setPerfHudEnabledForTest(false);
     }
   });

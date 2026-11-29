@@ -1,5 +1,5 @@
 /**
- * perfTelemetryHud.ts — Sonde `?perf=1` zéro-GC (`[LOT4-COLDFIX]`, `pointer-events: none`, montée dès `0 FPS`, < 130 L).
+ * perfTelemetryHud.ts — Sonde `?perf=1` zéro-GC (`[PERF]`, `pointer-events: none`, `0` DOM / `0` timer hors `?perf=1`, < 135 L).
  */
 
 const SAMPLE_WINDOW = 240;
@@ -16,7 +16,7 @@ function resolveInitialHudEnabled(): boolean {
   } catch { return false; }
 }
 
-let hudTag = '[LOT4-COLDFIX]', hudEnabled = resolveInitialHudEnabled();
+let hudTag = '[PERF]', hudEnabled = resolveInitialHudEnabled();
 let hudEl: HTMLDivElement | null = null, idleTimer: ReturnType<typeof setInterval> | null = null;
 let writeCursor = 0, sampleCount = 0, lastRafMs = 0, frameEntryPerfMs = 0, lastHudFlushMs = 0;
 let jankOver20Count = 0, audioGlitchCount = 0, lastPllErrMs = 0;
@@ -26,8 +26,8 @@ let lastWorkletHits = 0, lastAoVivoHits = 0;
 
 export function setPerfHudPhaseTag(tag: string): void { hudTag = tag; }
 export function isPerfHudEnabled(): boolean { return hudEnabled; }
-export function recordPerfWorkletHits(count: number): void { lastWorkletHits = Math.max(0, count | 0); }
-export function recordPerfAoVivoHits(count: number): void { lastAoVivoHits = Math.max(0, count | 0); }
+export function recordPerfWorkletHits(count: number): void { if (hudEnabled) lastWorkletHits = Math.max(0, count | 0); }
+export function recordPerfAoVivoHits(count: number): void { if (hudEnabled) lastAoVivoHits = Math.max(0, count | 0); }
 
 function readVitalDiagText(): string {
   const w: any = typeof window !== 'undefined' ? window : null;
@@ -85,6 +85,7 @@ export function setPerfHudEnabledForTest(enabled: boolean): void {
 }
 
 export function resetPerfJankCounter(): void {
+  if (!hudEnabled && sampleCount === 0) return;
   jankOver20Count = 0; audioGlitchCount = 0; sampleCount = 0; writeCursor = 0; lastRafMs = 0; lastHudFlushMs = 0;
   dtRing.fill(0); jsRing.fill(0);
 }
