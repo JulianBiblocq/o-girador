@@ -10,6 +10,7 @@ import { audioEngine } from '../../hooks/useAudioSync';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
 import { getLiveVariationRodaSnapshots, syncLiveVariationRodaVisualFrame } from '../../hooks/audio-sync/liveVariationLookaheadEngine';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useTransportStore } from '../../stores/useTransportStore';
 import { recordPerfCanvasDraw } from '../../utils/perfTelemetryHud';
 import { getRodaMeasureGeometry } from '../../utils/rodaTimeSigGeometry';
 import { LivePlaybackState } from './circleSequencerTypes';
@@ -65,7 +66,7 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
 
   const scaleFactor = canvas.width / 1200, live = rt.livePlaybackRef.current, theme = rt.themeRef.current;
   const liveRawTracks = stCur.explicitTracks ?? storeSt.tracks, liveRodaOrder = stCur.explicitRodaTrackOrder ?? storeSt.rodaTrackOrder;
-  const isCurrentlyPlaying = Boolean(stCur.isPlaying || audioEngine?.getIsPlaying());
+  const isCurrentlyPlaying = Boolean(stCur.isPlaying || storeSt.isPlaying || useTransportStore.getState().isPlaying || audioEngine?.getIsPlaying());
   const isPreRollNow = Boolean(live?.isPreRoll || cursor?.isPreRoll);
   const useCursor = Boolean(isCurrentlyPlaying && !isPreRollNow && cursor?.valid);
   const isPlayingGrid = Boolean(useCursor || (isCurrentlyPlaying && (live as any)?.isPlaying !== false && !isPreRollNow && live.step >= 0));

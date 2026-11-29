@@ -1,6 +1,7 @@
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { useAudioStore } from '../../stores/useAudioStore';
+import { recordMeasureSpan, resolveVisualCursor, sampleVisualAudioClock } from '../../audio/visualTickBuffer';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { invalidateAudioParamsCache } from '../../hooks/useAudioSync';
 import { clearFreeze } from '../../hooks/audio-sync/frozenPlaybackState';
@@ -102,7 +103,18 @@ export async function executeApplyPreset(
   if (sequencer.songSectionsRef) sequencer.songSectionsRef.current = loadedSections;
   if (sequencer.songMarkersRef) sequencer.songMarkersRef.current = loadedMarkers;
   if (sequencer.measureSignalsRef) sequencer.measureSignalsRef.current = loadedSignals;
-  window.dispatchEvent(new CustomEvent('o-girador-timeline-nav', { detail: { mIdx: 0, sIdx: 0 } }));
+  if (!useSequencerStore.getState().isPlaying && !useTransportStore.getState().isPlaying) {
+    window.dispatchEvent(new CustomEvent('o-girador-timeline-nav', { detail: { mIdx: 0, sIdx: 0 } }));
+  } else {
+    const nowAud = sampleVisualAudioClock().audibleSec;
+    if (!resolveVisualCursor(nowAud).valid) {
+      recordMeasureSpan({
+        seqId: 0, measureIdx: 0, nextMeasureIdx: loadedMeasures > 1 ? 1 : 0, startAudioSec: nowAud,
+        clampFloorAudioSec: nowAud, totalMeasures: loadedMeasures, fallbackBpm: defaultBpm,
+        measureTimeSigs: loadedTimeSigs, measureBpms: loadedBpms, measureBpmTransitions: loadedBpmTransitions, tracks: loadedTracks,
+      });
+    }
+  }
 
   if ((p as any).speakerProfile !== undefined) delete (p as any).speakerProfile;
   restoreMasterFxFromPreset(p, setters.setMasterEQ, setters.setMasterCompressor, setters.setMasterVol, setters.setMasterReverbVol, setters.setReverbDecay);

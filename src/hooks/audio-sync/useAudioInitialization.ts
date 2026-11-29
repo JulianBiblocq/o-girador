@@ -10,7 +10,7 @@ import { AudioEngine } from '../../AudioEngine';
 import { InputManager } from '../../InputManager';
 import { initMasterEffectsChain, trackInputs, syncTrackInsertChain, setOnTrackDisposeCallback } from '../../audio/effectsChain';
 import { useSequencerStore } from '../../stores/useSequencerStore';
-import { getAudioEngine, setAudioEngine, setInputManager, channels } from './audioEngineNodes';
+import { beginAudioInitBarrier, getAudioEngine, setAudioEngine, setInputManager, channels } from './audioEngineNodes';
 import { setupAudioWindowEvents } from './audioWindowEventsManager';
 import { extractActiveInstrumentsFromTracks } from '../../audio/engine/activeTrackPreloadExtractor';
 
@@ -50,6 +50,7 @@ export function useAudioInitialization(p: AudioInitProps): void {
   useEffect(() => {
     let engine: AudioEngine | null = null;
     let cleanupWindowEvents: (() => void) | null = null;
+    const finishInitBarrier = beginAudioInitBarrier();
 
     const initAudio = async () => {
       try {
@@ -109,6 +110,7 @@ export function useAudioInitialization(p: AudioInitProps): void {
         });
 
         startVisualLoop(rawCtx, hitTriggersRef);
+        finishInitBarrier(engine);
         cleanupWindowEvents = setupAudioWindowEvents(engine);
 
         return () => {
@@ -124,6 +126,7 @@ export function useAudioInitialization(p: AudioInitProps): void {
       } catch (err) {
         console.error('[initAudio] Critical error during audio setup:', err);
       } finally {
+        finishInitBarrier(engine);
         if (engine) engine.syncActiveInstrumentsMemory(extractActiveInstrumentsFromTracks(tracksRef.current)).catch(() => {});
         setIsLoading(false);
       }

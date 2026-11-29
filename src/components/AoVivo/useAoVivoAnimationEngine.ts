@@ -74,7 +74,8 @@ export function useAoVivoAnimationEngine(
   useEffect(() => {
     const onVisualFrame = (visCtxSec: number, cursor?: VisualTimelineCursor | null) => {
       const p = livePropsRef.current, st = useSequencerStore.getState();
-      if (!st.isPlaying || p.isPreRolling || !cursor?.valid || cursor.isPreRoll || !p.family || p.isSyntheticPreview || !p.activeTrack) return;
+      const isPlayingNow = Boolean(st.isPlaying || useTransportStore.getState().isPlaying);
+      if (!isPlayingNow || st.isPreRolling || !cursor?.valid || cursor.isPreRoll || !p.family || p.isSyntheticPreview || !p.activeTrack) return;
       stopAoVivoPreviewRunner();
       const timeline = resolveCachedAoVivoTimeline({
         cacheRef: timelineCacheRef, cursor, activeTrack: p.activeTrack, family: p.family,

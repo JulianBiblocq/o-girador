@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import * as Tone from 'tone';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useTransportStore } from '../../stores/useTransportStore';
 import {
   areAllStudioWindowsHidden, flushVisualBuffers, purgeVisualTickBuffer, reanchorTimelineOnLiveTempoChange,
   resetVisualTickBuffer, resolvePredictedNextMeasure, resolveVisualCursor, sampleVisualAudioClock, updateTimelineNextMeasure,
@@ -31,6 +32,7 @@ export function useAudioSyncSubscriptions({
     refs.isPlayingRef.current = isPlaying;
     if (isPlayingRef) isPlayingRef.current = isPlaying;
     if (useSequencerStore.getState().isPlaying !== isPlaying) useSequencerStore.getState().setIsPlaying(isPlaying);
+    if (useTransportStore.getState().isPlaying !== isPlaying) useTransportStore.getState().setIsPlaying(isPlaying);
     if (!isPlaying && isBalancoMorphCycleActive()) resetLiveBalancoMorphToUnity();
     if (typeof window !== 'undefined') (window as any).__IS_PLAYING__ = isPlaying;
   }, [isPlaying, isPlayingRef, refs.isPlayingRef]);

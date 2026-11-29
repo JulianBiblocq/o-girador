@@ -34,7 +34,7 @@ export {
   pushVisualHitTrigger, flushVisualBuffers,
 } from './visual-buffer/visualTickRingBuffer';
 export {
-  startVisualLoop, stopVisualLoop, wakeVisualLoop,
+  startVisualLoop, stopVisualLoop, wakeVisualLoop, isVisualLoopRunning,
   drainVisualLoopAtTime, resetDiscreteVisualStepKey,
 } from './visual-buffer/visualLoopProcessor';
 export { areAllStudioWindowsHidden } from '../utils/detachedWindowManager';

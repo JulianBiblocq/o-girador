@@ -49,6 +49,8 @@ export function executeTransportPause(ctx: TransportPauseContext): void {
 
   ctx.isPlayingRef.current = false;
   ctx.setIsPlaying(false);
+  useSequencerStore.getState().setIsPlaying(false);
+  useTransportStore.getState().setIsPlaying(false);
   ctx.isPreRollActiveRef.current = false;
   ctx.preRollRemainingMeasuresRef.current = 0;
   ctx.engineTimeoutsRef?.current.forEach((t) => clearTimeout(t));

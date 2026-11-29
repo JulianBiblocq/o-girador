@@ -1,5 +1,5 @@
 /**
- * perfTelemetryHud.ts — Sonde `?perf=1` zéro-GC (`[LOT3B-FIX]`, `pointer-events: none`, montée dès `0 FPS`, < 130 L).
+ * perfTelemetryHud.ts — Sonde `?perf=1` zéro-GC (`[LOT4-COLDFIX]`, `pointer-events: none`, montée dès `0 FPS`, < 130 L).
  */
 
 const SAMPLE_WINDOW = 240;
@@ -16,7 +16,7 @@ function resolveInitialHudEnabled(): boolean {
   } catch { return false; }
 }
 
-let hudTag = '[LOT3B-FIX]', hudEnabled = resolveInitialHudEnabled();
+let hudTag = '[LOT4-COLDFIX]', hudEnabled = resolveInitialHudEnabled();
 let hudEl: HTMLDivElement | null = null, idleTimer: ReturnType<typeof setInterval> | null = null;
 let writeCursor = 0, sampleCount = 0, lastRafMs = 0, frameEntryPerfMs = 0, lastHudFlushMs = 0;
 let jankOver20Count = 0, audioGlitchCount = 0, lastPllErrMs = 0;

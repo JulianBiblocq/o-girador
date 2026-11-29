@@ -131,7 +131,7 @@ describe('[LOT3B-FIX] Autopsie Cycles de Vie : Play #1 -> Stop / ×1 -> Play #2,
     if (typeof document !== 'undefined' && document.body) {
       setPerfHudEnabledForTest(true);
       const hud = document.querySelector('[data-testid="perf-telemetry-hud"]') as HTMLElement | null;
-      expect(hud?.style.pointerEvents).toBe('none'); expect(hud?.textContent).toContain('[LOT3B-FIX]');
+      expect(hud?.style.pointerEvents).toBe('none'); expect(hud?.textContent).toContain('[LOT4-COLDFIX]');
       setPerfHudEnabledForTest(false);
     }
   });

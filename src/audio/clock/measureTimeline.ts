@@ -125,7 +125,7 @@ export function resolveVisualCursor(audibleSec: number): VisualTimelineCursor {
   return {
     valid: true, isPreRoll: s.isPreRoll, hasRamp: s.hasRamp, seqId: s.seqId, measureIdx: s.measureIdx, nextMeasureIdx: s.nextMeasureIdx,
     hasNextMeasure: s.hasNextMeasure, prevMeasureIdx: s.prevMeasureIdx, hasPrevMeasure: s.prevMeasureIdx !== null,
-    currTimeSig: s.currTimeSig, nextTimeSig: s.nextTimeSig, prevTimeSig: s.prevTimeSig, startAudioSec: s.startAudioSec, endAudioSec: s.endAudioSec,
+    currTimeSig: s.currTimeSig, nextTimeSig: s.nextTimeSig, prevTimeSig: s.prevTimeSig, startAudioSec: s.startAudioSec, clampFloorAudioSec: s.clampFloorAudioSec, endAudioSec: s.endAudioSec,
     durationSec: s.durationSec, progressRatio: p, stepIdx: Math.min(s.gridSteps - 1, Math.floor(p * s.gridSteps)),
     gridSteps: s.gridSteps, tickIdx: Math.min(s.maxTicks - 1, Math.floor(p * s.maxTicks)), maxTicks: s.maxTicks,
     beatsCount: s.beatsCount, beatIdx: Math.min(s.beatsCount - 1, Math.floor(p * s.beatsCount)), iteration: s.iteration, loopIteration: s.loopIteration,

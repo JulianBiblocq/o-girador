@@ -104,6 +104,7 @@ export function executeTransportStop(
   ctx.activeSequencerVocalsRef.current.forEach((v) => { try { v.stop(); } catch (_) {} });
   ctx.activeSequencerVocalsRef.current.clear(); ctx.anticipatedMeasuresRef.current.clear();
   ctx.lastElapsedSecRef.current = 0; ctx.isPlayingRef.current = false; ctx.setIsPlaying(false);
+  store.setIsPlaying(false); useTransportStore.getState().setIsPlaying(false);
   if (typeof document !== 'undefined' && document.hidden) deactivateMultimediaAudioSession();
   releaseWakeLock();
 

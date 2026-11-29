@@ -71,6 +71,7 @@ export interface VisualTimelineCursor {
   nextTimeSig: string;
   prevTimeSig: string;
   startAudioSec: number;
+  clampFloorAudioSec?: number;
   endAudioSec?: number;
   durationSec: number;
   progressRatio: number;

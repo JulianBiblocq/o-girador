@@ -72,10 +72,12 @@ export function syncRodaTwinRotor(p: RodaRotorSyncParams): { progressRatio: numb
 
   const cur = p.cursor;
   const audioAdvancing = p.isAudioAdvancing ?? isVisualClockAdvancing();
+  const floorSec = cur ? (cur.clampFloorAudioSec ?? cur.startAudioSec) : 0;
   const spanEndSec = cur ? (cur.endAudioSec ?? (cur.startAudioSec + cur.durationSec)) : 0;
+  const isBeforeFloor = Boolean(cur && p.audibleSec !== undefined && p.audibleSec < floorSec - 0.002);
   const isPastSpanEnd = Boolean(cur && p.audibleSec !== undefined && p.audibleSec > spanEndSec + 0.05);
   const canUseCompositorWaapi = Boolean(
-    p.isCurrentlyPlaying && isPlayheadActive && audioAdvancing && !isPastSpanEnd &&
+    p.isCurrentlyPlaying && isPlayheadActive && audioAdvancing && !isBeforeFloor && !isPastSpanEnd &&
     cur?.valid && !cur.isPreRoll && !(cur as any).hasRamp &&
     cur.durationSec > 0.08 && isVisualClockAnchored() &&
     p.needleEl && typeof (p.needleEl as any).animate === 'function' &&
@@ -85,7 +87,10 @@ export function syncRodaTwinRotor(p: RodaRotorSyncParams): { progressRatio: numb
   if (canUseCompositorWaapi && cur) {
     const durMs = cur.durationSec * 1000, targetStartMs = audioSecToPerfMs(cur.startAudioSec);
     const prevDur = p.rotorCache.animDurationMs ?? 0;
-    const needsRecreate = !p.rotorCache.needleAnim || Math.abs(durMs - prevDur) > 0.5 || (p.broomEl && !p.rotorCache.broomAnim);
+    const nState = p.rotorCache.needleAnim?.playState, bState = p.rotorCache.broomAnim?.playState;
+    const nDead = !p.rotorCache.needleAnim || nState === 'idle' || nState === 'paused';
+    const bDead = Boolean(p.broomEl && (!p.rotorCache.broomAnim || bState === 'idle' || bState === 'paused'));
+    const needsRecreate = nDead || bDead || Math.abs(durMs - prevDur) > 0.5;
     if (needsRecreate) {
       domWrites += cancelRodaTwinRotorAnimations(p.rotorCache);
       const opts: KeyframeAnimationOptions = { duration: durMs, iterations: Infinity, easing: 'linear' };

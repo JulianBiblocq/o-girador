@@ -4,6 +4,7 @@ import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState'
 import { getLiveVariationRodaSnapshots } from '../../hooks/audio-sync/liveVariationLookaheadEngine';
 import { audioEngine } from '../../hooks/useAudioSync';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useTransportStore } from '../../stores/useTransportStore';
 import { isDetailEditorOpen } from '../controls/vuMeterTicker';
 import { attachRodaIdleDirtyListeners } from './attachRodaIdleDirtyListeners';
 import { LivePlaybackState } from './circleSequencerTypes';
@@ -69,7 +70,7 @@ export function useCirclePlayheadRaf(
 
     const syncIdleRotorNow = () => {
       const storeSt = useSequencerStore.getState(), stCur = stateRef.current, live = livePlaybackRef.current;
-      const isPlayingNow = Boolean(stCur.isPlaying || audioEngine?.getIsPlaying());
+      const isPlayingNow = Boolean(stCur.isPlaying || storeSt.isPlaying || useTransportStore.getState().isPlaying || audioEngine?.getIsPlaying());
       const clk = sampleVisualAudioClock(undefined, undefined, false);
       const cur = isPlayingNow ? resolveVisualCursor(clk.audibleSec) : null;
       const mIdx = !isPlayingNow && frozenPlaybackState.active
@@ -83,7 +84,7 @@ export function useCirclePlayheadRaf(
       syncRodaTwinRotor({
         needleEl: needleGroupRef.current, broomEl: broomGroupRef.current, isCurrentlyPlaying: isPlayingNow,
         isEco: Boolean(storeSt.isEcoMode), rodaSweepMode: storeSt.rodaSweepMode || 'sweep6h',
-        cursor: cur, live, visualCtxSec: clk.visualCtxSec, currTimeSig: cSig,
+        cursor: cur, live, visualCtxSec: clk.visualCtxSec, audibleSec: clk.audibleSec, isAudioAdvancing: clk.isAudioAdvancing, currTimeSig: cSig,
         nextTimeSig: stCur.measureTimeSigs?.[nextM] || stCur.timeSig || '4/4',
         prevTimeSig: prevM !== null ? (stCur.measureTimeSigs?.[prevM] || stCur.timeSig || '4/4') : cSig,
         hasPrevMeasure: snaps.hasPrevMeasure, hasNextMeasure: predNext !== null, frozenStickAngleRef, rotorCache: rt.rotorCache,

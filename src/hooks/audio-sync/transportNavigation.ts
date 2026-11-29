@@ -2,7 +2,8 @@ import * as Tone from 'tone';
 import { getMaxTicks } from '../../data';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
-import { clearMeasureTimeline, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, sampleVisualAudioClock, setLastAudibleTick, updateTimelineNextMeasure } from '../../audio/visualTickBuffer';
+import { clearMeasureTimeline, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, resolveVisualCursor, sampleVisualAudioClock, setLastAudibleTick, updateTimelineNextMeasure } from '../../audio/visualTickBuffer';
+import { seedFirstPlayMeasureSpan } from './transportColdStartAnchor';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { rebuildWorkletHorizonFromNow } from '../../audio/worklet/horizon/percussionHorizonPusher';
@@ -78,6 +79,15 @@ export function seekToMeasure(
       ctx.audioEngine.schedulingMeasure = clampedM;
       ctx.audioEngine.schedulingStep = tickIdx;
       ctx.audioEngine.forceReanchor();
+    }
+    const nowAud = ctx.audioEngine?.getCurrentTime?.() ?? sampleVisualAudioClock().audibleSec;
+    if (!resolveVisualCursor(nowAud).valid) {
+      seedFirstPlayMeasureSpan({
+        targetM: clampedM, scheduledStartSec: nowAud, totalMeasures: totalM, startTracks: ctx.tracksRef?.current || store.tracks,
+        measureTimeSigs: ctx.measureTimeSigsRef.current, measureBpms: (ctx as any).measureBpmsRef?.current || store.measureBpms,
+        soloPatternPlayId: ctx.soloPatternPlayIdRef?.current ?? null, pendingMeasure: ctx.pendingMeasureRef.current,
+        anchoredMeasureStartSecRef: ctx.anchoredMeasureStartSecRef, anchoredMeasureIdxRef: ctx.anchoredMeasureIdxRef,
+      });
     }
     try { Tone.Transport.position = `${clampedM}:0:0`; } catch (_) {}
   } else {

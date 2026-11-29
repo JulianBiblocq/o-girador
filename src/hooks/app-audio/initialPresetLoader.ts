@@ -10,14 +10,18 @@ import { tryLoadInitialPresetFromUrlOrHash } from './initialUrlPresetLoader';
 export { tryLoadInitialPresetFromUrlOrHash };
 
 let coldVisitorFallbackActive = false;
+let activeInitialPresetPromise: Promise<void> | null = null;
 export function wasColdVisitorFallbackLoaded(): boolean { return coldVisitorFallbackActive; }
 export function clearColdVisitorFallbackFlag(): void { coldVisitorFallbackActive = false; }
+export function getInitialPresetLoadPromise(): Promise<void> | null { return activeInitialPresetPromise; }
+export function setInitialPresetLoadPromiseForTest(p: Promise<void> | null): void { activeInitialPresetPromise = p; }
 
 export async function loadInitialPresetPipeline(
   audio: any, sequencer: any, userProfile: any, setPresetFiles: (files: string[]) => void
 ): Promise<void> {
-  coldVisitorFallbackActive = false;
-  setUnsavedSessionRestored(false);
+  const run = (async () => {
+    coldVisitorFallbackActive = false;
+    setUnsavedSessionRestored(false);
 
   let savedState: any = null;
   try {
@@ -105,4 +109,7 @@ export async function loadInitialPresetPipeline(
       vocalEngineService.rehydrateVocalBuffers(useSequencerStore.getState().tracks).catch(() => {});
     }
   }
+  })();
+  activeInitialPresetPromise = run;
+  try { await run; } finally { if (activeInitialPresetPromise === run) activeInitialPresetPromise = null; }
 }
