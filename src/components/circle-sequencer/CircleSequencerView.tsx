@@ -21,7 +21,7 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
     bgCanvasRef, canvasRef, hitCanvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
     haloGroupRef, haloOuterRef, haloInnerRef, visibleTrackCount,
     centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef,
-    isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
+    isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
     handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile,
   } = state;
   const mobileViewMode = useSequencerStore((s) => s.mobileViewMode);
@@ -103,7 +103,7 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
           <CircleCenterOverlay
             centerOverlayRef={centerOverlayRef} centerAfficheurRef={centerAfficheurRef}
             centerOverlayImgRef={centerOverlayImgRef} centerOverlayTintRef={centerOverlayTintRef}
-            centerOverlayTextRef={centerOverlayTextRef} isCenterShaking={isCenterShaking} isLetraActive={isLetraActive}
+            centerOverlayTextRef={centerOverlayTextRef} isLetraActive={isLetraActive}
           />
         </div>
       </div>

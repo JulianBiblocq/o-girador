@@ -4,6 +4,7 @@ import { UserProfile } from '../../contexts/AuthContext';
 import { getEcosystemUrl } from '../../constants/ecosystemUrls';
 import { launchCrossApp } from '../../utils/crossAppAuth';
 import { resolveGroupLogoFromCloud } from '../../services/cloud-groups/cloudGroupVariants';
+import { useTourStore } from '../../stores/useTourStore';
 
 function isWhiteLabelCaptureActive(): boolean {
   if (typeof window === 'undefined') return false;
@@ -13,10 +14,12 @@ function isWhiteLabelCaptureActive(): boolean {
 
 export function useLandingEcosystemNav(currentUser: User | null, userProfile: UserProfile | null) {
   const [cloudGroupLogo, setCloudGroupLogo] = useState<string | null>(null);
+  const isTourOpen = useTourStore((s) => s.isOpen);
+  const forceGenericBadge = isTourOpen || isWhiteLabelCaptureActive();
 
   useEffect(() => {
     let cancelled = false;
-    if (!currentUser || !userProfile?.groupId || isWhiteLabelCaptureActive()) {
+    if (!currentUser || !userProfile?.groupId || forceGenericBadge) {
       setCloudGroupLogo(null);
       return;
     }
@@ -28,13 +31,12 @@ export function useLandingEcosystemNav(currentUser: User | null, userProfile: Us
       if (!cancelled) setCloudGroupLogo(url);
     });
     return () => { cancelled = true; };
-  }, [currentUser, userProfile?.groupId, userProfile?.groupLogoUrl]);
+  }, [currentUser, userProfile?.groupId, userProfile?.groupLogoUrl, forceGenericBadge]);
 
   const openApp = useCallback((appKey: 'orquestrador' | 'cantador' | 'dancador' | 'afinador', appLabel: string) => {
     const url = getEcosystemUrl(appKey);
-    if (currentUser) launchCrossApp(url, { appKey, appLabel });
-    else window.open(url, '_blank', 'noopener,noreferrer');
-  }, [currentUser]);
+    launchCrossApp(url, { appKey, appLabel });
+  }, []);
 
   const handleLaunchOrquestrador = useCallback((e: React.MouseEvent) => { e.preventDefault(); openApp('orquestrador', 'Orquestrador'); }, [openApp]);
   const handleLaunchCantador = useCallback((e: React.MouseEvent) => { e.preventDefault(); openApp('cantador', 'Cantador'); }, [openApp]);
@@ -59,8 +61,9 @@ export function useLandingEcosystemNav(currentUser: User | null, userProfile: Us
     else launchCrossApp(`https://mostrador.o-girador.com/${encodeURIComponent(rawGroupId)}`, { appKey: 'mostrador', appLabel: 'Mostrador' });
   }, [currentUser, rawGroupId]);
 
+  const rawCandidateLogo = (userProfile?.groupLogoUrl || cloudGroupLogo || '').trim();
   const organizadorGroupLogo =
-    currentUser && !isWhiteLabelCaptureActive() ? (userProfile?.groupLogoUrl || cloudGroupLogo || null) : null;
+    currentUser && !forceGenericBadge && rawCandidateLogo ? rawCandidateLogo : null;
 
   return {
     organizadorGroupLogo,

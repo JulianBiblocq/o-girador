@@ -4,7 +4,7 @@ import { LandingInstrumentCard } from './LandingInstrumentCard';
 
 interface LandingInstrumentsSectionProps {
   isFr: boolean;
-  onPlayStroke: (instId: string, strokeSymbol: string, strokeFile: string) => void;
+  onPlayStroke: (instId: string, strokeSymbol: string, strokeFile: string, strokeGain?: number) => void;
 }
 
 export const LandingInstrumentsSection: React.FC<LandingInstrumentsSectionProps> = ({

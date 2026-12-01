@@ -1,4 +1,3 @@
-
 /* Prevent decorative images from capturing touch events to avoid dragging conflicts */
 .track-mixer img,
 .vertical-track-mixer img,
@@ -17,15 +16,6 @@ input[type="range"]:not(.vertical-fader) {
   touch-action: pan-y !important;
 }
 
-@keyframes roda-shake {
-  0% { transform: translate(1px, 1px) rotate(0deg); }
-  20% { transform: translate(-2px, -2px) rotate(-1deg); }
-  40% { transform: translate(-3px, 0px) rotate(1deg); }
-  60% { transform: translate(3px, 2px) rotate(0deg); }
-  80% { transform: translate(1px, -1px) rotate(1deg); }
-  100% { transform: translate(0, 0) rotate(0deg); }
-}
-
 /* === PRINT STYLE FOR TABLATURE === */
 #print-tablature-area {
   display: none !important;
@@ -36,12 +26,13 @@ input[type="range"]:not(.vertical-fader) {
     background-color: white !important;
     color: black !important;
   }
-  
+
   body * {
     visibility: hidden;
   }
 
-  #print-tablature-area, #print-tablature-area * {
+  #print-tablature-area,
+  #print-tablature-area * {
     visibility: visible;
   }
 
@@ -105,4 +96,4 @@ input[type="range"]:not(.vertical-fader) {
 .step-boxes input[type="text"] {
   -webkit-user-select: auto !important;
   user-select: auto !important;
-}
+}

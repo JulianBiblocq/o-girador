@@ -6,7 +6,6 @@ interface CircleCenterOverlayProps {
   centerOverlayImgRef: React.RefObject<HTMLImageElement | null>;
   centerOverlayTintRef: React.RefObject<HTMLDivElement | null>;
   centerOverlayTextRef: React.RefObject<HTMLSpanElement | null>;
-  isCenterShaking: boolean;
   isLetraActive?: boolean;
 }
 
@@ -16,7 +15,6 @@ export const CircleCenterOverlay: React.FC<CircleCenterOverlayProps> = ({
   centerOverlayImgRef,
   centerOverlayTintRef,
   centerOverlayTextRef,
-  isCenterShaking,
   isLetraActive,
 }) => {
   return (
@@ -32,9 +30,7 @@ export const CircleCenterOverlay: React.FC<CircleCenterOverlayProps> = ({
       <div
         id="center-afficheur"
         ref={centerAfficheurRef}
-        className={`roda-skin-scope w-[20%] aspect-square rounded-full border-4 border-[var(--cordel-border)] shadow-[inset_0_0_0_2px_rgba(26,26,26,0.42),0_4px_12px_rgba(0,0,0,0.5)] relative overflow-hidden flex items-center justify-center text-center p-1.5 md:p-2.5 select-none ${
-          isCenterShaking ? 'shake-active' : ''
-        }`}
+        className="roda-skin-scope w-[20%] aspect-square rounded-full border-4 border-[var(--cordel-border)] shadow-[inset_0_0_0_2px_rgba(26,26,26,0.42),0_4px_12px_rgba(0,0,0,0.5)] relative overflow-hidden flex items-center justify-center text-center p-1.5 md:p-2.5 select-none"
       >
         <img
           id="center-overlay-img"

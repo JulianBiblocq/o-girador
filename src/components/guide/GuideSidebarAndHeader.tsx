@@ -23,7 +23,7 @@ export const GuideHeaderBar: React.FC<GuideHeaderBarProps> = ({
   <header className="px-4 sm:px-6 py-3 bg-[var(--cordel-surface)] border-b-2 border-[var(--cordel-border-strong)] flex flex-wrap items-center justify-between gap-3 shrink-0 select-none">
     <div className="flex items-center gap-3 min-w-0">
       <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-paper-surface)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] shrink-0">
-        <img src="/o-girador-logo.webp" alt="O Girador" className="w-full h-full object-cover scale-[1.04] block" />
+        <img src="/o-girador-logo.webp" alt="O Girador" className="w-full h-full object-cover block" />
       </div>
       <div className="min-w-0">
         <h2 className="font-cactus font-bold text-base sm:text-xl uppercase tracking-wider text-[var(--cordel-text)] truncate">

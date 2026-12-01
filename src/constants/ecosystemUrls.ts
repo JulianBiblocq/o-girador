@@ -3,6 +3,8 @@
  * Domaines de production & mapping strict des ports de développement local (5170..5178).
  */
 
+import { SHOW_AFINADOR, SHOW_DANCADOR } from './featureFlags';
+
 export const ECOSYSTEM_DOMAINS = Object.freeze({
   hub: 'https://www.o-girador.com',
   orquestrador: 'https://www.o-girador.com',
@@ -34,9 +36,9 @@ export const ECOSYSTEM_APPS_REGISTRY = Object.freeze({
   sequenciador: { enabled: true, localPort: 5174, prodUrl: ECOSYSTEM_DOMAINS.sequenciador },
   organizador: { enabled: true, localPort: 5175, prodUrl: ECOSYSTEM_DOMAINS.organizador },
   mostrador: { enabled: true, localPort: 5175, prodUrl: ECOSYSTEM_DOMAINS.mostrador },
-  dancador: { enabled: true, localPort: 5176, prodUrl: ECOSYSTEM_DOMAINS.dancador },
+  dancador: { enabled: SHOW_DANCADOR, comingSoon: !SHOW_DANCADOR, localPort: 5176, prodUrl: ECOSYSTEM_DOMAINS.dancador },
   cantador: { enabled: true, localPort: 5177, prodUrl: ECOSYSTEM_DOMAINS.cantador },
-  afinador: { enabled: false, comingSoon: true, localPort: 5178, prodUrl: ECOSYSTEM_DOMAINS.afinador },
+  afinador: { enabled: SHOW_AFINADOR, comingSoon: !SHOW_AFINADOR, localPort: 5178, prodUrl: ECOSYSTEM_DOMAINS.afinador },
 } as const);
 
 export const ECOSYSTEM_LOCAL_URLS = {

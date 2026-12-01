@@ -73,7 +73,8 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
     centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef, lastOverlayTextRef, frozenStickAngleRef, lastOverlayStateRef,
   } = useOverlayRefs();
 
-  const isCenterShaking = useApitoShake(centerAfficheurRef);
+  const isMobile = props.isMobile ?? false;
+  useApitoShake(centerAfficheurRef, centerOverlayRef, isActive, isMobile, Boolean(isLetraActive));
   const {
     pendingTargetMeasure, setPendingTargetMeasure, pendingTargetMeasureRef,
     pendingTargetExpandedIndex, setPendingTargetExpandedIndex, pendingTargetExpandedIndexRef,
@@ -137,7 +138,7 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
     pendingTargetExpandedIndexRef, bgCanvasRef, canvasRef, hitCanvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
     haloGroupRef, haloOuterRef, haloInnerRef, visibleTrackCount,
     measureDisplayRef, centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef,
-    centerOverlayTextRef, isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
-    onNavigateMeasure, handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile: props.isMobile ?? false,
+    centerOverlayTextRef, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
+    onNavigateMeasure, handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile,
   };
 }

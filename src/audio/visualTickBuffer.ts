@@ -5,6 +5,7 @@
 export * from './visual-buffer/visualTickTypes';
 export * from './visual-buffer/visualTickSubscribers';
 export * from './visual-buffer/visualLatencyLock';
+export * from './visual-buffer/apitoVisualShakeBus';
 export {
   audioSecToPerfMs,
   getVisualContextTimeSec,

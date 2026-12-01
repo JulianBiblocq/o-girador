@@ -22,7 +22,7 @@ export const i18nFrPart1 = {
   legendAlfaiaD: "D / d — Main droite mailloche (Fort plein / Faible rebond)",
   legendAlfaiaE: "E / e — Main gauche baguette (Fort / Faible mettant la peau en vibration avant D)",
   legendAlfaiaAbafado: "A / a — Étouffé (Abafado) : baguette gauche coupant la résonance puis se décollant avant le coup suivant",
-  legendAlfaiaIguarassu: "I — Bacalhau (Igarassu) : baguette fine et souple fouettée en main gauche",
+  legendAlfaiaIgarassu: "I — Bacalhau (Igarassu) : baguette fine et souple fouettée en main gauche",
   legendAlfaiaCerclage: "X — Cerclage (Aro) : bois de la baguette sur l'arceau",
   legendAlfaiaBarulho: "B — Barulho (Roulement continu)",
   legendCaixaRimshotD: "A — Rimshot / Pele e Aro Droite (frappé près du bord, peau + cerclage)",

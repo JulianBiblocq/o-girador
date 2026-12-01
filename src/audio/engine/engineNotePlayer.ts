@@ -10,6 +10,7 @@ import { EngineVirtualStrokes } from './engineVirtualStrokes';
 import { NotePlayerDeps } from './enginePlayerTypes';
 import { EngineExecuteStroke } from './engineExecuteStroke';
 import { ensureAudiblePreview } from './enginePreviewMuteGuard';
+import { scheduleApitoVisualShake } from '../visual-buffer/apitoVisualShakeBus';
 
 export type { NotePlayerDeps };
 
@@ -60,6 +61,7 @@ export class EngineNotePlayer {
     if (strokeSymbol === '/' || strokeSymbol === '.') {
       const fadeSec = instrumentId === 'apito' ? 0.014 : (strokeSymbol === '/' ? 0.450 : 0.035);
       deps.playbackCtx.barulho.fadeOutBarulho(instrumentId, safeTime, fadeSec);
+      if (instrumentId === 'apito' && !useSequencerStore.getState().isPlaying) scheduleApitoVisualShake(safeTime, 'stop', 0);
       return;
     }
 

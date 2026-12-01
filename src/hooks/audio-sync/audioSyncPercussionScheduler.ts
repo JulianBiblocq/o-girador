@@ -1,8 +1,9 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
 import { Track, GlobalSwing } from '../../types';
 import { instrumentsConfig } from '../../data';
-import { getEffectiveMuteState, useSequencerStore } from '../../stores/useSequencerStore';
-import { pushVisualHitTrigger } from '../../audio/visualTickBuffer';
+import { getEffectiveMuteState, getEffectiveVolume, useSequencerStore } from '../../stores/useSequencerStore';
+import { masterVolumeNode } from '../../audio/effects/effectsChainNodes';
+import { pushVisualHitTrigger, scheduleApitoVisualShake } from '../../audio/visualTickBuffer';
 import { AudioEngine } from '../../AudioEngine';
 import { resolveFallbackApitoHoldSpec } from '../../audio/barulho/apitoFallbackHoldResolver';
 import { isApitoSustainSymbol } from '../../audio/barulho/apitoBreathCutPlanner';
@@ -11,6 +12,7 @@ import { isTrackCoveredInWorkletHorizon } from '../../audio/worklet/horizon/perc
 import { computePercussionNoteSwing, resolveActivePatternForMeasure } from './percussionSwingHelper';
 import { getLiveVariationAudioOverride } from './liveVariationLookaheadEngine';
 import { resolveTrackFromPackedData } from '../../workers/compiler/compiledTrackIdResolver';
+import { CUTOFF_FADER_POSITION } from '../../utils/audioMath';
 import { getRodaStepDurationTicks } from '../../utils/rodaTimeSigGeometry';
 import { isTrackMutedByPracticeMode } from '../../utils/practiceAudioMuteGuard';
 
@@ -70,20 +72,27 @@ function triggerPackedNote(
       audioEngine?.isTrackRoutedToWorklet(liveTrack.id, inst.id) &&
       isTrackCoveredInWorkletHorizon(currentMeasureIdx, liveTrack.id)
     );
-    if (isCoveredByWorklet) {
-      if (inst.id === 'apito' && strokeSymbol !== '/' && strokeSymbol !== '.') {
-        Tone.Draw?.schedule?.(() => {
-          window.dispatchEvent(new CustomEvent('o-girador-apito-shake'));
-        }, triggerTime);
-      }
-    } else {
-      let maxBarulhoDurSec: number | undefined;
-      if (inst.id === 'apito' && isApitoSustainSymbol(strokeSymbol)) {
-        const spec = resolveFallbackApitoHoldSpec(activePattern?.activeSteps, circleStepIdx, stepDurSec);
-        maxBarulhoDurSec = spec.fadeOutSec <= 0.0125 ? -spec.holdDurSec : spec.holdDurSec;
-      }
+    const apitoSpec = inst.id === 'apito' && isApitoSustainSymbol(strokeSymbol)
+      ? resolveFallbackApitoHoldSpec(activePattern?.activeSteps, circleStepIdx, stepDurSec)
+      : null;
+
+    if (!isCoveredByWorklet) {
+      const maxBarulhoDurSec = apitoSpec ? (apitoSpec.fadeOutSec <= 0.0125 ? -apitoSpec.holdDurSec : apitoSpec.holdDurSec) : undefined;
       const originCoord = packBarulhoOriginCoord(currentMeasureIdx, circleStepIdx, (packedData & 1) === 1);
       audioEngine?.playNote(liveTrack.id, strokeSymbol, triggerTime, velocity, decayMultiplier, false, maxBarulhoDurSec, originCoord);
+    }
+
+    if (inst.id === 'apito' && !isDocHidden && !storeState.isPreRolling && currentMeasureIdx >= 0) {
+      if (strokeSymbol === '/' || strokeSymbol === '.') {
+        scheduleApitoVisualShake(triggerTime, 'stop', 0);
+      } else {
+        const isFaderAudible = soloPatternPlayId !== null || getEffectiveVolume(tracks, liveTrack.id) > CUTOFF_FADER_POSITION;
+        const isMasterAudible = !masterVolumeNode?.gain || masterVolumeNode.gain.value > 0.0001;
+        if (velocity > 0 && isFaderAudible && isMasterAudible) {
+          const kind = strokeSymbol === 'l' ? 'soft' : apitoSpec ? 'long' : 'short';
+          scheduleApitoVisualShake(triggerTime, kind, apitoSpec?.holdDurSec ?? 0);
+        }
+      }
     }
   }
   if (!isDocHidden && !storeState.isPreRolling && currentMeasureIdx >= 0 && !isPastCatchupHit) {

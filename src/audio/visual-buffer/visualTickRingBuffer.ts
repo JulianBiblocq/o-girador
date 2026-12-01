@@ -1,4 +1,5 @@
 import { VisualTickEvent, VisualHitTriggerEvent } from './visualTickTypes';
+import { purgeApitoVisualShakes } from './apitoVisualShakeBus';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { areAllStudioWindowsHidden } from '../../utils/detachedWindowManager';
 
@@ -83,6 +84,7 @@ export function pushVisualTick(event: VisualTickEvent): void {
 
 export function purgeVisualTickBuffer(): void {
   tickReadIdx = tickWriteIdx; lookaheadTickReadIdx = tickWriteIdx; hitReadIdx = hitWriteIdx; hasLastAudibleTick = false;
+  purgeApitoVisualShakes();
 }
 
 export function resetVisualTickBuffer(): void {
@@ -95,4 +97,5 @@ export function pushVisualHitTrigger(_trackId: number, _stepIdx: number, _stroke
 
 export function flushVisualBuffers(): void {
   tickReadIdx = 0; lookaheadTickReadIdx = 0; tickWriteIdx = 0; hitReadIdx = 0; hitWriteIdx = 0; hasLastAudibleTick = false;
+  purgeApitoVisualShakes();
 }

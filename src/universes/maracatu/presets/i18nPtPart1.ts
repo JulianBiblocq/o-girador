@@ -22,7 +22,7 @@ export const i18nPtPart1 = {
   legendAlfaiaD: "D / d — Mão direita maçaneta (Forte cheio / Fraco de rebote)",
   legendAlfaiaE: "E / e — Mão esquerda baqueta (Forte / Fraco colocando a pele em vibração antes de D)",
   legendAlfaiaAbafado: "A / a — Abafado : baqueta esquerda cortando a ressonância e desencostando logo antes da batida seguinte",
-  legendAlfaiaIguarassu: "I — Bacalhau (Igarassu) : vareta fina e flexível na mão esquerda",
+  legendAlfaiaIgarassu: "I — Bacalhau (Igarassu) : vareta fina e flexível na mão esquerda",
   legendAlfaiaCerclage: "X — Aro : madeira da baqueta no aro da alfaia",
   legendAlfaiaBarulho: "B — Barulho (Rulo contínuo)",
   legendCaixaRimshotD: "A — Ataque Pele e Aro / Rimshot Direita (perto da borda, pele + aro)",

@@ -7,6 +7,7 @@ import { beginPerfFrame, endPerfFrame, notifyPerfLoopIdle, resetPerfJankCounter 
 import { sampleVisualAudioClock, setVisualPllAudioContext } from '../clock/audioVsyncPll';
 import { resolveVisualCursor, VisualTimelineCursor } from '../clock/measureTimeline';
 import { getLockedVisualDelaySec } from './visualLatencyLock';
+import { drainApitoVisualShakes } from './apitoVisualShakeBus';
 import {
   flushVisualBuffers, lookaheadTickReadIdx, setLastAudibleTick, setLookaheadTickReadIdx,
   setOnTickPushedWakeHook, setTickReadIdx, TICK_QUEUE_SIZE, tickQueue, tickReadIdx, tickWriteIdx, VISUAL_LOOKAHEAD_SEC,
@@ -105,6 +106,7 @@ export function drainVisualLoopAtTime(currentTime: number, cursor?: VisualTimeli
   }
 
   visualFrameSubscribers.forEach((cb) => { try { cb(currentTime, cursor ?? null); } catch (err) { console.error('Error in visual frame subscriber:', err); } });
+  drainApitoVisualShakes(audibleSec ?? Math.max(0, currentTime - getLockedVisualDelaySec()));
 }
 
 function processVisualLoop(rafNowMs: number): void {

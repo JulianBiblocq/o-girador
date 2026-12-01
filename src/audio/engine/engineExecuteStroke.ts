@@ -1,8 +1,8 @@
 /**
  * O Girador - Audio Engine Low-Level Stroke Execution & Spatial Squad Fallback/Preview (< 142 lignes)
  */
-import { getTone } from '../../ToneLoader';
 import { InstrumentAudioConfig, StrokeMapping } from '../../data/audioConfig';
+import { scheduleApitoVisualShake } from '../visual-buffer/apitoVisualShakeBus';
 import { getEffectiveSkinChorusAmount, useSequencerStore } from '../../stores/useSequencerStore';
 import { TrackGroup } from '../../types';
 import { isAutomationBypassed } from '../../utils/automationBypassHelper';
@@ -135,9 +135,9 @@ export class EngineExecuteStroke {
       triggerWebAudioSnareSympathyIfEligible(deps, trackId, instrumentId, effectiveSymbol, finalVelocity, effectiveTime, stepSeed, allTracks);
     }
 
-    if (instrumentId === 'apito' && effectiveSymbol !== '/' && effectiveSymbol !== '.') {
-      const Tone = getTone();
-      Tone?.Draw?.schedule?.(() => { window.dispatchEvent(new CustomEvent('o-girador-apito-shake')); }, effectiveTime);
+    if (instrumentId === 'apito' && effectiveSymbol !== '/' && effectiveSymbol !== '.' && (overrideTuning !== undefined || !storeState.isPlaying)) {
+      const kind = effectiveSymbol === 'l' ? 'soft' : (effectiveSymbol === 'L' || effectiveSymbol === 'W') ? 'long' : 'short';
+      scheduleApitoVisualShake(effectiveTime, kind, typeof maxBarulhoDurSec === 'number' ? Math.abs(maxBarulhoDurSec) : 0);
     }
   }
 }
