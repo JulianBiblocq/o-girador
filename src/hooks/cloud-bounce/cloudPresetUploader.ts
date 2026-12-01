@@ -12,8 +12,8 @@ export async function normalizeAndUploadPresetAudio(
   timing: PresetTimingCalculation,
   presetData: any,
   baseBpm: number,
-  onProgress: (pct: number) => void,
-  opts?: { skipNormalization?: boolean }
+  onProgress: (pct: number, labelFr?: string, labelPt?: string) => void,
+  opts?: { skipNormalization?: boolean; pctStart?: number; pctEnd?: number }
 ): Promise<string | null> {
   let finalAudioBlob: Blob = audioBlob;
   if (!opts?.skipNormalization) {
@@ -36,12 +36,20 @@ export async function normalizeAndUploadPresetAudio(
     const ext = isWav ? 'wav' : 'webm';
     const storageRef = ref(storage, `bounces/presets/${presetId}.${ext}`);
     const blobType = finalAudioBlob.type || (isWav ? 'audio/wav' : 'audio/webm;codecs=opus');
+    const pctStart = opts?.pctStart ?? 78;
+    const pctEnd = opts?.pctEnd ?? 96;
     const uploadTask = uploadBytesResumable(storageRef, finalAudioBlob, { contentType: blobType });
 
     uploadTask.on('state_changed', (snapshot) => {
       if (snapshot.totalBytes > 0) {
-        const uploadPct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 8);
-        onProgress(Math.min(96, 88 + uploadPct));
+        const ratio = Math.min(1, Math.max(0, snapshot.bytesTransferred / snapshot.totalBytes));
+        const pct = Math.min(pctEnd, Math.round(pctStart + ratio * (pctEnd - pctStart)));
+        const xfer = Math.round(ratio * 100);
+        onProgress(
+          pct,
+          `Envoi de l'audio sur le Cloud (${xfer} %)...`,
+          `Enviando áudio para a nuvem (${xfer} %)...`
+        );
       }
     });
 

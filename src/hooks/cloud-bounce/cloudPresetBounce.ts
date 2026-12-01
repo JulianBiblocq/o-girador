@@ -15,8 +15,10 @@ export async function renderAndUploadPresetBounce(
   setProgress: (pct: number) => void
 ): Promise<string | null> {
   const storeState = useSequencerStore.getState();
+  const uploadPctStart = options?.uploadPctStart ?? 78;
+  const uploadPctEnd = options?.uploadPctEnd ?? 96;
 
-  setStage(5, 'Préparation du rendu hors-ligne...', 'Preparando renderização offline...');
+  setStage(15, 'Préparation du rendu hors-ligne...', 'Preparando renderização offline...');
   const timing = calculatePresetTiming(presetData, storeState, baseBpm, auth.currentUser, options);
 
   const bounce = await renderFullSongBounceOffline({
@@ -27,22 +29,26 @@ export async function renderAndUploadPresetBounce(
     masterCompressor: audio?.masterCompressor,
     presetTiming: timing,
     onProgress: (pct, fr, pt) => {
-      setProgress(pct);
       setStage(pct, fr, pt);
     },
   });
 
-  setStage(90, "Envoi de l'audio sur le Cloud...", 'Enviando áudio para a nuvem...');
+  setStage(uploadPctStart, "Envoi de l'audio sur le Cloud (0 %)...", 'Enviando áudio para a nuvem (0 %)...');
   const audioUrl = await normalizeAndUploadPresetAudio(
     bounce.wavBlob,
     presetId,
     timing,
     presetData,
     baseBpm,
-    (pct) => setProgress(pct),
-    { skipNormalization: true }
+    (pct, fr, pt) => {
+      if (fr && pt) setStage(pct, fr, pt);
+      else setProgress(pct);
+    },
+    { skipNormalization: true, pctStart: uploadPctStart, pctEnd: uploadPctEnd }
   );
 
-  setStage(100, 'Terminé !', 'Concluído!');
+  if (!options?.deferFinalStage) {
+    setStage(100, 'Terminé !', 'Concluído!');
+  }
   return audioUrl;
 }

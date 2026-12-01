@@ -21,6 +21,7 @@ export interface ExecuteSaveParams {
   cloudPresets: CloudPreset[];
   autoGenerateAudio: boolean;
   genererEtUploaderPresetCloudBounce: any;
+  setStage?: (pct: number, labelFr: string, labelPt: string) => void;
   lang: 'fr' | 'pt';
   sequencer: any;
   queryClient: QueryClient;

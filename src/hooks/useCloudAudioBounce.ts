@@ -70,11 +70,15 @@ export function useCloudAudioBounce() {
       loopEndMeasure?: number | null;
       tenantId?: string;
       lang?: string;
+      uploadPctStart?: number;
+      uploadPctEnd?: number;
+      preserveInitialProgress?: boolean;
+      deferFinalStage?: boolean;
     }
   ): Promise<string | null> => {
     setIsBouncingCloud(true);
     setBounceError(null);
-    setProgress(0);
+    if (!options?.preserveInitialProgress) setProgress(0);
     try {
       return await renderAndUploadPresetBounce(
         presetId, presetData, baseBpm, audio, options, setStage, setProgress
@@ -96,6 +100,8 @@ export function useCloudAudioBounce() {
     isBouncingCloud,
     bounceError,
     progress,
-    stepLabel
+    stepLabel,
+    setStage,
+    setProgress,
   };
 }

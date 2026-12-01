@@ -1,7 +1,6 @@
 /**
  * fullSongBounceExporter.ts — Rendu Hors-Ligne Complet (~1-2 s) du Morceau (Percussions + Bus + FX + Toada + Master -14 LUFS) (< 120 lignes).
  */
-import { processOfflineStereoArraysThroughMasterBus } from '../../audio/worklet/master-bus/masterBusProcessor';
 import { instrumentsConfig } from '../../data';
 import type { PresetTimingCalculation } from '../../hooks/cloud-bounce/cloudPresetTimingCalculator';
 import {
@@ -10,11 +9,12 @@ import {
   sanitizeEnsembleAmount, useSequencerStore,
 } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
-import { audioBufferToWav } from '../audio-buffer/audioBufferWavConverter';
-import { calibrateBounceLoudnessInPlace } from '../bounceLoudnessCalibrator';
+import { calibrateBounceLoudnessAsync, processOfflineMasterBusAsync } from './asyncBounceMastering';
+import { encodeStereoPcmWavAsync } from './asyncWavPcmEncoder';
 import { buildFullSongUnrolledTimeline, formatFullSongBounceFilename, unrollTracksForFullSong } from './fullSongBounceTiming';
 import { renderOfflineBaquePass } from './offlineBaquePassRenderer';
 import { buildOfflineMasterFxStage } from './offlineMasterFxGraph';
+import { renderOfflineContextWithProgress, yieldBrowserFrame } from './offlineProgressHelper';
 import { scheduleOfflineVocalTracks } from './offlineVocalToadaRenderer';
 
 export interface FullSongBounceOptions {
@@ -80,7 +80,6 @@ export async function renderFullSongBounceOffline(opts: FullSongBounceOptions = 
     disableEq, disableFx, globalBypass: store.globalAutomationBypass, onProgress: opts.onProgress,
   });
 
-  opts.onProgress?.(72, 'Rendu des Voix Toada & Effets Master...', 'Renderizando Vozes Toada & Efeitos Master...');
   const nSamples = timeline.totalSamples;
   const fxCtx = new OfflineCtx(4, nSamples, sr);
   const fxNodes = buildOfflineMasterFxStage(fxCtx, {
@@ -111,23 +110,31 @@ export async function renderFullSongBounceOffline(opts: FullSongBounceOptions = 
     ignoreGlobalPitch: Boolean(src.metadata?.ignoreMelodyPitch ?? store.metadata?.ignoreMelodyPitch),
   });
 
-  const fxOut = await fxCtx.startRendering();
-  opts.onProgress?.(88, 'Mastering LUFS (-14 LUFS / -0.5 dBFS)...', 'Masterização LUFS (-14 LUFS / -0.5 dBFS)...');
+  await yieldBrowserFrame();
+  const hasBaque = baqueTracks.length > 0;
+  const fxOut = await renderOfflineContextWithProgress({
+    offlineCtx: fxCtx, totalDurationSec: timeline.totalDurationSec,
+    pctStart: hasBaque ? 59 : 25, pctEnd: 70, durationRatioStart: hasBaque ? 0.75 : 0, durationRatioEnd: 1, onProgress: opts.onProgress,
+  });
+
+  opts.onProgress?.(72, 'Normalisation -14 LUFS & Master Bus...', 'Normalização -14 LUFS e Master Bus...');
+  await yieldBrowserFrame();
   const outL = fxOut.getChannelData(0), outR = fxOut.getChannelData(1);
   const compOverride = opts.masterCompressor ?? src.masterCompressor;
-  processOfflineStereoArraysThroughMasterBus(outL, outR, sr, {
+  await processOfflineMasterBusAsync(outL, outR, sr, {
     ...(src.masterFX?.masterBus || store.masterFX?.masterBus || {}),
     ...(compOverride ? { thresholdDb: compOverride.threshold, ratio: compOverride.ratio } : {}),
     compressorEnabled: ((src.masterEffectsActive ?? store.masterEffectsActive)?.compressor ?? true) && !disableFx,
     ecoBypassAesthetic: disableFx, monoCheck: Boolean(src.isMasterMono ?? store.isMasterMono), sumSidechainToMix: true,
   }, fxOut.getChannelData(2), fxOut.getChannelData(3));
-  calibrateBounceLoudnessInPlace(outL, outR, sr);
+  await calibrateBounceLoudnessAsync(outL, outR, sr, opts.onProgress);
 
-  const finalBuf = fxCtx.createBuffer(2, nSamples, sr);
-  finalBuf.copyToChannel(outL as any, 0); finalBuf.copyToChannel(outR as any, 1);
+  opts.onProgress?.(76, 'Encodage audio PCM .wav...', 'Codificando áudio PCM .wav...');
+  await yieldBrowserFrame();
+  const wavBlob = await encodeStereoPcmWavAsync(outL, outR, sr);
   const title = src.metadata?.toada || src.name || store.metadata?.toada || store.metadata?.ritmo || 'morceau';
   return {
-    wavBlob: audioBufferToWav(finalBuf), filename: formatFullSongBounceFilename(title, timeline.timing.bpm),
+    wavBlob, filename: formatFullSongBounceFilename(title, timeline.timing.bpm),
     totalDurationSec: timeline.totalDurationSec, musicalDurationSec: timeline.musicalDurationSec,
     sampleRate: sr, expandedMeasuresCount: timeline.expanded.length,
   };

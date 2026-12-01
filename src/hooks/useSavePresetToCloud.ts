@@ -45,7 +45,7 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
     setVisibility(canPublishToGroup ? 'mestre_group' : 'private');
   }, [canPublishToGroup]);
 
-  const { genererEtUploaderPresetCloudBounce, isBouncingCloud, progress, stepLabel } = useCloudAudioBounce();
+  const { genererEtUploaderPresetCloudBounce, isBouncingCloud, progress, stepLabel, setStage, setProgress } = useCloudAudioBounce();
 
   const rawGroupId = (userProfile?.groupId || '').trim();
   const isSamambaiaMember = isLegacySamambaiaGroup(rawGroupId);
@@ -99,13 +99,14 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
       return;
     }
     setIsSaving(true);
+    setProgress(0);
     try {
       const effectiveOptions = finder.isForeignActivePreset ? { ...options, forceNew: true } : options;
       await executeSavePresetToCloud({
         name, presetData, userProfile, isAdmin, isMestre, visibility, isDraft,
         isShowcase: isSuperAdmin ? isShowcase : false, keepInGroup,
         effectiveMestreId, effectiveGroupId, matchedPreset: finder.matchedPreset, loadedMorceauId,
-        cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce,
+        cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce, setStage,
         lang, sequencer, queryClient, onClose, options: effectiveOptions,
       });
     } catch (err: any) {

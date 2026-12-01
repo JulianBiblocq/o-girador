@@ -24,7 +24,7 @@ export interface BounceLoudnessCalibrationResult {
 
 interface BiquadCoeffs { b0: number; b1: number; b2: number; a1: number; a2: number; }
 
-function computeKWeightingCoeffs(sr: number): { shelf: BiquadCoeffs; rlb: BiquadCoeffs } {
+export function computeKWeightingCoeffs(sr: number): { shelf: BiquadCoeffs; rlb: BiquadCoeffs } {
   const A = Math.pow(10, 3.999843853973347 / 40), wS = (2 * Math.PI * 1681.974450955533) / sr;
   const cosS = Math.cos(wS), alphaS = Math.sin(wS) / (2 * 0.7071752369554196), kS = 2 * Math.sqrt(A) * alphaS;
   const a0S = (A + 1) - (A - 1) * cosS + kS;

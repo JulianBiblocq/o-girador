@@ -20,6 +20,7 @@ import { resolveBounceNoteTrigger } from '../baqueBounceTiming';
 import { buildOfflineTrackGraph } from '../baqueBounceTrackGraph';
 import type { FullSongUnrolledTimeline } from './fullSongBounceTiming';
 import { accumulateBusAuxSendsIntoBuffers, attachOfflineTrackAuxSends } from './offlineAuxSendsHelper';
+import { maybeYieldTimeSlice, nowPerfMs, renderOfflineContextWithProgress, yieldBrowserFrame } from './offlineProgressHelper';
 
 export interface OfflineBaquePassBuffers {
   instDryL: Float32Array;
@@ -52,7 +53,7 @@ export async function renderOfflineBaquePass(params: {
   const distSendL = new Float32Array(nSamples), distSendR = new Float32Array(nSamples);
   if (baqueTracks.length === 0) return { instDryL, instDryR, revSendL, revSendR, distSendL, distSendR };
 
-  onProgress?.(25, 'Synthèse hors-ligne du Batuque Studio...', 'Síntese offline do Batuque Studio...');
+  onProgress?.(20, 'Synthèse hors-ligne du Batuque Studio...', 'Síntese offline do Batuque Studio...');
   const temperamentMap = computeSectionTemperamentMap(rawTracks);
   const schedule = buildFlatSongSchedule(unrolledTracks, timeline.timing.totalMeasures, timeline.unrolledTimeSigs, instrumentsConfig, null, null, false);
   const baqueIdSet = new Set(baqueTracks.map((t) => t.id));
@@ -79,7 +80,7 @@ export async function renderOfflineBaquePass(params: {
   const barulhoTracker = new OfflineBarulhoPhraseTracker(lookaheadPts, timeline.totalDurationSec);
   const breathingAmount = params.breathingAmount ?? getEffectiveRodaBreathingAmount(useSequencerStore.getState());
   const snareCandidate = resolveAudibleSympathySnareTrack(rawTracks, breathingAmount, null);
-  const lastBuzzTimeSecRef = { value: -10 };
+  const lastBuzzTimeSecRef = { value: -10 }, sliceRef = { value: nowPerfMs() };
 
   for (let i = 0; i < schedule.length / 4; i++) {
     const absTick = schedule[i * 4], packed = schedule[i * 4 + 1], stepVol = schedule[i * 4 + 2], microPct = schedule[i * 4 + 3];
@@ -99,11 +100,16 @@ export async function renderOfflineBaquePass(params: {
       breathingAmount, snareCandidate, lastBuzzTimeSecRef, lookaheadPoints: barulhoTracker.lookahead,
       allTracks: rawTracks, configMap, strokesMaps, sampleCache, offlineRR,
     });
+    if ((i & 255) === 0) await maybeYieldTimeSlice(sliceRef, 30);
   }
   barulhoTracker.finalizeAll(timeline.totalDurationSec);
 
-  onProgress?.(55, 'Mixage des Bus & Compresseurs...', 'Mixando Buses e Compressores...');
-  const p1Out = await pass1Ctx.startRendering();
+  await yieldBrowserFrame();
+  const p1Out = await renderOfflineContextWithProgress({
+    offlineCtx: pass1Ctx, totalDurationSec: timeline.totalDurationSec,
+    pctStart: 25, pctEnd: 58, durationRatioStart: 0, durationRatioEnd: 0.75, onProgress,
+  });
+  sliceRef.value = nowPerfMs();
   if (hasAuxCh) {
     revSendL.set(p1Out.getChannelData(stemPlan.totalChannels)); revSendR.set(p1Out.getChannelData(stemPlan.totalChannels + 1));
     distSendL.set(p1Out.getChannelData(stemPlan.totalChannels + 2)); distSendR.set(p1Out.getChannelData(stemPlan.totalChannels + 3));
@@ -117,6 +123,7 @@ export async function renderOfflineBaquePass(params: {
     accumulateBusAuxSendsIntoBuffers(bL, bR, bus, rawTracks, revSendL, revSendR, distSendL, distSendR, disableFx);
     const ret = resolveBusStemReturn(busId, rawTracks, stemPlan);
     if (ret.gain * ret.sign !== 0) sumBusStemWithPanInto(bL, bR, p1Out.getChannelData(2 * ret.targetStem), p1Out.getChannelData(2 * ret.targetStem + 1), ret.gain * ret.sign, bus.panVal ?? bus.pan);
+    await maybeYieldTimeSlice(sliceRef, 30);
   }
   instDryL.set(p1Out.getChannelData(0)); instDryR.set(p1Out.getChannelData(1));
   return { instDryL, instDryR, revSendL, revSendR, distSendL, distSendR };

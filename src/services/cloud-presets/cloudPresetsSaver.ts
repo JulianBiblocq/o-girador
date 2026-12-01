@@ -16,7 +16,13 @@ import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayload
 import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../../utils/presetPermissions';
 import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
 
-export interface SavePresetCloudOptions { isShowcase?: boolean; keepInGroup?: boolean; skipVocalUpload?: boolean; }
+export interface SavePresetCloudOptions {
+  isShowcase?: boolean;
+  keepInGroup?: boolean;
+  skipVocalUpload?: boolean;
+  onUploadProgress?: (pct: number, labelFr: string, labelPt: string) => void;
+  vocalPctRange?: { start: number; end: number };
+}
 
 export async function savePresetToCloud(
   name: string, presetData: Preset, ownerId: string, visibility: CatalogVisibility,
@@ -44,7 +50,9 @@ export async function savePresetToCloud(
     vocalTransposeSteps: safeTranspose, transpositionSemitones: safeTranspose,
   };
   markAutosaveBaselineClean();
-  const updatedMap = options?.skipVocalUpload ? new Map() : await uploadPendingVocalRecordings(presetToSave);
+  const updatedMap = options?.skipVocalUpload
+    ? new Map()
+    : await uploadPendingVocalRecordings(presetToSave, options?.onUploadProgress, options?.vocalPctRange);
 
   if (updatedMap.size > 0) {
     try {
