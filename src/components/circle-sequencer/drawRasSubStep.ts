@@ -21,7 +21,8 @@ export const drawRasSubStep = (
   _themeBorder: string,
   isPlaying: boolean = false,
   playheadRatio: number = 0,
-  isEco: boolean = false
+  isEco: boolean = false,
+  explicitHitIntensity?: number
 ): void => {
   if (secondState === 0 || secondState === '0' || secondState === '' || secondState === undefined || secondState === null) {
     return;
@@ -45,12 +46,14 @@ export const drawRasSubStep = (
 
   const stamp = getOrCreateXiloAtlasStamp(fillColor, txtColor, text, subRadiusSize, dynamicScale, isAccent);
   let hitIntensity = 0;
-  if (isPlaying && !isEco) {
+  if (typeof explicitHitIntensity === 'number') {
+    hitIntensity = !isEco && explicitHitIntensity > 0.01 ? Math.min(1, explicitHitIntensity) : 0;
+  } else if (isPlaying && !isEco) {
     const stickAngle = -Math.PI / 2 + playheadRatio * Math.PI * 2;
     const deltaRad = ((stickAngle - finalAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
     if (deltaRad <= 0.42) hitIntensity = Math.pow(1 - deltaRad / 0.42, 1.55);
   }
-  const pulseScale = 1 + 0.18 * hitIntensity;
+  const pulseScale = 1 + 0.22 * hitIntensity;
   if (hitIntensity > 0.01) {
     const prevAlpha = ctx.globalAlpha;
     const haloSize = stamp.logicalSize * pulseScale * 1.13, haloHalf = haloSize * 0.5;

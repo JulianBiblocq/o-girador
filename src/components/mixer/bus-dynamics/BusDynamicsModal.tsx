@@ -17,7 +17,7 @@ import {
   useSequencerStore,
   type TrackMeta,
 } from '../../../stores/useSequencerStore';
-import { getBusColor } from '../../../utils/colorHelpers';
+import { getBusMemberColors, getBusStripeGradient } from '../../../utils/colorHelpers';
 import { BusDynamicsArchetypeCards } from './BusDynamicsArchetypeCards';
 import { BusDynamicsHeader } from './BusDynamicsHeader';
 import { BusDynamicsKnobsGrid } from './BusDynamicsKnobsGrid';
@@ -81,7 +81,7 @@ export const BusDynamicsModal: React.FC<BusDynamicsModalProps> = ({
   const settings = resolveEffectiveBusCompressor(busTrack, tracksMeta);
   const naturalArchetype = detectBusArchetypeForGroup(busTrack, tracksMeta);
   const busTitle = formatBusIdentityTitle(busTrack, orderedTracks);
-  const busColor = getBusColor(String(busTrack.id), tracksMeta, instrumentsConfig);
+  const busColor = getBusStripeGradient(getBusMemberColors(String(busTrack.id), tracksMeta, instrumentsConfig), 'to right');
 
   const handleSelectArchetype = (arch: BusCompressorPresetArchetypeId) => {
     setActiveUserPresetId(null);

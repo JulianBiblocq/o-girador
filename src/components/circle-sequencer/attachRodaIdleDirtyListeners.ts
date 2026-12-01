@@ -17,7 +17,9 @@ export function hasRodaVisibilityChanged(next: any, prev: any): boolean {
     next.showLinkedTracksOnRoda !== prev.showLinkedTracksOnRoda ||
     next.isFocusActive !== prev.isFocusActive ||
     next.focusTrackId !== prev.focusTrackId ||
-    next.referenceTrackId !== prev.referenceTrackId
+    next.referenceTrackId !== prev.referenceTrackId ||
+    Boolean(next.isEcoMode) !== Boolean(prev.isEcoMode) ||
+    Boolean(next.ecoConfig?.disableAnimations) !== Boolean(prev.ecoConfig?.disableAnimations)
   ) {
     return true;
   }

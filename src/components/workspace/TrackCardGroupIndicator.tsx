@@ -12,7 +12,7 @@ export const TrackCardGroupIndicator: React.FC<{ visual: TrackGroupVisualInfo | 
         className="absolute left-0 top-0 bottom-0 w-[5px] pointer-events-none z-20"
         style={{ background: barBackground }}
       />
-      {/* Marqueur Maître : bande horizontale supérieure 4px formant le « L » / « Γ » */}
+      {/* Marqueur piste pilote : bande horizontale supérieure 4px formant le « L » / « Γ » */}
       {visual.isMaster && (
         <div
           className="absolute left-0 top-0 right-0 h-[4px] pointer-events-none z-20"

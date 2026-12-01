@@ -1,6 +1,8 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { Language } from '../../types';
+import { getContrastTextColor } from '../../utils/contrastHelpers';
+import { CordelColorPalettePicker } from './CordelColorPalettePicker';
 
 export interface TimelineQuickSectionPopoverProps {
   quickSectionRange: { start: number; end: number } | null;
@@ -10,8 +12,6 @@ export interface TimelineQuickSectionPopoverProps {
   onRangeChange: React.Dispatch<React.SetStateAction<{ start: number; end: number } | null>>;
   onCreate: () => void; onLoadCloudSection?: (insertAtMeasure: number) => void;
 }
-
-const CORDEL_COLORS = ['#e08283', '#f19066', '#f5cd79', '#55efc4', '#74b9ff', '#a29bfe', '#eaddcf'];
 
 export const TimelineQuickSectionPopover = React.memo<TimelineQuickSectionPopoverProps>(({
   quickSectionRange, quickSectionName, quickSectionColor, quickSectionLevel,
@@ -25,7 +25,7 @@ export const TimelineQuickSectionPopover = React.memo<TimelineQuickSectionPopove
 
   return (
     <div
-      className="absolute z-[85] bg-[var(--cordel-bg)] text-[var(--cordel-text)] p-3 border-2 border-black shadow-[3px_3px_0px_rgba(0,0,0,1)] flex flex-col gap-2 rounded-sm"
+      className="absolute z-[85] bg-[var(--cordel-bg)] text-[var(--cordel-text)] p-3 border-2 border-[var(--cordel-ink-dark)] shadow-[3px_3px_0px_var(--cordel-ink-dark)] flex flex-col gap-2 rounded-sm"
       style={{ left: `${posX}px`, top: '100%', marginTop: '4px', width: '260px' }}
       onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
     >
@@ -33,7 +33,7 @@ export const TimelineQuickSectionPopover = React.memo<TimelineQuickSectionPopove
         <span className="text-[9px] font-bold uppercase tracking-wider opacity-80">
           {lang === 'fr' ? `NOUVELLE SECTION (M. ${quickSectionRange.start + 1} - ${quickSectionRange.end + 1})` : `NOVA SEÇÃO (C. ${quickSectionRange.start + 1} - ${quickSectionRange.end + 1})`}
         </span>
-        <button type="button" className="text-xs hover:text-red-500 font-bold cursor-pointer" onClick={onClose} aria-label="Fermer"><X size={14} /></button>
+        <button type="button" className="text-xs hover:text-[var(--cordel-status-danger)] font-bold cursor-pointer" onClick={onClose} aria-label="Fermer"><X size={14} /></button>
       </div>
 
       <div className="flex flex-col gap-1">
@@ -96,20 +96,21 @@ export const TimelineQuickSectionPopover = React.memo<TimelineQuickSectionPopove
         </select>
       </div>
 
-      <div className="flex gap-1.5 justify-center py-1">
-        {CORDEL_COLORS.map(color => (
-          <button
-            key={color} type="button" onClick={() => onColorChange(color)}
-            className={`w-4.5 h-4.5 rounded-full cursor-pointer border border-black/35 transition-transform ${quickSectionColor === color ? 'scale-120 ring-1 ring-[var(--cordel-text)]' : 'hover:scale-110'}`}
-            style={{ backgroundColor: color }}
-          />
-        ))}
+      <div className="py-1">
+        <CordelColorPalettePicker value={quickSectionColor} onChange={onColorChange} lang={lang} compact />
       </div>
 
       <div className="flex flex-col gap-1 mt-1">
-        <button type="button" onClick={onCreate} className="w-full bg-[var(--cordel-text)] text-[var(--cordel-bg)] font-bold text-[10px] py-1.5 rounded cordel-border-sm hover:opacity-95 cursor-pointer text-center">{lang === 'fr' ? 'Créer la section' : 'Criar seção'}</button>
+        <button
+          type="button"
+          onClick={onCreate}
+          style={{ backgroundColor: quickSectionColor, color: getContrastTextColor(quickSectionColor) }}
+          className="w-full font-bold text-[10px] py-1.5 rounded-none border-2 border-[var(--cordel-ink-dark)] shadow-[1.5px_1.5px_0px_var(--cordel-ink-dark)] hover:brightness-105 cursor-pointer text-center"
+        >
+          {lang === 'fr' ? 'Créer la section' : 'Criar seção'}
+        </button>
         {onLoadCloudSection && (
-          <button type="button" onClick={() => { onLoadCloudSection(quickSectionRange.start); onClose(); }} className="w-full bg-emerald-600 text-white font-bold text-[10px] py-1.5 rounded cordel-border-sm hover:bg-emerald-700 cursor-pointer text-center">{lang === 'fr' ? 'Insérer section enregistrée' : 'Inserir seção gravada'}</button>
+          <button type="button" onClick={() => { onLoadCloudSection(quickSectionRange.start); onClose(); }} className="w-full bg-[var(--cordel-status-success)] text-[var(--cordel-on-accent)] font-bold text-[10px] py-1.5 rounded-none cordel-border-sm hover:opacity-90 cursor-pointer text-center">{lang === 'fr' ? 'Insérer section enregistrée' : 'Inserir seção gravada'}</button>
         )}
       </div>
     </div>

@@ -101,13 +101,13 @@ export const ChannelStripHeader: React.FC<ChannelStripHeaderProps> = ({
               <span className="font-cactus font-black text-[9px] truncate">{displayName}</span>
             </div>
             {roleBadge === 'M' && (
-              <span data-testid="track-role-master-badge" title={lang === 'fr' ? 'Piste Maître du groupe lié' : 'Faixa Mestre do grupo vinculado'} className="px-1 py-px bg-[var(--cordel-ink-dark)] text-[var(--cordel-parchment-bg)] border border-[var(--cordel-parchment-bg)]/60 font-mono text-[7.5px] font-black leading-none flex items-center gap-0.5 shrink-0">
+              <span data-testid="track-role-master-badge" title={lang === 'fr' ? 'Piste pilote du groupe lié' : 'Faixa piloto do grupo vinculado'} className="px-1 py-px bg-[var(--cordel-ink-dark)] text-[var(--cordel-parchment-bg)] border border-[var(--cordel-parchment-bg)]/60 font-mono text-[7.5px] font-black leading-none flex items-center gap-0.5 shrink-0">
                 <svg className="w-2 h-2 shrink-0" viewBox="0 0 10 10"><polygon points="5,0.6 9.4,5 5,9.4 0.6,5" fill="currentColor" /></svg>
                 <span>M</span>
               </span>
             )}
             {roleBadge.startsWith('S:') && (
-              <span data-testid="track-role-slave-badge" title={lang === 'fr' ? `Piste Esclave liée à ${roleBadge.slice(2)}` : `Faixa Escrava vinculada a ${roleBadge.slice(2)}`} className="px-1 py-px bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] border border-[var(--cordel-ink-dark)] font-mono text-[7.5px] font-black leading-none flex items-center gap-0.5 shrink-0">
+              <span data-testid="track-role-slave-badge" title={lang === 'fr' ? `Piste liée à ${roleBadge.slice(2)}` : `Faixa vinculada a ${roleBadge.slice(2)}`} className="px-1 py-px bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] border border-[var(--cordel-ink-dark)] font-mono text-[7.5px] font-black leading-none flex items-center gap-0.5 shrink-0">
                 <svg className="w-2 h-2 shrink-0" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M2 1.5v4.5h5.5M5.5 4l2.2 2-2.2 2" /></svg>
                 <span>{roleBadge.slice(2)}</span>
               </span>

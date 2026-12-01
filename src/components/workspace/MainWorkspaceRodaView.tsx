@@ -90,6 +90,7 @@ export const MainWorkspaceRodaView: React.FC<MainWorkspaceRodaViewProps> = ({
             <RodaCentralTopBar
               isActive={isRodaWorkspaceActive}
               isPistasOpen={isPistasOpen}
+              showReverseTracksBtn
               className="w-full shrink-0"
               rightAction={isUnder1280 && !isDrawerOpenUnder1280 ? (
                 <button type="button" onClick={handleOpenDrawer} className="h-8 px-2 border border-[var(--cordel-border)] bg-[var(--cordel-card-btn-bg)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] text-[10px] font-cactus font-bold flex items-center gap-1 shadow-[1px_1px_0_var(--cordel-shadow-color)] cursor-pointer shrink-0" title="Informations">

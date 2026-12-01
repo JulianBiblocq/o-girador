@@ -95,7 +95,7 @@ export function getBusStripeGradient(
 }
 
 /**
- * Retourne la couleur vive du coup fort du Maître pour un groupe Track-Linking,
+ * Retourne la couleur vive du coup fort de la piste pilote pour un groupe lié,
  * ou la couleur vive du premier membre pour un Bus Audio.
  */
 export function getBusColor(busId: string, tracks: any[], instrumentsConfig: any[]): string {

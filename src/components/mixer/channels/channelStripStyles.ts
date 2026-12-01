@@ -6,11 +6,14 @@ import { instrumentsConfig } from '../../../data';
 import {
   getBusColor,
   getBusMemberColors,
+  getBusStripeGradient,
   getContrastColor,
   getInstrumentPrimaryStrongColor,
   getRootLinkGroupId,
   getTopParentBusId,
 } from '../../../utils/colorHelpers';
+import { getTrackGroupVisual } from '../../workspace/trackGroupVisual';
+import type { ChannelStripGroupFrameData } from './ChannelStripGroupFrame';
 
 export function computeChannelStripStyles({
   track,
@@ -45,30 +48,53 @@ export function computeChannelStripStyles({
 
   const topBusId = getTopParentBusId(track, tracksMeta);
   const rootLinkId = getRootLinkGroupId(track, tracksMeta);
-  const effectiveGroupPos = busPosition !== 'none' ? busPosition : linkPosition;
-  const effectiveGroupId = topBusId || rootLinkId;
-  const borderWidth = isDragOver ? '5px' : '3px';
+  const isStandaloneBusFolder = Boolean(
+    busPosition === 'none' && linkPosition === 'none' && (track.isBusFolder || track.isLinkFolder)
+  );
+  const effectiveGroupPos: 'first' | 'middle' | 'last' | 'single' | 'none' =
+    busPosition !== 'none' ? busPosition : linkPosition !== 'none' ? linkPosition : (isStandaloneBusFolder ? 'single' : 'none');
+  const effectiveGroupId = topBusId || rootLinkId || (isStandaloneBusFolder ? String(track.id) : null);
+  const borderPx = isDragOver ? 5 : 3;
+  const borderWidth = `${borderPx}px`;
+  let groupFrame: ChannelStripGroupFrameData | null = null;
 
   if (effectiveGroupPos !== 'none' && effectiveGroupId) {
     const memberColors = getBusMemberColors(effectiveGroupId, tracksMeta, instrumentsConfig);
-    const busColor = memberColors[0] || '#8b2a1a';
-    const lastBusColor = memberColors[memberColors.length - 1] || busColor;
+    const busColor = memberColors[0] || 'var(--cordel-wood)';
+    const horizBg = getBusStripeGradient(memberColors, 'to right');
+    const vertBg = getBusStripeGradient(memberColors, 'to bottom');
+    const groupVis = !track.isBusFolder && !track.isLinkFolder
+      ? getTrackGroupVisual(track as TrackGroup, tracksMeta as TrackGroup[])
+      : null;
+
     if (isDragOver) {
       groupStyle.backgroundColor = `color-mix(in srgb, var(--cordel-bg) 82%, ${busColor} 18%)`;
       groupStyle.boxShadow = `0 0 22px ${busColor}77, inset 0 0 15px ${busColor}22`;
     }
-    groupStyle.borderTop = `${borderWidth} solid ${busColor}`;
-    groupStyle.borderBottom = `${borderWidth} solid ${lastBusColor}`;
-    if (effectiveGroupPos === 'first') {
-      groupStyle.borderLeft = `${borderWidth} solid ${busColor}`;
+    groupStyle.borderTop = `${borderWidth} solid transparent`;
+    groupStyle.borderBottom = `${borderWidth} solid transparent`;
+    if (effectiveGroupPos === 'single') {
+      groupStyle.borderLeft = `${borderWidth} solid transparent`;
+      groupStyle.borderRight = `${borderWidth} solid transparent`;
+    } else if (effectiveGroupPos === 'first') {
+      groupStyle.borderLeft = `${borderWidth} solid transparent`;
       groupStyle.borderRight = '1.5px dashed rgba(26, 26, 26, 0.15)';
     } else if (effectiveGroupPos === 'middle') {
       groupStyle.borderLeft = '1.5px dashed rgba(26, 26, 26, 0.15)';
       groupStyle.borderRight = '1.5px dashed rgba(26, 26, 26, 0.15)';
     } else if (effectiveGroupPos === 'last') {
       groupStyle.borderLeft = '1.5px dashed rgba(26, 26, 26, 0.15)';
-      groupStyle.borderRight = `${borderWidth} solid ${lastBusColor}`;
+      groupStyle.borderRight = `${borderWidth} solid transparent`;
     }
+
+    groupFrame = {
+      horizBg,
+      vertBg,
+      thicknessPx: borderPx,
+      showLeft: effectiveGroupPos === 'first' || effectiveGroupPos === 'single',
+      showRight: effectiveGroupPos === 'last' || effectiveGroupPos === 'single',
+      isPilotTrack: Boolean(groupVis?.isMaster),
+    };
   }
 
   const ownInstrumentColor = getInstrumentPrimaryStrongColor(inst, track);
@@ -106,5 +132,5 @@ export function computeChannelStripStyles({
     opacity: isWagonMember && isDraggingWagon ? 0.25 : undefined,
   };
 
-  return { groupStyle, linkStyle, faderColor, faderTextColor, paddingTop, paddingBottom, style };
+  return { groupStyle, groupFrame, linkStyle, faderColor, faderTextColor, paddingTop, paddingBottom, style };
 }

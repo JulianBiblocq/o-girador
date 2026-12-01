@@ -1,6 +1,8 @@
 import { SongMarker } from '../../types';
+import { DEFAULT_MARKER_COLOR } from '../../constants/cordelPalette';
 import { OverlayCacheState } from './circleSequencerTypes';
 import { applyCordelInkedPatina } from '../../utils/colorHelpers';
+import { getContrastTextColor, isDarkContrastText, resolveColorToHex } from '../../utils/contrastHelpers';
 
 export function applyPreRollCountdown(
   container: HTMLDivElement,
@@ -38,9 +40,9 @@ export function applyPreRollCountdown(
     afficheurEl.style.backgroundColor = 'var(--cordel-wood)';
     cache.bgColor = 'var(--cordel-wood)';
   }
-  if (cache.color !== '#f4ecd8') {
-    textEl.style.color = '#f4ecd8';
-    cache.color = '#f4ecd8';
+  if (cache.color !== 'var(--cordel-on-accent)') {
+    textEl.style.color = 'var(--cordel-on-accent)';
+    cache.color = 'var(--cordel-on-accent)';
   }
   if (cache.textShadow !== 'none') {
     textEl.style.textShadow = 'none';
@@ -78,7 +80,10 @@ export function applyMarkerOverlay(
   if (!afficheurEl.classList.contains('xilo-wood-stamp')) {
     afficheurEl.classList.add('xilo-wood-stamp');
   }
-  const targetBgColor = applyCordelInkedPatina(activeMarker.color || '#f19066');
+  const rawHex = resolveColorToHex(activeMarker.color) || activeMarker.color || DEFAULT_MARKER_COLOR;
+  const targetBgColor = applyCordelInkedPatina(rawHex);
+  const targetTextColor = getContrastTextColor(targetBgColor);
+  const targetShadow = isDarkContrastText(targetTextColor) ? 'none' : '0 1px 1px rgba(0,0,0,0.45)';
   if (cache.bgColor !== targetBgColor) {
     afficheurEl.style.backgroundColor = targetBgColor;
     cache.bgColor = targetBgColor;
@@ -87,13 +92,13 @@ export function applyMarkerOverlay(
     textEl.innerText = activeMarker.name;
     lastOverlayTextRef.current = activeMarker.name;
   }
-  if (cache.color !== '#1a1a1a') {
-    textEl.style.color = '#1a1a1a';
-    cache.color = '#1a1a1a';
+  if (cache.color !== targetTextColor) {
+    textEl.style.color = targetTextColor;
+    cache.color = targetTextColor;
   }
-  if (cache.textShadow !== '0 1px 0 rgba(244,236,216,0.28)') {
-    textEl.style.textShadow = '0 1px 0 rgba(244,236,216,0.28)';
-    cache.textShadow = '0 1px 0 rgba(244,236,216,0.28)';
+  if (cache.textShadow !== targetShadow) {
+    textEl.style.textShadow = targetShadow;
+    cache.textShadow = targetShadow;
   }
 
   const lines = activeMarker.name.split('\n');

@@ -24,13 +24,14 @@ export const BusDynamicsHeader: React.FC<BusDynamicsHeaderProps> = ({
 }) => {
   const lit = enabled && !disableFx;
   return (
-    <div className="flex flex-col w-full bg-[var(--master-header-bg)] text-[var(--master-header-text)] border-b-[3px] border-[var(--cordel-border)] shrink-0 select-none">
+    <div className="flex flex-col w-full bg-[var(--master-header-bg)] text-[var(--master-header-text)] border-b-[3px] border-[var(--cordel-border)] shrink-0 select-none relative">
+      <div className="h-[3px] w-full pointer-events-none" style={{ background: busColor }} aria-hidden="true" />
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             aria-hidden="true"
             className="w-3.5 h-3.5 shrink-0 border-2 border-[var(--master-border)] rounded-none"
-            style={{ backgroundColor: busColor }}
+            style={{ background: busColor }}
           />
           <div className="flex flex-col min-w-0">
             <span className="font-cactus font-black text-sm md:text-base tracking-widest uppercase truncate">

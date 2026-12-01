@@ -81,8 +81,8 @@ export const MARACATU_THEME: ThemePalette = {
   },
   agbe: {
     mixerBg: '#103a20', color: '#22c55e',
-    strong: '#15803d', weak: '#4ade80', accent: '#a7f3d0', muted: '#052e16', special: '#dcfce7',
-    overrides: { 'S': '#dcfce7', 'V': '#a7f3d0' }
+    strong: '#22c55e', weak: '#86efac', accent: '#bbf7d0', muted: '#052e16', special: '#dcfce7',
+    overrides: { 'S': '#dcfce7', 'V': '#bbf7d0' }
   },
   mineiro: {
     mixerBg: '#192e1b', color: '#588157',

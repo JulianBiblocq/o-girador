@@ -1,7 +1,6 @@
 /**
- * rodaTrackFrameCache.ts — Cache O(1) par piste/mesure pour `drawPercussionTrack` (< 95 lignes).
- * Évite de réallouer et trier en O(N²) `resolveTrackStepsForMeasure` (`M`, `M+1`, `M-1`) et
- * `buildCandidateAnglesForSweep` à 60–120 FPS sur les 6 à 9 anneaux de la Roda hors mode Éco.
+ * rodaTrackFrameCache.ts — Cache O(1) 3-slots (`curr | next | prev`) par piste pour la Roda (< 130 L).
+ * Élimine toute réallocation de `resolveTrackStepsForMeasure` (`M`, `M+1`, `M-1`) et `buildCandidateAnglesForSweep` à 60/120 FPS.
  */
 import { TrackGroup } from '../../types';
 import { useTransportStore } from '../../stores/useTransportStore';
@@ -32,7 +31,7 @@ interface CandidateAnglesCacheEntry {
 }
 
 interface TrackRodaCache {
-  slots: [MeasureSlotEntry | null, MeasureSlotEntry | null];
+  slots: [MeasureSlotEntry | null, MeasureSlotEntry | null, MeasureSlotEntry | null];
   candidates: CandidateAnglesCacheEntry | null;
 }
 
@@ -49,7 +48,7 @@ export function getRodaTrackFrameCacheSize(): number {
 function getOrCreateTrackCache(trackId: number): TrackRodaCache {
   let entry = cacheByTrackId.get(trackId);
   if (!entry) {
-    entry = { slots: [null, null], candidates: null };
+    entry = { slots: [null, null, null], candidates: null };
     if (cacheByTrackId.size > 48) cacheByTrackId.clear();
     cacheByTrackId.set(trackId, entry);
   }
@@ -57,7 +56,7 @@ function getOrCreateTrackCache(trackId: number): TrackRodaCache {
 }
 
 export function resolveCachedTrackStepsForMeasure(
-  slotIdx: 0 | 1,
+  slotIdx: 0 | 1 | 2,
   track: TrackGroup,
   rawTracks: TrackGroup[],
   measureIdx: number,
@@ -110,11 +109,8 @@ export function getCachedCandidateAnglesForSweep(
     a === b || (a.length === b.length && (a.length === 0 || (a[0] === b[0] && a[a.length - 1] === b[b.length - 1])));
 
   if (
-    c &&
-    c.isPlaying === isPlaying &&
-    c.sweepMode === sweepKey &&
-    c.canNext === canSweepNext &&
-    c.canPrev === canSweepPrev &&
+    c && c.isPlaying === isPlaying && c.sweepMode === sweepKey &&
+    c.canNext === canSweepNext && c.canPrev === canSweepPrev &&
     sameArrayContents(c.currRef, currAngles) &&
     (!canSweepNext || sameArrayContents(c.nextRef, nextAngles)) &&
     (!canSweepPrev || sameArrayContents(c.prevRef, prevAngles))

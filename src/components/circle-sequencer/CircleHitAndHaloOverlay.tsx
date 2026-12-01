@@ -1,69 +1,66 @@
 import React from 'react';
 import { RIM_RADIUS } from './circleSequencerConstants';
 
-export const MAX_RODA_HIT_SLOTS = 10;
-
 interface CircleHitAndHaloOverlayProps {
+  hitCanvasRef: React.RefObject<HTMLCanvasElement | null>;
   haloGroupRef: React.RefObject<SVGGElement | null>;
   haloOuterRef: React.RefObject<SVGCircleElement | null>;
   haloInnerRef: React.RefObject<SVGCircleElement | null>;
-  hitSlotRefs: React.MutableRefObject<Array<SVGCircleElement | null>>;
+  isMobile?: boolean;
 }
 
 /**
- * Calque `<svg>` GPU ultra-léger (`z-[3]`, `pointer-events: none`) dédié aux effets éphémères :
- * - Halo métronomique et léger pulse sous la Baguette (`z-[5]`),
- * - Garantit que `stepsCanvas` (`z-[2]`) reste 100 % pur et statique (`Draws/f = 0`, `0.00 ms/frame`).
+ * Calque éphémère `z-[3]` (`pointer-events: none`) au-dessus de `stepsCanvas` (`z-[2]`) :
+ * - `<canvas ref={hitCanvasRef}>` : rebond 60 FPS Zéro-GC des pastilles frappées (64 dirty-rects pré-alloués),
+ * - `<svg>` : halo métronomique GPU sans redessiner `stepsCanvas` (`Draws/f = 0` hors impact).
  */
 export const CircleHitAndHaloOverlay: React.FC<CircleHitAndHaloOverlayProps> = React.memo(({
+  hitCanvasRef,
   haloGroupRef,
   haloOuterRef,
   haloInnerRef,
-  hitSlotRefs,
+  isMobile = false,
 }) => {
   const haloRadius = RIM_RADIUS + 18;
-  return (
-    <svg
-      viewBox="0 0 1200 1200"
-      className="absolute inset-0 w-full h-full pointer-events-none select-none z-[3]"
-      aria-hidden="true"
-    >
-      <g ref={haloGroupRef} style={{ display: 'none', opacity: 0, willChange: 'opacity' }}>
-        <circle
-          ref={haloOuterRef}
-          cx={600}
-          cy={600}
-          r={haloRadius}
-          fill="none"
-          stroke="var(--cordel-gold)"
-          strokeOpacity={0.26}
-          strokeWidth={20}
-        />
-        <circle
-          ref={haloInnerRef}
-          cx={600}
-          cy={600}
-          r={haloRadius}
-          fill="none"
-          stroke="var(--cordel-gold)"
-          strokeWidth={8}
-        />
-      </g>
+  const initPx = isMobile ? 600 : 1200;
 
-      {Array.from({ length: MAX_RODA_HIT_SLOTS }, (_, idx) => (
-        <circle
-          key={idx}
-          ref={(el) => { hitSlotRefs.current[idx] = el; }}
-          cx={0}
-          cy={0}
-          r={18}
-          fill="none"
-          stroke="var(--cordel-gold)"
-          strokeWidth={2.6}
-          style={{ display: 'none', opacity: 0, willChange: 'transform, opacity' }}
-        />
-      ))}
-    </svg>
+  return (
+    <>
+      <canvas
+        ref={hitCanvasRef}
+        width={initPx}
+        height={initPx}
+        className="absolute inset-0 w-full h-full block aspect-square pointer-events-none select-none z-[3]"
+        aria-hidden="true"
+      />
+      <svg
+        viewBox="0 0 1200 1200"
+        className="absolute inset-0 w-full h-full pointer-events-none select-none z-[3]"
+        aria-hidden="true"
+      >
+        <g ref={haloGroupRef} style={{ display: 'none', opacity: 0, willChange: 'opacity' }}>
+          <circle
+            ref={haloOuterRef}
+            cx={600}
+            cy={600}
+            r={haloRadius}
+            fill="none"
+            stroke="var(--cordel-gold)"
+            strokeOpacity={0.26}
+            strokeWidth={20}
+          />
+          <circle
+            ref={haloInnerRef}
+            cx={600}
+            cy={600}
+            r={haloRadius}
+            fill="none"
+            stroke="var(--cordel-gold)"
+            strokeWidth={8}
+          />
+        </g>
+      </svg>
+    </>
   );
 });
 

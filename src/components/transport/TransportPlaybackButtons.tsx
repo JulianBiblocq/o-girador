@@ -32,7 +32,7 @@ export const TransportPlaybackButtons: React.FC<TransportPlaybackButtonsProps> =
   lang,
 }) => {
   return (
-    <div className="flex items-center gap-1 sm:gap-2 lg:gap-3 shrink-0 max-xl:ml-auto xl:absolute xl:left-[calc(50%-9px)] xl:-translate-x-1/2 xl:top-1/2 xl:-translate-y-1/2">
+    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 max-xl:ml-auto xl:absolute xl:left-[calc(50%-9px)] xl:-translate-x-1/2 xl:top-1/2 xl:-translate-y-1/2">
       <CordelTransportTrio
         isPlaying={isPlaying}
         isLoading={isLoading}

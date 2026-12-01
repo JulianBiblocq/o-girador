@@ -87,14 +87,21 @@ describe('Lot 2 — xiloTextureAtlas 2048×2048 (Epoch Reset) & stepsCanvas Zér
     };
     clearRodaTrackFrameCache();
     useSequencerStore.setState({ tracks: [trkVaried], tracksVersion: 2 });
-    syncRodaStepsCanvas({ ...baseArgs, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.55 });
+    syncRodaStepsCanvas({ ...baseArgs, isCurrentlyPlaying: true, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.55 });
     mock.reset();
-    expect(syncRodaStepsCanvas({ ...baseArgs, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.60 })).toBe(false);
+    expect(syncRodaStepsCanvas({ ...baseArgs, isCurrentlyPlaying: true, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.60 })).toBe(false);
     expect(mock.getDraws()).toBe(0);
-    expect(syncRodaStepsCanvas({ ...baseArgs, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.64 })).toBe(true);
+    // Entrée sous le balai (masquage FADING_MASKED sur stepsCanvas) -> 1re mise à jour discrète
+    expect(syncRodaStepsCanvas({ ...baseArgs, isCurrentlyPlaying: true, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.64 })).toBe(true);
     expect(mock.getClips()).toBe(0);
     mock.reset();
-    expect(syncRodaStepsCanvas({ ...baseArgs, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.70 })).toBe(false);
+    // Milieu du balai -> 0 redessin sur stepsCanvas (fondu pris en charge par hitCanvas)
+    expect(syncRodaStepsCanvas({ ...baseArgs, isCurrentlyPlaying: true, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.66 })).toBe(false);
+    expect(mock.getDraws()).toBe(0);
+    // Sortie du bord arrière du balai -> 2e mise à jour discrète (inscription finale), puis repos 0 draw
+    expect(syncRodaStepsCanvas({ ...baseArgs, isCurrentlyPlaying: true, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.70 })).toBe(true);
+    mock.reset();
+    expect(syncRodaStepsCanvas({ ...baseArgs, isCurrentlyPlaying: true, visibleTracks: [trkVaried], rawTracks: [trkVaried], playheadRatio: 0.76 })).toBe(false);
     expect(mock.getDraws()).toBe(0);
 
     const tRad = getTrackRadius(0, 1), ang2 = -Math.PI / 2 + 0.125 * Math.PI * 2;

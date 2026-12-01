@@ -103,9 +103,9 @@ export const RightSidebarYouTubePreview: React.FC<RightSidebarYouTubePreviewProp
               className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
             />
             <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <span className="w-12 h-9 border-2 border-[var(--cordel-border)] bg-[var(--cordel-bg)] text-[var(--cordel-text)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center group-hover:scale-105 transition-transform">
-                <svg viewBox="0 0 16 16" className="w-4 h-4 ml-0.5" fill="currentColor" aria-hidden="true">
-                  <polygon points="4,2.5 13.5,8 4,13.5" />
+              <span className="w-12 h-12 rounded-none bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] border-2 border-[var(--cordel-ink-dark)] shadow-[3px_3px_0px_var(--cordel-ink-dark)] flex items-center justify-center group-hover:bg-[var(--cordel-wood)] group-hover:text-[var(--cordel-parchment-bg)] group-hover:-translate-y-0.5 hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-parchment-bg)] hover:-translate-y-0.5 transition-all">
+                <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current translate-x-[1px]" aria-hidden="true">
+                  <polygon points="5,3.5 20,12 5,20.5" />
                 </svg>
               </span>
             </span>

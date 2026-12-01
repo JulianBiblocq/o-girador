@@ -117,7 +117,8 @@ describe('[PERF] Autopsie Cycles de Vie : Play #1 -> Stop / ×1 -> Play #2, PLL 
       frozenStickAngleRef: ref(0), rotorCache: { lastTransform: '', lastBroomVisible: false, needleAnim: { cancel: cancelSpy } as any },
     });
     expect(cancelSpy).toHaveBeenCalled();
-    expect(shouldShowRodaSweepBroom(true, true, 'sweep6h', 0.1, '4/4', '4/4', '4/4', false, false)).toBe(true);
+    expect(shouldShowRodaSweepBroom(true, true, 'sweep6h', 0.1, '4/4', '4/4', '4/4', false, true)).toBe(false);
+    expect(shouldShowRodaSweepBroom(true, true, 'sweep6h', 0.5, '4/4', '4/4', '4/4', false, true)).toBe(true);
 
     const trk: any = { id: 1, instrumentIdx: 0, customName: '1. Marcante', patterns: [{ id: 10, steps: 16, activeSteps: ['D', 0, 'e', 'D', ...Array(12).fill(0)], measureAssignments: Array(12).fill(true) }] };
     const tl = resolveCachedAoVivoTimeline({ cacheRef: ref(null), cursor: resolveVisualCursor(10.0), activeTrack: trk, family: 'alfaia', isLeftHanded: false, state: { tracks: [trk], totalMeasures: 12, bpm: 92 } });

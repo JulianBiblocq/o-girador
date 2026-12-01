@@ -4,6 +4,7 @@ import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useLiveSectionIndex } from '../../hooks/useLiveSectionIndex';
 import { SongSection } from '../../types';
 import { filterTopLevelSections } from '../../utils/sections/resolveTopLevelSectionForMeasure';
+import { getContrastTextColor, resolveColorToHex } from '../../utils/contrastHelpers';
 
 interface RodaSectionRibbonProps {
   compact?: boolean;
@@ -92,30 +93,34 @@ export const RodaSectionRibbon: React.FC<RodaSectionRibbonProps> = ({ compact = 
     <div
       ref={containerRef}
       onWheel={handleWheel}
-      className={`relative overflow-hidden select-none flex items-center ${compact ? 'w-[240px] sm:w-[280px] h-[34px]' : 'w-[220px] sm:w-[320px] md:w-[420px] max-w-[50vw] h-[42px]'}`}
-      style={{ maskImage: 'linear-gradient(to right, transparent 0%, black 15%, black 85%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 15%, black 85%, transparent 100%)' }}
+      className={`relative overflow-hidden select-none flex items-center ${compact ? 'w-[240px] sm:w-[280px] h-[34px]' : 'w-full max-w-[420px] h-[42px]'}`}
+      style={{ maskImage: 'linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 12%, black 88%, transparent 100%)' }}
     >
       <div ref={stripRef} className="absolute left-1/2 top-1/2 flex items-center gap-1.5 will-change-transform" style={{ transform: 'translate3d(0px, -50%, 0)' }}>
         {macroSections.map((s, idx) => {
           const isCurrent = idx === activeSecIdx;
           const isLooped = isLoopRegionActive && loopStartMeasure !== null && loopEndMeasure !== null && s.startMeasure >= loopStartMeasure && s.endMeasure <= loopEndMeasure;
-          const themeStyle = isLooped
-            ? 'border-2 border-[var(--cordel-ink-dark)] bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] ring-1 ring-[var(--cordel-parchment-bg)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
+          const fallbackBg = isLooped ? 'var(--cordel-wood)' : isCurrent ? 'var(--cordel-ink-dark)' : 'var(--cordel-parchment-bg)';
+          const bgColor = resolveColorToHex(s.color) || s.color || fallbackBg;
+          const textColor = getContrastTextColor(bgColor);
+          const stateCls = isLooped
+            ? 'border-2 border-[var(--cordel-ink-dark)] ring-2 ring-[var(--cordel-gold)] shadow-[2px_2px_0px_var(--cordel-ink-dark)] opacity-100'
             : isCurrent
-              ? 'border-2 border-[var(--cordel-ink-dark)] bg-[var(--cordel-ink-dark)] text-[var(--cordel-parchment-bg)] shadow-[2px_2px_0px_var(--cordel-shadow-color)]'
-              : 'border-2 border-[var(--cordel-ink-dark)]/80 bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] hover:opacity-100 opacity-90';
+              ? 'border-2 border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-ink-dark)] opacity-100 scale-[1.02]'
+              : 'border-2 border-[var(--cordel-ink-dark)]/75 hover:opacity-100 opacity-80';
           return (
             <button
               key={s.id}
+              type="button"
               ref={(el) => { pillRefs.current[idx] = el; }}
               onClick={(e) => handleSectionClick(s, idx, e)}
               title={`Section "${s.name}" (${s.startMeasure + 1}-${s.endMeasure + 1})`}
-              className={`${btnHeight} rounded-none flex items-center gap-1.5 shrink-0 cursor-pointer box-border font-cactus ${themeStyle}`}
-              style={s.color && !isLooped && !isCurrent ? { borderBottomColor: s.color } : undefined}
+              className={`${btnHeight} rounded-none flex items-center gap-1.5 shrink-0 cursor-pointer box-border font-cactus transition-opacity ${stateCls}`}
+              style={{ backgroundColor: bgColor, color: textColor }}
             >
-              {isLooped && <Repeat size={11} className="shrink-0" />}
-              <span className="text-xs font-extrabold tracking-tight whitespace-nowrap truncate max-w-[110px] leading-none">{s.name}</span>
-              <span className="text-[11px] font-bold tabular-nums opacity-80 font-sans leading-none">{s.startMeasure + 1}-{s.endMeasure + 1}</span>
+              {isLooped && <Repeat size={11} className="shrink-0" style={{ color: textColor }} />}
+              <span className="text-xs font-extrabold tracking-tight whitespace-nowrap truncate max-w-[110px] leading-none" style={{ color: textColor }}>{s.name}</span>
+              <span className="text-[11px] font-bold tabular-nums opacity-85 font-sans leading-none" style={{ color: textColor }}>{s.startMeasure + 1}-{s.endMeasure + 1}</span>
             </button>
           );
         })}

@@ -84,10 +84,15 @@ export function updateRodaVisualFrameFromSnapshot(
 
 export function buildLiveVariationRodaSnapshots(targetNextMeasureIdx?: number, explicitSeqId?: number) {
   const seqId = explicitSeqId ?? (rodaVisualState.visualCurrSeqId || getLiveMeasureSeqId());
+  const seqNext = seqId > 0 ? snapshotsBySeqId.get(seqId + 1) : undefined;
+  const validSeqNext = seqNext && (targetNextMeasureIdx === undefined || seqNext.measureIdx === targetNextMeasureIdx) ? seqNext : undefined;
+  const memNext = snapshotStore.nextSnapshot && (targetNextMeasureIdx === undefined || snapshotStore.nextSnapshot.measureIdx === targetNextMeasureIdx)
+    ? snapshotStore.nextSnapshot
+    : undefined;
   const nextSnap =
-    (seqId > 0 ? snapshotsBySeqId.get(seqId + 1) : undefined) ??
-    (targetNextMeasureIdx !== undefined ? snapshotsByMeasure.get(targetNextMeasureIdx) : undefined) ??
-    snapshotStore.nextSnapshot;
+    validSeqNext ??
+    memNext ??
+    (targetNextMeasureIdx !== undefined ? snapshotsByMeasure.get(targetNextMeasureIdx) : snapshotStore.nextSnapshot);
   return {
     hasPrevMeasure: rodaVisualState.visualPrevMeasureIdx !== null,
     prevMeasureIdx: rodaVisualState.visualPrevMeasureIdx ?? snapshotStore.prevSnapshot?.measureIdx ?? null,

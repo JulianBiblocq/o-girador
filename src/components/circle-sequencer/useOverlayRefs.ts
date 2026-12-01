@@ -1,17 +1,16 @@
 import { useRef } from 'react';
 import { OverlayCacheState } from './circleSequencerTypes';
-import { MAX_RODA_HIT_SLOTS } from './CircleHitAndHaloOverlay';
 
 export function useOverlayRefs() {
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hitCanvasRef = useRef<HTMLCanvasElement>(null);
   const karaokeCanvasRef = useRef<HTMLCanvasElement>(null);
   const needleGroupRef = useRef<HTMLDivElement>(null);
   const broomGroupRef = useRef<HTMLDivElement>(null);
   const haloGroupRef = useRef<SVGGElement>(null);
   const haloOuterRef = useRef<SVGCircleElement>(null);
   const haloInnerRef = useRef<SVGCircleElement>(null);
-  const hitSlotRefs = useRef<Array<SVGCircleElement | null>>(Array(MAX_RODA_HIT_SLOTS).fill(null));
   const measureDisplayRef = useRef<HTMLSpanElement>(null);
   const centerOverlayRef = useRef<HTMLDivElement>(null);
   const centerAfficheurRef = useRef<HTMLDivElement>(null);
@@ -26,8 +25,8 @@ export function useOverlayRefs() {
   });
 
   return {
-    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
-    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs,
+    bgCanvasRef, canvasRef, hitCanvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef,
     measureDisplayRef, centerOverlayRef, centerAfficheurRef, centerOverlayImgRef,
     centerOverlayTintRef, centerOverlayTextRef, lastOverlayTextRef, frozenStickAngleRef, lastOverlayStateRef,
   };

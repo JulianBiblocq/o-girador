@@ -1,17 +1,23 @@
-import React, { useMemo, useEffect, useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSequencerStore } from '../stores/useSequencerStore';
 import { useAudio } from '../contexts/AudioContext';
 import { getExpandedMeasures } from '../utils/measureHelpers';
-import { subscribeToTick, unsubscribeFromTick, getLastAudibleTick } from '../audio/visualTickBuffer';
+import { useCompassoTickSync } from './roda/useCompassoTickSync';
 
 interface CompassoSelectorProps {
   className?: string;
   style?: React.CSSProperties;
   isActive?: boolean;
+  compact?: boolean;
 }
 
-export const CompassoSelector: React.FC<CompassoSelectorProps> = ({ className = '', style, isActive = true }) => {
+export const CompassoSelector: React.FC<CompassoSelectorProps> = ({
+  className = '',
+  style,
+  isActive = true,
+  compact = false,
+}) => {
   const lang = useSequencerStore((state) => state.lang);
   const currentMeasure = useSequencerStore((state) => state.currentMeasure);
   const totalMeasures = useSequencerStore((state) => state.totalMeasures);
@@ -26,51 +32,17 @@ export const CompassoSelector: React.FC<CompassoSelectorProps> = ({ className = 
   const labelSpanRef = useRef<HTMLSpanElement>(null);
   const liveExpandedIdxRef = useRef<number>(currentExpandedMeasureIdx);
 
-  useEffect(() => {
-    if (isPlaying || queuedExpandedMeasureIdx !== null) return;
-    const currentBase = expanded[currentExpandedMeasureIdx]?.baseMeasure;
-    if (currentBase !== currentMeasure) {
-      const firstMatch = expanded.findIndex((item) => item.baseMeasure === currentMeasure);
-      if (firstMatch !== -1) {
-        liveExpandedIdxRef.current = firstMatch;
-        useSequencerStore.getState().setCurrentExpandedMeasureIdx(firstMatch);
-      }
-    } else {
-      liveExpandedIdxRef.current = currentExpandedMeasureIdx;
-    }
-  }, [currentMeasure, expanded, currentExpandedMeasureIdx, queuedExpandedMeasureIdx, isPlaying]);
-
-  useEffect(() => {
-    if (!isActive || !isPlaying) return;
-    const resolveExpIdx = (m: number, iter: number) => {
-      if (expanded.length === 0) return m;
-      const exact = expanded.findIndex((item) => item.baseMeasure === m && item.iteration === iter);
-      if (exact !== -1) return exact;
-      const first = expanded.findIndex((item) => item.baseMeasure === m);
-      return first !== -1 ? first : m;
-    };
-    let lastM = -1, lastIter = -1, lastQ: number | null | undefined = undefined;
-    const updateDom = (m: number, iter: number) => {
-      const qIdx = useSequencerStore.getState().queuedExpandedMeasureIdx;
-      if (m === lastM && iter === lastIter && qIdx === lastQ) return;
-      lastM = m; lastIter = iter; lastQ = qIdx;
-      const idx = resolveExpIdx(m, iter);
-      liveExpandedIdxRef.current = idx;
-      const shownIdx = qIdx !== null ? qIdx : idx;
-      if (labelSpanRef.current) {
-        const nextText = `${shownIdx + 1} / ${displayTotal}`;
-        if (labelSpanRef.current.textContent !== nextText) labelSpanRef.current.textContent = nextText;
-      }
-    };
-    const last = getLastAudibleTick();
-    if (last && last.step >= 0 && !last.isPreRoll) updateDom(last.measure, last.iteration || 1);
-    const handleTick = (evt: any) => {
-      if (!evt || evt.step < 0 || evt.isPreRoll) return;
-      updateDom(evt.measure ?? 0, evt.iteration || 1);
-    };
-    subscribeToTick(handleTick);
-    return () => unsubscribeFromTick(handleTick);
-  }, [isActive, isPlaying, expanded, displayTotal, queuedExpandedMeasureIdx]);
+  useCompassoTickSync({
+    isActive,
+    isPlaying,
+    currentMeasure,
+    expanded,
+    displayTotal,
+    currentExpandedMeasureIdx,
+    queuedExpandedMeasureIdx,
+    labelSpanRef,
+    liveExpandedIdxRef,
+  });
 
   const effectiveExpandedIdx =
     isPlaying && queuedExpandedMeasureIdx !== null
@@ -100,17 +72,18 @@ export const CompassoSelector: React.FC<CompassoSelectorProps> = ({ className = 
     audio.handleTimelineNavigate(targetBaseMeasure, 0, 16, targetIteration);
   };
 
+  const heightCls = compact ? 'h-[32px] min-h-[32px] max-h-[32px] px-1.5 gap-1.5' : 'h-[38px] min-h-[38px] max-h-[38px] px-2 gap-2';
+  const stepBtnCls = compact ? 'w-5 h-5' : 'w-6 h-6';
+
   return (
     <div
-      className={`h-[38px] min-h-[38px] max-h-[38px] rounded-none bg-[#f4ecd8] dark:bg-[#e2d7c0] text-[#1a1a1a] border-2 border-[#1a1a1a] shadow-[2px_2px_0px_#1a1a1a] box-border px-2 gap-2 flex items-center select-none shrink-0 ${className}`}
+      className={`${heightCls} rounded-none bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] border-2 border-[var(--cordel-paper-ink)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] box-border flex items-center select-none shrink-0 ${className}`}
       style={style}
     >
       <button
-        onClick={(e) => {
-          e.stopPropagation();
-          navigateStep(-1);
-        }}
-        className="w-6 h-6 rounded-none border border-[#1a1a1a] bg-[#f4ecd8] dark:bg-[#e2d7c0] text-[#1a1a1a] font-bold text-xs flex items-center justify-center cursor-pointer hover:bg-[#1a1a1a] hover:text-[#f4ecd8] transition-colors shrink-0 active:scale-95"
+        type="button"
+        onClick={(e) => { e.stopPropagation(); navigateStep(-1); }}
+        className={`${stepBtnCls} rounded-none border border-[var(--cordel-paper-ink)] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] font-bold text-xs flex items-center justify-center cursor-pointer hover:bg-[var(--cordel-paper-ink)] hover:text-[var(--cordel-paper-surface)] transition-colors shrink-0 active:scale-95`}
         title={lang === 'pt' ? 'Compasso anterior' : 'Mesure précédente'}
       >
         <ChevronLeft size={14} />
@@ -121,19 +94,15 @@ export const CompassoSelector: React.FC<CompassoSelectorProps> = ({ className = 
         </span>
         <span
           ref={labelSpanRef}
-          className={`text-xs font-cactus font-bold leading-tight mt-0.5 transition-colors ${
-            isArmed ? 'text-[#c25e38]' : ''
-          }`}
+          className={`text-xs font-cactus font-bold leading-tight mt-0.5 transition-colors tabular-nums ${isArmed ? 'text-[var(--vu-level-clip)]' : ''}`}
         >
           {displayMeasure} / {displayTotal}
         </span>
       </div>
       <button
-        onClick={(e) => {
-          e.stopPropagation();
-          navigateStep(1);
-        }}
-        className="w-6 h-6 rounded-none border border-[#1a1a1a] bg-[#f4ecd8] dark:bg-[#e2d7c0] text-[#1a1a1a] font-bold text-xs flex items-center justify-center cursor-pointer hover:bg-[#1a1a1a] hover:text-[#f4ecd8] transition-colors shrink-0 active:scale-95"
+        type="button"
+        onClick={(e) => { e.stopPropagation(); navigateStep(1); }}
+        className={`${stepBtnCls} rounded-none border border-[var(--cordel-paper-ink)] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] font-bold text-xs flex items-center justify-center cursor-pointer hover:bg-[var(--cordel-paper-ink)] hover:text-[var(--cordel-paper-surface)] transition-colors shrink-0 active:scale-95`}
         title={lang === 'pt' ? 'Próximo compasso' : 'Mesure suivante'}
       >
         <ChevronRight size={14} />

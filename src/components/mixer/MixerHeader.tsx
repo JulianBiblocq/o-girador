@@ -29,7 +29,7 @@ export const MixerHeader: React.FC<MixerHeaderProps> = ({ t, noBorder = false, i
   );
 
   return (
-    <div className={`${noBorder ? '' : 'border-b border-[var(--cordel-border)] pb-2 mb-2'} shrink-0 w-full flex items-center gap-1.5 relative z-50 overflow-visible ${className}`}>
+    <div className={`${noBorder ? '' : 'border-b border-[var(--cordel-border)] pb-2 mb-2'} shrink-0 min-w-0 w-full flex items-center gap-1.5 relative z-20 overflow-hidden ${className}`}>
       {!isPracticeMode && (
         <div className="relative shrink-0">
           <button
@@ -39,7 +39,7 @@ export const MixerHeader: React.FC<MixerHeaderProps> = ({ t, noBorder = false, i
               const rect = e.currentTarget.getBoundingClientRect();
               setAddAnchorRect((prev) => (prev ? null : rect));
             }}
-            className={`w-9 h-9 min-w-9 min-h-9 cordel-border cordel-button flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-9 h-9 min-w-9 min-h-9 shrink-0 cordel-border-sm cordel-button flex items-center justify-center transition-colors cursor-pointer ${
               addAnchorRect
                 ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)]'
                 : 'bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:bg-[var(--cordel-accent)] hover:text-[var(--cordel-on-accent)]'
@@ -60,14 +60,14 @@ export const MixerHeader: React.FC<MixerHeaderProps> = ({ t, noBorder = false, i
         </div>
       )}
 
-      <TrackFocusSplitButton />
+      <TrackFocusSplitButton className="min-w-0 flex-1" />
 
-      {isRodaColumn && (
+      {isRodaColumn ? (
         <button
           type="button"
           data-testid="roda-toggle-linked-slaves-btn"
           onClick={toggleShowLinkedTracksOnRoda}
-          className={`h-9 px-2 cordel-border cordel-button flex items-center gap-1 text-[10px] font-cactus font-bold transition-all cursor-pointer shrink-0 ${
+          className={`h-9 px-2 cordel-border-sm cordel-button flex items-center gap-1 text-[10px] font-cactus font-bold transition-all cursor-pointer shrink-0 ${
             showLinkedTracksOnRoda
               ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)]'
               : 'bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:opacity-85'
@@ -79,18 +79,18 @@ export const MixerHeader: React.FC<MixerHeaderProps> = ({ t, noBorder = false, i
           }
         >
           <Link2 size={12} className="shrink-0" />
-          <span>{lang === 'pt' ? 'Ligados' : 'Liés'}{slaveCount > 0 ? ` (${slaveCount})` : ''}</span>
+          <span className="whitespace-nowrap">{lang === 'pt' ? 'Ligados' : 'Liés'}{slaveCount > 0 ? ` (${slaveCount})` : ''}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => handleReverseRodaTracks()}
+          className="w-9 h-9 min-w-9 min-h-9 bg-[var(--cordel-bg)] text-[var(--cordel-text)] cordel-border-sm cordel-button flex items-center justify-center transition-all cursor-pointer hover:opacity-80 shrink-0"
+          title={lang === 'pt' ? 'Inverter ordem das pistas (Topo ↔ Base / Exterior ↔ Centro)' : "Inverser l'ordre des pistes (Haut ↔ Bas / Extérieur ↔ Centre)"}
+        >
+          <ArrowUpDown size={14} />
         </button>
       )}
-
-      <button
-        type="button"
-        onClick={() => handleReverseRodaTracks()}
-        className="w-9 h-9 min-w-9 min-h-9 bg-[var(--cordel-bg)] text-[var(--cordel-text)] cordel-border cordel-button flex items-center justify-center transition-all cursor-pointer hover:opacity-80 shrink-0"
-        title={lang === 'pt' ? 'Inverter ordem das pistas (Topo ↔ Base / Exterior ↔ Centro)' : "Inverser l'ordre des pistes (Haut ↔ Bas / Extérieur ↔ Centre)"}
-      >
-        <ArrowUpDown size={14} />
-      </button>
     </div>
   );
 };

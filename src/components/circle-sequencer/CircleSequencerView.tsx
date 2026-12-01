@@ -18,8 +18,8 @@ interface CircleSequencerViewProps {
 export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state }) => {
   const {
     isActive, lang, timeSig, activeBpm, activeVol,
-    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
-    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs, visibleTrackCount,
+    bgCanvasRef, canvasRef, hitCanvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef, visibleTrackCount,
     centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef,
     isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
     handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile,
@@ -80,10 +80,10 @@ export const CircleSequencerView: React.FC<CircleSequencerViewProps> = ({ state 
             aria-label={lang === 'pt' ? 'Roda de maracatu — sequenciador circular' : 'Roda de maracatu — séquenceur circulaire'}
           />
 
-          {/* z-[3] : Halo métronomique et léger pulse d'impact GPU (zéro pollution de stepsCanvas) */}
+          {/* z-[3] : Rebond 60 FPS Zéro-GC des pas joués et halo métronomique (zéro pollution de stepsCanvas) */}
           <CircleHitAndHaloOverlay
-            haloGroupRef={haloGroupRef} haloOuterRef={haloOuterRef}
-            haloInnerRef={haloInnerRef} hitSlotRefs={hitSlotRefs}
+            hitCanvasRef={hitCanvasRef} haloGroupRef={haloGroupRef}
+            haloOuterRef={haloOuterRef} haloInnerRef={haloInnerRef} isMobile={isMobile}
           />
 
           {/* z-[5] : Baguette vectorielle GPU (au-dessus des pastilles, sous le médaillon central) */}

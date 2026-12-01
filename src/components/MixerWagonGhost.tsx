@@ -2,7 +2,13 @@
 import React from 'react';
 import { TrackGroup } from '../types';
 import { instrumentsConfig } from '../data';
-import { getBusColor, getTopParentBusId, getTrackDisplayName } from '../utils/colorHelpers';
+import {
+  getBusMemberColors,
+  getBusStripeGradient,
+  getInstrumentPrimaryStrongColor,
+  getTopParentBusId,
+  getTrackDisplayName,
+} from '../utils/colorHelpers';
 import { useNomenclatureStore } from '../stores/useNomenclatureStore';
 import { useSequencerStore } from '../stores/useSequencerStore';
 
@@ -13,33 +19,38 @@ interface MixerWagonGhostProps {
 
 export const MixerWagonGhost: React.FC<MixerWagonGhostProps> = ({
   tracks,
-  lang = 'fr',
+  lang: _lang = 'fr',
 }) => {
   if (!tracks || tracks.length === 0) return null;
 
   const tracksMeta = useSequencerStore.getState().tracks;
   const topBusId = getTopParentBusId(tracks[0], tracksMeta) || String(tracks[0].id);
-  const busColor = getBusColor(topBusId, tracksMeta, instrumentsConfig) || 'var(--cordel-wood)';
+  const memberColors = getBusMemberColors(topBusId, tracksMeta, instrumentsConfig);
+  const horizStripe = getBusStripeGradient(memberColors, 'to right');
+  const vertStripe = getBusStripeGradient(memberColors, 'to bottom');
   const isMultiple = tracks.length > 1;
 
   return (
     <div
-      className="flex items-stretch select-none pointer-events-none cordel-master-strip overflow-hidden rounded-sm"
+      className="flex items-stretch select-none pointer-events-none cordel-master-strip overflow-hidden rounded-sm relative p-[3px]"
       style={{
         transform: 'scale(1.02) rotate(-1deg)',
         transformOrigin: 'center center',
         boxShadow: '8px 8px 0px rgba(0, 0, 0, 0.85), 0 20px 30px rgba(0, 0, 0, 0.35)',
-        border: `3px solid ${busColor}`,
         backgroundColor: 'var(--cordel-bg)',
       }}
     >
+      <div className="absolute left-0 right-0 top-0 h-[3px] z-20" style={{ background: horizStripe }} />
+      <div className="absolute left-0 right-0 bottom-0 h-[3px] z-20" style={{ background: horizStripe }} />
+      <div className="absolute left-0 top-0 bottom-0 w-[3px] z-20" style={{ background: vertStripe }} />
+      <div className="absolute right-0 top-0 bottom-0 w-[3px] z-20" style={{ background: vertStripe }} />
       {tracks.map((track, idx) => {
         const inst = instrumentsConfig[track.instrumentIdx];
         const instLabel = useNomenclatureStore.getState().getInstrumentLabel(track);
         const displayName = getTrackDisplayName(track, tracksMeta) || instLabel;
         const volVal = track.volumeVal !== undefined ? track.volumeVal : 80;
         const panVal = track.panVal ?? track.pan ?? 0;
-        const faderColor = inst?.color || busColor;
+        const faderColor = getInstrumentPrimaryStrongColor(inst, track);
 
         // Position calculée du curseur de fader (course ~90px)
         const travel = 90;

@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Trash2 } from 'lucide-react';
 import { SongMarker, Language } from '../../types';
+import { DEFAULT_MARKER_COLOR } from '../../constants/cordelPalette';
+import { getContrastTextColor, resolveColorToHex } from '../../utils/contrastHelpers';
+import { CordelColorPalettePicker } from './CordelColorPalettePicker';
 
 interface SongMarkerModalProps {
   isOpen: boolean;
@@ -15,34 +18,24 @@ interface SongMarkerModalProps {
   onDeleteMarker?: (marker: SongMarker, fallbackIdx?: number) => void;
 }
 
-const MARKER_SWATCHES = [
-  { token: 'var(--cordel-status-danger)', label: 'Vermillon' },
-  { token: 'var(--cordel-accent-readable)', label: 'Terre cuite' },
-  { token: 'var(--cordel-gold)', label: 'Ocre doré' },
-  { token: 'var(--cordel-status-success)', label: 'Sertão vert' },
-  { token: 'var(--reverb-color)', label: 'Indigo' },
-  { token: 'var(--disto-color)', label: 'Cuivre' },
-  { token: 'var(--cordel-parchment-bg)', label: 'Parchemin' },
-];
-
 export const SongMarkerModal: React.FC<SongMarkerModalProps> = ({
   isOpen, onClose, editingMarker, editingMarkerIdx, defaultMeasure,
   totalMeasures, lang, onCreateMarker, onUpdateMarker, onDeleteMarker,
 }) => {
   const [markerFormName, setMarkerFormName] = useState<string>('');
   const [markerFormMeasure, setMarkerFormMeasure] = useState<number | string>(1);
-  const [markerFormColor, setMarkerFormColor] = useState<string>('var(--cordel-accent-readable)');
+  const [markerFormColor, setMarkerFormColor] = useState<string>(DEFAULT_MARKER_COLOR);
 
   useEffect(() => {
     if (!isOpen) return;
     if (editingMarker) {
       setMarkerFormName(editingMarker.name);
       setMarkerFormMeasure(editingMarker.measure + 1);
-      setMarkerFormColor(editingMarker.color || 'var(--cordel-accent-readable)');
+      setMarkerFormColor(resolveColorToHex(editingMarker.color) || DEFAULT_MARKER_COLOR);
     } else {
       setMarkerFormName(lang === 'fr' ? 'Repère' : 'Marcador');
       setMarkerFormMeasure(defaultMeasure);
-      setMarkerFormColor('var(--cordel-accent-readable)');
+      setMarkerFormColor(DEFAULT_MARKER_COLOR);
     }
   }, [isOpen, editingMarker, defaultMeasure, lang]);
 
@@ -61,6 +54,7 @@ export const SongMarkerModal: React.FC<SongMarkerModalProps> = ({
   };
 
   if (!isOpen) return null;
+  const submitTextColor = getContrastTextColor(markerFormColor);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--cordel-ink-dark)]/65 backdrop-blur-xs p-4">
@@ -96,18 +90,7 @@ export const SongMarkerModal: React.FC<SongMarkerModalProps> = ({
 
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-bold uppercase text-[var(--cordel-text)]">{lang === 'fr' ? 'Couleur' : 'Cor'}</label>
-          <div className="flex flex-wrap gap-2 mt-1">
-            {MARKER_SWATCHES.map((c) => (
-              <button
-                key={c.token}
-                type="button"
-                onClick={() => setMarkerFormColor(c.token)}
-                className={`w-7 h-7 rounded-full cursor-pointer cordel-border-sm transition-transform ${markerFormColor === c.token ? 'scale-115 ring-2 ring-[var(--cordel-text)]' : 'opacity-85'}`}
-                style={{ backgroundColor: c.token }}
-                title={c.label}
-              />
-            ))}
-          </div>
+          <CordelColorPalettePicker value={markerFormColor} onChange={setMarkerFormColor} lang={lang} />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2.5 mt-2 border-t border-[var(--cordel-border)]/30 pt-3">
@@ -116,7 +99,7 @@ export const SongMarkerModal: React.FC<SongMarkerModalProps> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="px-3 py-1.5 bg-[var(--cordel-status-danger)] text-[var(--cordel-on-accent)] border border-[var(--cordel-border-strong)] font-bold text-xs uppercase cordel-border-sm cursor-pointer hover:opacity-90 flex items-center gap-1.5"
+                className="px-3 py-1.5 bg-[var(--cordel-status-danger)] text-[var(--cordel-on-accent)] border-2 border-[var(--cordel-ink-dark)] font-bold text-xs uppercase rounded-none cursor-pointer hover:opacity-90 flex items-center gap-1.5"
               >
                 <Trash2 size={13} className="shrink-0" />
                 <span>{lang === 'fr' ? 'Supprimer' : 'Excluir'}</span>
@@ -124,10 +107,15 @@ export const SongMarkerModal: React.FC<SongMarkerModalProps> = ({
             )}
           </div>
           <div className="flex items-center gap-2.5">
-            <button type="button" onClick={onClose} className="px-3 py-1.5 bg-[var(--cordel-bg)] text-[var(--cordel-text)] border border-[var(--cordel-border)] font-bold text-xs cordel-border-sm cursor-pointer hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)]">
+            <button type="button" onClick={onClose} className="px-3 py-1.5 bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border)] font-bold text-xs rounded-none cursor-pointer hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)]">
               {lang === 'fr' ? 'Annuler' : 'Cancelar'}
             </button>
-            <button type="button" onClick={handleSubmit} className="px-4 py-1.5 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border border-[var(--cordel-border)] font-bold text-xs cordel-border-sm cursor-pointer hover:bg-[var(--cordel-accent)]">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              style={{ backgroundColor: markerFormColor, color: submitTextColor }}
+              className="px-4 py-1.5 border-2 border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-ink-dark)] font-bold text-xs rounded-none cursor-pointer hover:brightness-105 transition-all"
+            >
               {lang === 'fr' ? 'Valider' : 'Confirmar'}
             </button>
           </div>

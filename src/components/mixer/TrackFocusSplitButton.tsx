@@ -51,12 +51,12 @@ export const TrackFocusSplitButton: React.FC<TrackFocusSplitButtonProps> = ({ cl
     <div
       ref={containerRef}
       data-tour-id="workspace-focus-btn"
-      className={`relative flex items-center w-full h-9 border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-bg)] text-[var(--cordel-text)] font-cactus select-none overflow-visible ${className}`}
+      className={`relative flex items-center flex-1 min-w-0 h-9 border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-bg)] text-[var(--cordel-text)] font-cactus select-none overflow-hidden ${className}`}
     >
       <button
         type="button"
         onClick={() => toggleFocusMode(focusTrackId ?? undefined)}
-        className={`flex-1 min-w-0 px-2 h-full flex items-center gap-1.5 text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+        className={`flex-1 min-w-0 px-2 h-full flex items-center gap-1.5 text-xs font-black uppercase tracking-wide transition-all cursor-pointer overflow-hidden ${
           isFocusActive
             ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] shadow-inner'
             : 'bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:opacity-80'
@@ -83,7 +83,7 @@ export const TrackFocusSplitButton: React.FC<TrackFocusSplitButtonProps> = ({ cl
         }`}
         title={lang === 'pt' ? 'Opções do Focus' : 'Options du Focus'}
       >
-        <ChevronDown size={16} className={`w-4 h-4 transform transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown size={15} className={`w-4 h-4 transform transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {dropdownOpen && currentWindow?.document?.body && createPortal(

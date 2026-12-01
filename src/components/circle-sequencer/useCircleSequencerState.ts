@@ -67,8 +67,8 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
   useEffect(() => { setPedagogyTarget(null); }, [isActive, visibleIdsKey]);
 
   const {
-    bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
-    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs,
+    bgCanvasRef, canvasRef, hitCanvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef,
     measureDisplayRef, centerOverlayRef, centerAfficheurRef,
     centerOverlayImgRef, centerOverlayTintRef, centerOverlayTextRef, lastOverlayTextRef, frozenStickAngleRef, lastOverlayStateRef,
   } = useOverlayRefs();
@@ -114,7 +114,7 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
 
   const requestRodaRedraw = useCirclePlayheadRaf(
     bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
-    { haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs },
+    { hitCanvasRef, haloGroupRef, haloOuterRef, haloInnerRef },
     isActive, stateRef, livePlaybackRef, frozenStickAngleRef,
     pendingTargetMeasureRef, getLiveActivePatternId, sequencer.activeVariationsRef
   );
@@ -124,7 +124,6 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
   }, [isActive, isPlaying, visibleIdsKey, rawTracks, rodaTrackOrder, currentMeasure, timeSig, isLetraActive, isLeftHanded, soloPatternPlayId, soloPatternVariationId, props.activePatternIdByTrack, props.activeCircleIdByInst]);
 
   const visibleTrackCount = tracks.length;
-
   const activeBpm = measureBpms?.[currentMeasure] ?? bpm, activeVol = measureVols?.[currentMeasure] ?? 100;
   const expanded = useMemo(() => getExpandedMeasures(totalMeasures, songSections), [totalMeasures, songSections]);
   const displayTotal = expanded.length > 0 ? expanded.length : totalMeasures;
@@ -135,8 +134,8 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
     isActive, isPlaying, lang, timeSig, activeBpm, activeVol, totalMeasures, currentMeasure,
     displayMeasure, displayTotal, expandedRef, pendingTargetMeasure, setPendingTargetMeasure,
     pendingTargetMeasureRef, pendingTargetExpandedIndex, setPendingTargetExpandedIndex,
-    pendingTargetExpandedIndexRef, bgCanvasRef, canvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
-    haloGroupRef, haloOuterRef, haloInnerRef, hitSlotRefs, visibleTrackCount,
+    pendingTargetExpandedIndexRef, bgCanvasRef, canvasRef, hitCanvasRef, karaokeCanvasRef, needleGroupRef, broomGroupRef,
+    haloGroupRef, haloOuterRef, haloInnerRef, visibleTrackCount,
     measureDisplayRef, centerOverlayRef, centerAfficheurRef, centerOverlayImgRef, centerOverlayTintRef,
     centerOverlayTextRef, isCenterShaking, isLetraActive, toggleLetraActive, vocalMode, setVocalMode,
     onNavigateMeasure, handleCanvasPointerDown, pedagogyTarget, setPedagogyTarget, isMobile: props.isMobile ?? false,

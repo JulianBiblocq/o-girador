@@ -1,9 +1,12 @@
 /**
- * rodaTwinRotorMath.ts — Calculs purs de progression et visibilité continue du Rotor Jumeau (< 50 L).
+ * rodaTwinRotorMath.ts — Calculs purs de progression et visibilité du Rotor Jumeau (< 60 L).
+ * - Garde départ à froid (`!hasPrevMeasure` avant `0.5 - BROOM_LEAD_PAD_P`) et coupure franche aux changements de signature.
  */
 import { VisualTimelineCursor } from '../../audio/clock/measureTimeline';
 import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
+import { normalizeTimeSig } from '../../utils/rodaTimeSigGeometry';
 import { LivePlaybackState } from './circleSequencerTypes';
+import { BROOM_LEAD_PAD_P } from './rodaBroomFadeMath';
 
 export function resolveRodaProgressRatio(
   isCurrentlyPlaying: boolean,
@@ -33,8 +36,14 @@ export function resolveRodaProgressRatio(
 
 export function shouldShowRodaSweepBroom(
   isPlayheadActive: boolean, _isEco: boolean, rodaSweepMode: 'sweep6h' | 'fullMeasure',
-  progressRatio: number, _currTimeSig?: string, _nextTimeSig?: string, _prevTimeSig?: string,
-  _hasPrevMeasure?: boolean, _hasNextMeasure = true
+  progressRatio: number, currTimeSig?: string, nextTimeSig?: string, prevTimeSig?: string,
+  hasPrevMeasure = true, hasNextMeasure = true
 ): boolean {
-  return Boolean(isPlayheadActive && rodaSweepMode !== 'fullMeasure' && progressRatio >= 0);
+  if (!isPlayheadActive || rodaSweepMode === 'fullMeasure' || progressRatio < 0) return false;
+  const r = ((progressRatio % 1) + 1) % 1;
+  const cSig = normalizeTimeSig(currTimeSig || '4/4');
+  if (r >= 0.5 - BROOM_LEAD_PAD_P) {
+    return Boolean(hasNextMeasure && cSig === normalizeTimeSig(nextTimeSig || cSig));
+  }
+  return Boolean(hasPrevMeasure && cSig === normalizeTimeSig(prevTimeSig || cSig));
 }

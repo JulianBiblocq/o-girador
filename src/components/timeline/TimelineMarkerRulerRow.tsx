@@ -1,7 +1,8 @@
 import React from 'react';
 import { MapPin, X } from 'lucide-react';
 import { SongMarker, Language } from '../../types';
-import { isLightColor } from '../../data';
+import { DEFAULT_MARKER_COLOR } from '../../constants/cordelPalette';
+import { getContrastTextColor, isDarkContrastText, resolveColorToHex } from '../../utils/contrastHelpers';
 
 export interface TimelineMarkerRulerRowProps {
   headerWidth: number;
@@ -26,10 +27,6 @@ export const TimelineMarkerRulerRow = React.memo<TimelineMarkerRulerRowProps>(({
 }) => {
   const totalRowW = headerWidth + totalContentW + 150;
 
-  const handleDeleteMarker = (marker: SongMarker, idx: number) => {
-    onDeleteMarker(marker, idx);
-  };
-
   return (
     <div
       className="flex h-6 border-b border-[var(--cordel-border)]/15 bg-[var(--cordel-bg)]/50 relative select-none"
@@ -53,21 +50,16 @@ export const TimelineMarkerRulerRow = React.memo<TimelineMarkerRulerRowProps>(({
 
         {songMarkers.map((marker, idx) => {
           const posX = measureLeftPositions[marker.measure] ?? (marker.measure * measureWidth);
-          const bgColor = marker.color || 'var(--cordel-accent)';
-          const isLight = Boolean(
-            marker.color && (isLightColor(marker.color) || marker.color.includes('parchment') || marker.color.includes('gold'))
-          );
-          const textColor = isLight ? 'var(--cordel-ink-dark)' : 'var(--cordel-on-accent)';
+          const bgColor = resolveColorToHex(marker.color) || marker.color || DEFAULT_MARKER_COLOR;
+          const textColor = getContrastTextColor(bgColor);
+          const isLight = isDarkContrastText(textColor);
           const fontClass = isLight ? 'font-extrabold' : 'font-bold';
-          const borderClass = isLight
-            ? 'border border-[var(--cordel-ink-dark)]/40'
-            : 'border border-[var(--cordel-border-strong)]/35';
 
           return (
             <div
               key={marker.id ? `marker-${marker.id}` : `marker-idx-${idx}-${marker.measure}`}
               data-marker="true"
-              className={`absolute top-[2px] h-5 pl-2 pr-0.5 rounded-full text-[9px] ${fontClass} flex items-center gap-1 shadow-sm cursor-grab select-none hover:brightness-105 active:cursor-grabbing transform -translate-x-1/2 ${borderClass} z-20 ${
+              className={`absolute top-[2px] h-5 pl-2 pr-0.5 rounded-full text-[9px] ${fontClass} flex items-center gap-1 border border-[var(--cordel-ink-dark)]/70 shadow-sm cursor-grab select-none hover:brightness-105 active:cursor-grabbing transform -translate-x-1/2 z-20 ${
                 isPanningActive ? 'pointer-events-none' : ''
               }`}
               style={{ left: `${posX}px`, backgroundColor: bgColor, color: textColor }}
@@ -103,9 +95,9 @@ export const TimelineMarkerRulerRow = React.memo<TimelineMarkerRulerRowProps>(({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleDeleteMarker(marker, idx);
+                  onDeleteMarker(marker, idx);
                 }}
-                className="w-5 h-5 pointer-events-auto relative z-10 inline-flex items-center justify-center rounded-full cursor-pointer opacity-75 hover:opacity-100 hover:bg-[var(--cordel-ink-dark)]/15 transition-colors shrink-0"
+                className="w-5 h-5 pointer-events-auto relative z-10 inline-flex items-center justify-center rounded-full cursor-pointer opacity-80 hover:opacity-100 hover:bg-black/15 transition-colors shrink-0"
                 style={{ color: textColor }}
                 title={lang === 'fr' ? 'Supprimer ce repère' : 'Excluir este marcador'}
                 aria-label={lang === 'fr' ? 'Supprimer ce repère' : 'Excluir este marcador'}

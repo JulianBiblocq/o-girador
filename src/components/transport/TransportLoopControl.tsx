@@ -81,29 +81,33 @@ export const TransportLoopControl: React.FC<TransportLoopControlProps> = ({
   return (
     <div className="relative flex items-center shrink-0" ref={loopMenuRef}>
       <button
+        type="button"
         ref={loopBtnRef}
         onClick={() => {
           const s = useSequencerStore.getState();
           if (isPlaying && isLooping && !s.isLoopExitRequested) s.requestLoopExit();
           else { setIsLooping(!isLooping); if (s.isLoopExitRequested) s.clearLoopExitRequest(); }
         }}
-        className={`w-7 h-8 sm:w-14 sm:h-14 cordel-border cordel-button flex flex-col items-center justify-center cursor-pointer transition-all relative shrink-0 ${
-          isLoopBypassed ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] shadow-[inset_0_2px_4px_var(--cordel-shadow-color)]' : isLooping ? (isLoopExitRequested ? 'bg-[var(--cordel-accent)]/70 text-[var(--cordel-on-accent)] animate-pulse' : 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-[var(--cordel-border)]') : 'bg-[var(--cordel-bg)] text-[var(--cordel-text)] opacity-60 hover:opacity-100'
+        className={`h-8 px-1.5 sm:px-2 min-w-[32px] sm:min-w-[38px] rounded-none border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] active:translate-y-[1px] flex items-center justify-center gap-1 cursor-pointer transition-all relative shrink-0 ${
+          isLoopBypassed ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] shadow-[inset_0_2px_4px_var(--cordel-shadow-color)]' : isLooping ? (isLoopExitRequested ? 'bg-[var(--cordel-accent)]/70 text-[var(--cordel-on-accent)] animate-pulse' : 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)]') : 'bg-[var(--cordel-bg)] text-[var(--cordel-text)] opacity-80 hover:opacity-100 hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)]'
         }`}
         title={lang === 'fr' ? 'Activer / désactiver la boucle' : 'Ativar / desativar loop'}
       >
-        <Repeat className={`w-3.5 h-3.5 sm:w-6 sm:h-6 icon-repeat ${(!isLooping || isLoopBypassed || isLoopExitRequested) ? 'hidden' : ''}`} />
-        <ArrowRightToLine className={`w-3.5 h-3.5 sm:w-6 sm:h-6 icon-arrow ${(isLooping && !isLoopBypassed && !isLoopExitRequested) ? 'hidden' : ''}`} />
-        <span ref={loopCountRef} className={`text-[8px] sm:text-[9px] font-bold mt-[-2px] loop-count ${(!isLooping || isLoopBypassed || isLoopExitRequested) ? 'hidden' : ''}`}>
+        <Repeat className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 icon-repeat ${(!isLooping || isLoopBypassed || isLoopExitRequested) ? 'hidden' : ''}`} />
+        <ArrowRightToLine className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 icon-arrow ${(isLooping && !isLoopBypassed && !isLoopExitRequested) ? 'hidden' : ''}`} />
+        <span ref={loopCountRef} className={`text-[9px] sm:text-[10px] font-bold leading-none loop-count ${(!isLooping || isLoopBypassed || isLoopExitRequested) ? 'hidden' : ''}`}>
           {loopMode === 'infinite' ? '∞' : Math.max(0, loopMode - currentLoopIteration + 1) + 'x'}
         </span>
       </button>
       <button
+        type="button"
         onClick={() => setShowLoopMenu(!showLoopMenu)}
-        className="w-3 sm:w-4 h-8 sm:h-14 cordel-border-sm cordel-button flex items-center justify-center bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] ml-0.5 shrink-0"
+        className="w-4 sm:w-5 h-8 rounded-none border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] active:translate-y-[1px] flex items-center justify-center bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] ml-0.5 shrink-0 cursor-pointer transition-colors"
         title={lang === 'fr' ? 'Paramètres de boucle' : 'Configurar loop'}
       >
-        <span className="text-[9px] sm:text-[10px]">▼</span>
+        <svg viewBox="0 0 12 12" className="w-2.5 h-2.5 fill-current" aria-hidden="true">
+          <polygon points="2,4 10,4 6,9" />
+        </svg>
       </button>
       {showLoopMenu && (
         <div className="absolute bottom-[calc(100%+8px)] right-0 sm:left-1/2 sm:-translate-x-1/2 w-48 bg-[var(--cordel-bg)] cordel-border z-50 shadow-[4px_4px_0_var(--cordel-shadow-color)] flex flex-col text-[var(--cordel-text)]">

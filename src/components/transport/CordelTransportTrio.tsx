@@ -1,7 +1,6 @@
 /**
- * Trio de transport SVG Cordel [ ⏮ ] [ ▶/⏸ ] [ ⏹ ] (< 115 lignes).
- * 100 % vectoriel monochrome (currentColor), jetons CSS var(--cordel-...) exclusivement,
- * title & aria-label bilingues FR/BR, zéro débordement sur 360px.
+ * Trio de transport SVG Cordel [ ⏮ ] [ ▶/⏸ ] [ ⏹ ] (< 125 lignes).
+ * Hauteur harmonisée h-8 en mode studio, relief d'estampe Cordel net et icônes vectorielles pleines.
  */
 
 import React from 'react';
@@ -45,19 +44,19 @@ export const CordelTransportTrio: React.FC<CordelTransportTrioProps> = ({
 
   const isMobile = variant === 'mobile';
   const sideBtnSize = isMobile
-    ? 'w-9 min-h-[42px] h-full border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] active:translate-y-0.5'
-    : 'w-7 h-8 sm:w-10 sm:h-10 cordel-border cordel-button';
+    ? 'w-9 min-h-[42px] h-full rounded-none border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] active:translate-y-0.5'
+    : 'w-8 h-8 sm:w-9 sm:h-8 rounded-none border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] active:translate-y-[1px] active:shadow-[1px_1px_0px_var(--cordel-shadow-color)]';
   const mainBtnSize = isMobile
-    ? 'w-12 min-h-[42px] h-full border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] active:translate-y-0.5'
-    : 'w-9 h-9 sm:w-14 sm:h-14 cordel-border cordel-button';
+    ? 'w-12 min-h-[42px] h-full rounded-none border-2 border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-ink-dark)] active:translate-y-0.5'
+    : 'w-10 h-8 sm:w-12 sm:h-8 rounded-none border-2 border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-ink-dark)] active:translate-y-[1px] active:shadow-[1px_1px_0px_var(--cordel-ink-dark)]';
 
   const mainBtnColor = isLoading
     ? 'bg-[var(--cordel-surface-muted)] text-[var(--cordel-text-muted)] cursor-wait'
     : isPlaying
-      ? 'bg-[var(--cordel-gold)] text-[var(--cordel-ink-dark)]'
+      ? 'bg-[var(--cordel-gold)] hover:brightness-105 text-[var(--cordel-ink-dark)]'
       : isPaused
-        ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] ring-2 ring-[var(--cordel-gold)]'
-        : 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] hover:brightness-110';
+        ? 'bg-[var(--cordel-wood)] hover:bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] ring-2 ring-[var(--cordel-gold)]'
+        : 'bg-[var(--cordel-wood)] hover:bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)]';
 
   const stopBtnColor = isPaused
     ? 'bg-[var(--cordel-surface-elevated)] text-[var(--cordel-gold)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)]'
@@ -71,9 +70,9 @@ export const CordelTransportTrio: React.FC<CordelTransportTrioProps> = ({
         onClick={onRewind}
         title={rewindLabel}
         aria-label={rewindLabel}
-        className={`${sideBtnSize} bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] flex items-center justify-center transition-colors shrink-0 cursor-pointer`}
+        className={`${sideBtnSize} bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] flex items-center justify-center transition-all shrink-0 cursor-pointer`}
       >
-        <svg className="w-3.5 h-3.5 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="4" y="5" width="3" height="14" />
           <polygon points="19,5 9,12 19,19" />
         </svg>
@@ -87,20 +86,20 @@ export const CordelTransportTrio: React.FC<CordelTransportTrioProps> = ({
         disabled={isLoading}
         title={playPauseLabel}
         aria-label={playPauseLabel}
-        className={`${mainBtnSize} ${mainBtnColor} flex items-center justify-center transition-colors shrink-0 cursor-pointer`}
+        className={`${mainBtnSize} ${mainBtnColor} flex items-center justify-center transition-all shrink-0 cursor-pointer`}
       >
         {isLoading ? (
-          <svg className="w-4 h-4 sm:w-7 sm:h-7 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+          <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
             <circle cx="12" cy="12" r="9" strokeDasharray="28" strokeDashoffset="10" />
           </svg>
         ) : isPlaying ? (
-          <svg className="w-4 h-4 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <svg className="lucide-square w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="6" y="5" width="4.5" height="14" />
             <rect x="13.5" y="5" width="4.5" height="14" />
           </svg>
         ) : (
-          <svg className="w-4 h-4 sm:w-7 sm:h-7 ml-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <polygon points="6,4 20,12 6,20" />
+          <svg className={`lucide-play ${isMobile ? 'w-5 h-5' : 'w-4 h-4'} fill-current translate-x-[1px]`} viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="5,3.5 20,12 5,20.5" />
           </svg>
         )}
       </button>
@@ -111,9 +110,9 @@ export const CordelTransportTrio: React.FC<CordelTransportTrioProps> = ({
         onClick={onStop}
         title={stopLabel}
         aria-label={stopLabel}
-        className={`${sideBtnSize} ${stopBtnColor} flex items-center justify-center transition-colors shrink-0 cursor-pointer`}
+        className={`${sideBtnSize} ${stopBtnColor} flex items-center justify-center transition-all shrink-0 cursor-pointer`}
       >
-        <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="5" y="5" width="14" height="14" />
         </svg>
       </button>

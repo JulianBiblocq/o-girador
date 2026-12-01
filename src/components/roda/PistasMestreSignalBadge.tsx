@@ -5,6 +5,7 @@ import { useLiveMeasure } from '../../hooks/useLiveMeasure';
 import { subscribeToTick, unsubscribeFromTick } from '../../audio/visualTickBuffer';
 import { resolveOverlaySignalAndMarker } from '../circle-sequencer/resolveOverlaySignal';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
+import { getContrastTextColor, resolveColorToHex } from '../../utils/contrastHelpers';
 
 interface Props {
   isPistasOpen: boolean;
@@ -57,20 +58,23 @@ export const PistasMestreSignalBadge: React.FC<Props> = ({ isPistasOpen, isActiv
 
   if (!isPistasOpen) return null;
   const hasContent = Boolean(activeSig || activeMarker);
+  const markerHex = !activeSig && activeMarker ? (resolveColorToHex(activeMarker.color) || activeMarker.color || 'var(--cordel-paper-surface)') : null;
+  const badgeText = markerHex ? getContrastTextColor(markerHex) : 'var(--cordel-paper-ink)';
 
   return (
     <div
-      className={`h-[38px] min-h-[38px] max-h-[38px] rounded-none bg-[#f4ecd8] dark:bg-[#e2d7c0] text-[#1a1a1a] border-2 border-[#1a1a1a] shadow-[2px_2px_0px_#1a1a1a] box-border px-2 flex items-center gap-1.5 select-none shrink-0 transition-opacity duration-200 ${
+      style={markerHex ? { backgroundColor: markerHex, color: badgeText } : undefined}
+      className={`h-[38px] min-h-[38px] max-h-[38px] rounded-none ${markerHex ? '' : 'bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)]'} border-2 border-[var(--cordel-paper-ink)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] box-border px-2 flex items-center gap-1.5 select-none shrink-0 transition-opacity duration-200 ${
         hasContent ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
       title={activeSig?.name || activeMarker?.name || ''}
     >
       {initialSrc ? (
-        <div className="w-6 h-6 shrink-0 rounded-none overflow-hidden bg-black/10 border border-[#1a1a1a]/40 flex items-center justify-center">
+        <div className="w-6 h-6 shrink-0 rounded-none overflow-hidden bg-black/10 border border-[var(--cordel-paper-ink)]/40 flex items-center justify-center">
           <img ref={imgRef} src={initialSrc} alt={activeSig?.name || ''} className="w-full h-full object-contain filter contrast-125" />
         </div>
       ) : null}
-      <span className="font-cactus font-bold text-xs uppercase tracking-wide text-[#1a1a1a] max-w-[70px] truncate leading-none">
+      <span style={{ color: badgeText }} className="font-cactus font-bold text-xs uppercase tracking-wide max-w-[70px] truncate leading-none">
         {shortName}
       </span>
     </div>

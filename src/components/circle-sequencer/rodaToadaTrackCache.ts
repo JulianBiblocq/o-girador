@@ -1,3 +1,6 @@
+/**
+ * rodaToadaTrackCache.ts — Cache O(1) 3-slots (`curr | next | prev`) des syllabes et rubans `Toada` (< 120 L).
+ */
 import { InstrumentConfig, Pattern } from '../../types';
 import { extractVoiceSteps, VoiceStepData } from './voiceStepExtraction';
 import { buildVoiceBlocks, VoiceBlock } from './voiceBlockHelpers';
@@ -30,13 +33,15 @@ interface ToadaCacheEntry {
   result: CachedToadaGeometry;
 }
 
-const toadaCacheByTrack = new Map<number, ToadaCacheEntry>();
+type ToadaSlotTuple = [ToadaCacheEntry | null, ToadaCacheEntry | null, ToadaCacheEntry | null];
+const toadaCacheByTrack = new Map<number, ToadaSlotTuple>();
 
 export function clearRodaToadaTrackCache(): void {
   toadaCacheByTrack.clear();
 }
 
 export function resolveCachedToadaStepsAndBlocks(params: {
+  slotIdx?: 0 | 1 | 2;
   trackId: number;
   effectiveStepCount: number;
   hasSeparateVoiceTracks: boolean;
@@ -56,10 +61,16 @@ export function resolveCachedToadaStepsAndBlocks(params: {
   stepsInFirstBeat: number;
   stepsInLastBeat: number;
 }): CachedToadaGeometry {
-  const { trackId, effectiveStepCount, currentStep } = params;
+  const { slotIdx = 0, trackId, effectiveStepCount, currentStep } = params;
   const tailWindow = Math.max(1, params.stepsInFirstBeat);
   const inTailWindow = currentStep >= 0 && currentStep < tailWindow && (params.soloPlayId === undefined || params.soloPlayId === null);
-  const prev = toadaCacheByTrack.get(trackId);
+  let slots = toadaCacheByTrack.get(trackId);
+  if (!slots) {
+    if (toadaCacheByTrack.size > 16) toadaCacheByTrack.clear();
+    slots = [null, null, null];
+    toadaCacheByTrack.set(trackId, slots);
+  }
+  const prev = slots[slotIdx];
 
   if (
     prev &&
@@ -91,13 +102,11 @@ export function resolveCachedToadaStepsAndBlocks(params: {
     params.prevPuxPattern, params.prevCoroPattern, currentStep, params.stepsInFirstBeat, params.stepsInLastBeat
   );
   const result: CachedToadaGeometry = {
-    puxSteps,
-    coroSteps,
+    puxSteps, coroSteps,
     puxBlocks: buildVoiceBlocks(puxSteps, effectiveStepCount),
     coroBlocks: buildVoiceBlocks(coroSteps, effectiveStepCount),
   };
-  if (toadaCacheByTrack.size > 16) toadaCacheByTrack.clear();
-  toadaCacheByTrack.set(trackId, {
+  slots[slotIdx] = {
     effectiveStepCount, hasSeparateVoiceTracks: params.hasSeparateVoiceTracks,
     puxPattern: params.puxPattern, coroPattern: params.coroPattern,
     nextPuxPattern: params.nextPuxPattern, nextCoroPattern: params.nextCoroPattern,
@@ -107,6 +116,6 @@ export function resolveCachedToadaStepsAndBlocks(params: {
     activePlayingSteps: params.activePlayingSteps, soloPlayId: params.soloPlayId,
     inTailWindow, stepsInFirstBeat: params.stepsInFirstBeat, stepsInLastBeat: params.stepsInLastBeat,
     result,
-  });
+  };
   return result;
 }

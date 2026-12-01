@@ -11,6 +11,7 @@ import { LivePlaybackState } from './circleSequencerTypes';
 import { createMetronomeHaloState } from './drawMetronomeHalo';
 import { executePaintRodaFrame, resolveCanvasTargetPx, RodaFrameRuntime, RodaHitDomRefs } from './paintRodaFrameStep';
 import { createKaraokeLayerCache, invalidateKaraokeLayerCache } from './rodaKaraokeLayer';
+import { createRodaHitBounceState, purgeRodaHitBounceCanvas } from './rodaHitBounceDirtyBuffer';
 import { createRodaStepsCanvasState, invalidateRodaStepsCanvasState } from './rodaStepsCanvasPainter';
 import { clearRodaToadaTrackCache } from './rodaToadaTrackCache';
 import { clearRodaTrackFrameCache } from './rodaTrackFrameCache';
@@ -56,11 +57,12 @@ export function useCirclePlayheadRaf(
       clearRodaTrackFrameCache();
       clearRodaToadaTrackCache();
       invalidateRodaStepsCanvasState(stepsState);
+      purgeRodaHitBounceCanvas(hitDomRefs.hitCanvasRef.current, rt.hitBounceState);
     };
 
     const rt: RodaFrameRuntime = {
       canvas, ctx, bgCanvasRef, fallbackBgCanvas, karaokeCanvasRef, needleGroupRef, broomGroupRef,
-      hitDomRefs, hitDomCache: createRodaHitDomCache(),
+      hitDomRefs, hitDomCache: createRodaHitDomCache(), hitBounceState: createRodaHitBounceState(),
       frozenStickAngleRef, rotorCache: { lastTransform: '', lastBroomVisible: false } as RodaRotorCache,
       stepsState, haloState: createMetronomeHaloState(), karaokeCache: createKaraokeLayerCache(),
       isBgCached: false, lastBgSig: '', lastVisSig: '',
