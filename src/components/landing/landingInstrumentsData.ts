@@ -82,7 +82,7 @@ export const BAQUE_INSTRUMENTS_DATA: BaqueInstrumentDef[] = [
     strokes: [
       { symbol: 'A', labelFr: 'Ouvert', labelPt: 'Aberto', file: '/Mixdown/Timbal studio A D 1.ogg' },
       { symbol: 'G', labelFr: 'Grave', labelPt: 'Grave', file: '/Mixdown/Timbal studio G D 1.ogg' },
-      { symbol: 'P', labelFr: 'Étouffé', labelPt: 'Abafado', file: '/Mixdown/Timbal studio P D 1.ogg' },
+      { symbol: 'P', labelFr: 'Pressé', labelPt: 'Preso', file: '/Mixdown/Timbal studio P D 1.ogg' },
       { symbol: 'S', labelFr: 'Claqué', labelPt: 'Slap', file: '/Mixdown/Timbal studio S D 1.ogg' },
     ],
   },

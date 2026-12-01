@@ -48,7 +48,7 @@ export const StrokeToolInspector: React.FC<StrokeToolInspectorProps> = React.mem
         <div className="w-9 h-9 rounded-sm bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] flex items-center justify-center font-bold text-base shadow-[2px_2px_0px_var(--cordel-ink-dark)]"><Scissors size={18} /></div>
         <span className="font-cactus font-bold text-xs">{isFr ? 'Outil Ciseau / Colle actif' : 'Ferramenta Tesoura / Cola ativa'}</span>
         <p className="text-[10px] text-[var(--cordel-text-muted)] leading-tight max-w-[220px]">
-          {isFr ? 'Cliquez sur un pas simple pour le scinder en deux triples croches. Cliquez sur un pas scindé pour le recoller.' : 'Clique num passo para dividir em duas semicolcheias. Clique num passo dividido para colar.'}
+          {isFr ? 'Cliquez sur un pas simple pour le scinder en deux sous-coups [a, b] (Ra / triples croches en 4/4). Cliquez sur un pas scindé pour le recoller.' : 'Clique num passo simples para dividir em dois subtoques [a, b] (Rá / fusas em 4/4). Clique num passo dividido para colar.'}
         </p>
       </div>
     );

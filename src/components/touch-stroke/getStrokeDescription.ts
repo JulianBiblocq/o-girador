@@ -1,6 +1,13 @@
 import { Language } from '../../types';
 import { swapDirectionalHands } from '../../data/strokePedagogyCatalog';
 
+function resolveBarulhoEnvelopeDesc(stroke: string, isPt: boolean): string | null {
+  if (stroke === 'b') return isPt ? 'Barulho suave (Fade-In)' : 'Barulho doux (Fade-In)';
+  if (stroke === '/') return isPt ? 'Extinção do Barulho (Fade-Out)' : 'Extinction Barulho (Fade-Out)';
+  if (stroke === '.') return isPt ? 'Fim do Barulho (Silêncio)' : 'Fin du Barulho (Silence)';
+  return null;
+}
+
 export const getStrokeDescription = (
   instId: string,
   instType: string,
@@ -12,6 +19,8 @@ export const getStrokeDescription = (
   if (stroke === '0') return isPt ? 'Silêncio' : 'Silence';
 
   if (instId === 'timbal') {
+    const env = resolveBarulhoEnvelopeDesc(stroke, isPt);
+    if (env) return env;
     const rH = isLeftHanded ? (isPt ? 'Esquerda' : 'Gauche') : (isPt ? 'Direita' : 'Droite');
     const lH = isLeftHanded ? (isPt ? 'Direita' : 'Droite') : (isPt ? 'Esquerda' : 'Gauche');
     const side = stroke === stroke.toUpperCase() ? rH : lH;
@@ -26,14 +35,13 @@ export const getStrokeDescription = (
       case 'V': case 'v': return isPt ? `Fla slap (${side})` : `Fla claqué (${side})`;
       case 'C': return isPt ? 'Palma (Clap)' : 'Clap';
       case 'B': return isPt ? 'Barulho (Rulo contínuo)' : 'Barulho (Roulement continu)';
-      case 'b': return isPt ? 'Barulho suave (Fade-In)' : 'Barulho doux (Fade-In)';
-      case '/': return isPt ? 'Extinção do Barulho (Fade-Out)' : 'Extinction Barulho (Fade-Out)';
-      case '.': return isPt ? 'Fim do Barulho (Silêncio)' : 'Fin du Barulho (Silence)';
       default: return stroke;
     }
   }
 
   if (instId === 'caixa' || instId === 'tarol') {
+    const env = resolveBarulhoEnvelopeDesc(stroke, isPt);
+    if (env) return env;
     switch (stroke) {
       case 'D': return isPt ? 'Mão direita (Golpe forte)' : 'Main droite (Coup fort)';
       case 'd': return isPt ? 'Mão direita (Golpe fraco)' : 'Main droite (Coup faible)';
@@ -48,48 +56,44 @@ export const getStrokeDescription = (
       case 'X': return isPt ? 'Aro' : 'Cerclage (Aro)';
       case 'C': return isPt ? 'Clique de baquetas' : 'Clic de baguettes';
       case 'B': return isPt ? 'Barulho (Rulo contínuo)' : 'Barulho (Roulement continu)';
-      case 'b': return isPt ? 'Barulho suave (Fade-In)' : 'Barulho doux (Fade-In)';
-      case '/': return isPt ? 'Extinção do Barulho (Fade-Out)' : 'Extinction Barulho (Fade-Out)';
-      case '.': return isPt ? 'Fim do Barulho (Silêncio)' : 'Fin du Barulho (Silence)';
       default: return stroke;
     }
   }
 
   if (instId === 'marcante' || instId === 'meiao' || instId === 'repique' || instId === 'alfaia') {
+    const env = resolveBarulhoEnvelopeDesc(stroke, isPt);
+    if (env) return env;
     switch (stroke) {
       case 'D': return isPt ? 'Mão direita (Golpe forte)' : 'Main droite (Coup fort)';
       case 'd': return isPt ? 'Mão direita (Golpe fraco)' : 'Main droite (Coup faible)';
       case 'E': return isPt ? 'Mão esquerda (Golpe forte)' : 'Main gauche (Coup fort)';
       case 'e': return isPt ? 'Mão esquerda (Golpe fraco)' : 'Main gauche (Coup faible)';
-      case 'A': case 'a':
-        return swapDirectionalHands(
-          isPt ? 'A — Abafado (Baqueta esquerda)' : 'A — Étouffé / Abafado (Baguette gauche)',
-          isLeftHanded
-        );
+      case 'A': case 'a': return swapDirectionalHands(isPt ? 'A — Abafado (Baqueta esquerda)' : 'A — Étouffé / Abafado (Baguette gauche)', isLeftHanded);
       case 'X': return isPt ? 'Aro' : 'Cerclage (Aro)';
       case 'C': return isPt ? 'Clique de baquetas' : 'Clic de baguettes';
       case 'I': return 'Bacalhau (Igarassu)';
-      case 'B': case 'b': return isPt ? 'Barulho (Vibração)' : 'Barulho (Grondement)';
+      case 'B': return isPt ? 'Barulho (Vibração)' : 'Barulho (Grondement)';
       default: return stroke;
     }
   }
 
   if (instType === 'gongue' || instId === 'gongue') {
+    const env = resolveBarulhoEnvelopeDesc(stroke, isPt);
+    if (env) return env;
     switch (stroke) {
       case 'G': return isPt ? 'Grave forte (Topo da campana)' : 'Grave fort (Haut de la cloche)';
       case 'g': return isPt ? 'Grave fraco (Topo da campana)' : 'Grave faible (Haut de la cloche)';
       case 'A': return isPt ? 'Agudo forte (Base da campana)' : 'Aigu fort (Base de la cloche)';
       case 'a': return isPt ? 'Agudo fraco (Base da campana)' : 'Aigu faible (Base de la cloche)';
-      case 'X': return isPt ? 'X — Parada / Toque abafado' : 'X — Arrêt étouffé (Parada)';
+      case 'X': return isPt ? 'X — Abafado' : 'X — Étouffé';
       case 'B': return isPt ? 'Barulho (Rulo contínuo)' : 'Barulho (Roulement continu)';
-      case 'b': return isPt ? 'Barulho suave (Fade-In)' : 'Barulho doux (Fade-In)';
-      case '/': return isPt ? 'Extinção do Barulho (Fade-Out)' : 'Extinction Barulho (Fade-Out)';
-      case '.': return isPt ? 'Fim do Barulho (Silêncio)' : 'Fin du Barulho (Silence)';
       default: return stroke;
     }
   }
 
   if (instId === 'agbe') {
+    const env = resolveBarulhoEnvelopeDesc(stroke, isPt);
+    if (env) return env;
     switch (stroke) {
       case 'D': return swapDirectionalHands(isPt ? 'Direita (Forte — Retorno)' : 'Droite (Fort — Retour)', isLeftHanded);
       case 'd': return swapDirectionalHands(isPt ? 'Direita (Fraco — Retorno)' : 'Droite (Faible — Retour)', isLeftHanded);
@@ -97,19 +101,21 @@ export const getStrokeDescription = (
       case 'e': return swapDirectionalHands(isPt ? 'Esquerda (Fraco — Palma)' : 'Gauche (Faible — Paume)', isLeftHanded);
       case 'S': return isPt ? 'Salto (Impulso alto)' : 'Salto (Lancer haut)';
       case 'V': case 'v': return isPt ? 'Volta (Retorno baixo)' : 'Volta (Retour bas)';
-      case 'B': case 'b': return isPt ? 'Barulho (Agitação contínua)' : 'Barulho (Secouement continu)';
+      case 'B': return isPt ? 'Barulho (Agitação contínua)' : 'Barulho (Secouement continu)';
       default: return stroke;
     }
   }
 
   if (instId === 'mineiro') {
+    const env = resolveBarulhoEnvelopeDesc(stroke, isPt);
+    if (env) return env;
     switch (stroke) {
       case 'P': return isPt ? 'P ↑ — Projetar forte (Para frente)' : 'P ↑ — Poussé fort (Projetar)';
       case 'p': return isPt ? 'p ↑ — Projetar fraco' : 'p ↑ — Poussé faible';
       case 'T': return isPt ? 'T ↓ — Trazer forte (Para trás)' : 'T ↓ — Tiré fort (Trazer)';
       case 't': return isPt ? 't ↓ — Trazer fraco' : 't ↓ — Tiré faible';
       case 'L': return isPt ? 'Lado (Lateral)' : 'Latéral (Lado)';
-      case 'B': case 'b': return isPt ? 'Barulho (Agitação contínua)' : 'Barulho (Secouement continu)';
+      case 'B': return isPt ? 'Barulho (Agitação contínua)' : 'Barulho (Secouement continu)';
       default: return stroke;
     }
   }
@@ -126,12 +132,8 @@ export const getStrokeDescription = (
   }
 
   if (instType === 'voice') {
-    switch (stroke) {
-      case 'P': return 'Puxador (P)';
-      case 'C': return 'Coro (C)';
-      default: return stroke;
-    }
+    if (stroke === 'P') return 'Puxador (P)';
+    if (stroke === 'C') return 'Coro (C)';
   }
-
   return stroke;
 };

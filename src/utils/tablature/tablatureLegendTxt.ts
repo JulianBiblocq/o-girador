@@ -1,18 +1,37 @@
+import { resolvePupitreDisplayName } from '../paper/paperNomenclatureHelper';
+
+function formatSectionHeading(canonical: string, resolved: string): string {
+  return resolved.toUpperCase() === canonical.toUpperCase() ? canonical : `${canonical} (${resolved})`;
+}
+
 export const generateLegendTxt = (lang: string = 'fr'): string => {
-  if (lang === 'pt') {
+  const safeLang: 'fr' | 'pt' = lang === 'pt' ? 'pt' : 'fr';
+  const n = (k: string) => resolvePupitreDisplayName(k, safeLang);
+  const alfaiasLine = `ALFAIAS (${n('mc')}, ${n('me')}, ${n('rp')})`;
+  const caixaLine =
+    n('cx') === 'Caixa' && n('tr') === 'Tarol'
+      ? 'CAIXA & TAROL'
+      : `CAIXA & TAROL (${n('cx')} & ${n('tr')})`;
+  const gongueName = formatSectionHeading('GONGUÊ', n('gg'));
+  const agbeName = formatSectionHeading('AGBÊ', n('ab'));
+  const mineiroName = formatSectionHeading('MINEIRO', n('mi'));
+  const timbalName = formatSectionHeading('TIMBAL', n('tb'));
+  const apitoName = formatSectionHeading('APITO', n('ap'));
+
+  if (safeLang === 'pt') {
     return `
 --- LEGENDA OFICIAL DOS INSTRUMENTOS (SEQUENCIADOR) ---
 
-ALFAIAS (Marcante, Meião, Repique)
+${alfaiasLine}
    D / d : Mão Direita maçaneta (Forte cheio / Fraco de rebote)
    E / e : Mão Esquerda baqueta (Forte / Fraco colocando a pele em vibração antes de D)
-   A / a : Abafado — baqueta esquerda cortando a ressonância e desencostando antes do golpe seguinte
+   A : Abafado — baqueta esquerda cortando a ressonância e desencostando antes do golpe seguinte (leitura tolerante de a)
    I : Bacalhau (Igarassu — vareta fina e flexível na mão esquerda)
    C : Clique de baquetas batidas no ar
    X : Aro de madeira
-   B : Barulho (Rulo contínuo) — Sem Fla na Alfaia
+   B / b : Barulho (Rulo contínuo : B -> b -> / -> .) — Sem Fla na Alfaia
 
-CAIXA & TAROL
+${caixaLine}
    D / d : Mão Direita (Forte / Fraco)
    E / e : Mão Esquerda (Forte / Fraco)
    R / r : Rufada — rulo curto pressionado (Direita / Esquerda)
@@ -22,32 +41,32 @@ CAIXA & TAROL
    X : Aro
    B / b : Barulho (Rulo contínuo da esteira : B -> b -> / -> .)
 
-GONGUÊ (Campana única de ferro forjado)
+${gongueName} (Campana única de ferro forjado)
    G / g : Grave — alto da campana, perto da boca (Forte / Fraco)
    A / a : Agudo — parte baixa perto da base rígida (Forte / Fraco)
-   X : Parada / Toque abafado (baqueta presa na campana sem rebote)
-   B : Barulho (Rulo contínuo)
+   X : Abafado (baqueta mantida contra a campana sem rebote para abafar o som)
+   B / b : Barulho (Rulo contínuo)
 
-AGBÊ
+${agbeName}
    E / e : Esquerda — cabaça segurada na mão direita indo à esquerda, batida pela palma esquerda
    D / d : Direita — retorno lateral para a direita estalando a malha de contas
    S : Salto (Impulso alto)
    V : Volta (Retorno firme para baixo)
-   B : Barulho (Agitação contínua)
+   B / b : Barulho (Agitação contínua)
 
-MINEIRO
+${mineiroName}
    P / p : Projetar — para frente (Forte / Fraco)
    T / t : Trazer — para trás em direção ao corpo (Forte / Fraco)
    L : Lado (Inclinação lateral diagonal)
-   B : Barulho (Agitação contínua)
+   B / b : Barulho (Agitação contínua)
 
-TIMBAL (Regra: MAIÚSCULA = Mão Direita | minúscula = Mão Esquerda)
+${timbalName} (Regra: MAIÚSCULA = Mão Direita | minúscula = Mão Esquerda)
    G / g : Grave / Centro (D/E) • A / a : Aberto / Borda (D/E) • S / s : Slap / Estalo (D/E) • T / t : Tapa aberto (D/E)
    D / d : Ponta de dedos / Fantasma (D/E) • P / p : Preso / Fechado (D/E)
-   F / f : Fla aberto (D/E) • V / v : Fla slap (D/E) • C : Palma (Clap) • B : Barulho
+   F / f : Fla aberto (D/E) • V / v : Fla slap (D/E) • C : Palma (Clap) • B / b : Barulho
 
-APITO & TOADA (Gramática Vocal v2)
-   Apito : L / l (Longo contínuo : L -> l -> / -> .) • C (Curto)
+${apitoName} & TOADA (Gramática Vocal v2)
+   Apito : L / l (Longo contínuo : L -> l -> / -> .) • C (Curto) • [W / w reconhecido no scan]
    Toada : P (Puxador) • C (Coro) • _ (Sustentação / melisma ligado sem novo ataque) • / (Soldadura) • 0 (Silêncio vocal explícito)
 
 --- ESTRUTURA MUSICAL, RODA & PRANCHAS A4 ---
@@ -61,16 +80,16 @@ APITO & TOADA (Gramática Vocal v2)
   return `
 --- LÉGENDE OFFICIELLE DES INSTRUMENTS (SEQUENCIADOR) ---
 
-ALFAIAS (Marcante, Meião, Repique)
+${alfaiasLine}
    D / d : Main Droite mailloche (Fort plein / Faible rebond)
    E / e : Main Gauche baguette (Fort / Faible mettant la peau en vibration avant le coup fort D)
-   A / a : Étouffé (Abafado) — baguette gauche coupant la résonance puis se décollant avant le coup suivant
+   A : Étouffé (Abafado) — baguette gauche coupant la résonance puis se décollant avant le coup suivant (lecture tolérante de a)
    I : Bacalhau (Igarassu — baguette fine et souple fouettée en main gauche)
    C : Clic de baguettes entrechoquées en l'air
    X : Cerclage (Aro)
-   B : Barulho (Roulement continu) — Aucun Fla sur Alfaia
+   B / b : Barulho (Roulement continu : B -> b -> / -> .) — Aucun Fla sur Alfaia
 
-CAIXA & TAROL
+${caixaLine}
    D / d : Main Droite (Fort / Faible)
    E / e : Main Gauche (Fort / Faible)
    R / r : Rufada — roulement court pressé (Droite / Gauche)
@@ -80,32 +99,32 @@ CAIXA & TAROL
    X : Cerclage (Aro)
    B / b : Barulho (Roulement continu du timbre : B -> b -> / -> .)
 
-GONGUÊ (Cloche unique en fer forgé)
+${gongueName} (Cloche unique en fer forgé)
    G / g : Grave — haut de la cloche, près de la bouche (Fort / Faible)
    A / a : Aigu — bas vers la base rigide de la cloche (Fort / Faible)
-   X : Arrêt étouffé / Parada (baguette écrasée et plaquée sans rebond)
-   B : Barulho (Roulement continu)
+   X : Étouffé (baguette maintenue contre la cloche sans rebond pour étouffer le son)
+   B / b : Barulho (Roulement continu)
 
-AGBÊ
+${agbeName}
    E / e : Gauche — calebasse tenue main droite allant vers la gauche, frappée par la paume gauche
    D / d : Droite — retour latéral vers la droite faisant claquer le filet de perles
    S : Salto (Lancer haut)
    V : Volta (Retour franc vers le bas)
-   B : Barulho (Secouement continu)
+   B / b : Barulho (Secouement continu)
 
-MINEIRO
+${mineiroName}
    P / p : Poussé avant — Projetar (Fort / Faible)
    T / t : Tiré vers soi — Trazer (Fort / Faible)
    L : Latéral — Lado (Bascule diagonale)
-   B : Barulho (Secouement continu)
+   B / b : Barulho (Secouement continu)
 
-TIMBAL (Règle : MAJUSCULE = Main Droite | minuscule = Main Gauche)
+${timbalName} (Règle : MAJUSCULE = Main Droite | minuscule = Main Gauche)
    G / g : Grave / Basse (D/G) • A / a : Ton ouvert / Aberto (D/G) • S / s : Claqué / Slap (D/G) • T / t : Slap ouvert / Tapa aberto (D/G)
    D / d : Doigts / Fantôme (D/G) • P / p : Pressé / Fermé (D/G)
-   F / f : Fla ouvert (D/G) • V / v : Fla claqué (D/G) • C : Clap (Mains) • B : Barulho
+   F / f : Fla ouvert (D/G) • V / v : Fla claqué (D/G) • C : Clap (Mains) • B / b : Barulho
 
-APITO & TOADA (Grammaire Vocale v2)
-   Apito : L / l (Long bouclé : L -> l -> / -> .) • C (Court)
+${apitoName} & TOADA (Grammaire Vocale v2)
+   Apito : L / l (Long bouclé : L -> l -> / -> .) • C (Court) • [W / w reconnu au scan]
    Toada : P (Puxador) • C (Coro) • _ (Tenue / mélisme lié sans ré-attaque) • / (Soudure de durée) • 0 (Silence vocal explicite)
 
 --- STRUCTURE MUSICALE, RODA & PLANCHES A4 ---

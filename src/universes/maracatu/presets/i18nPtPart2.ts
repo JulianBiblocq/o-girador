@@ -97,7 +97,7 @@ export const i18nPtPart2 = {
   shortcutSplitStepDesc: "Tesoura : dividir o passo em [a, b] (Rá)",
   shortcutDuplicateMeasureDesc: "Duplicar em seguida (trecho ou compasso)",
   shortcutUndoRedoDesc: "Desfazer / Refazer",
-  shortcutSpecialToolsDesc: "Barulho, Clique de baquetas, Aro",
+  shortcutSpecialToolsDesc: "Abafado/Rimshot, Barulho, Clique, Aro, Apito",
   tocarJunto: "Tocar Junto",
   modoTreino: "Modo Treino",
   treinarNesteNaipe: "Treinar neste naipe (Tocar Junto)",

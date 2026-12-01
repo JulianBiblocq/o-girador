@@ -2,6 +2,8 @@
  * O Girador - French Translations Part 1 (General & Legend SSOT)
  */
 
+import { SHOW_DANCADOR } from '../../../constants/featureFlags';
+
 export const i18nFrPart1 = {
   loading: "Chargement des voix...",
   mixer: "Mixeur",
@@ -21,17 +23,17 @@ export const i18nFrPart1 = {
   strokeWeakGroup: "Coup Faible (Droite / Gauche)",
   legendAlfaiaD: "D / d — Main droite mailloche (Fort plein / Faible rebond)",
   legendAlfaiaE: "E / e — Main gauche baguette (Fort / Faible mettant la peau en vibration avant D)",
-  legendAlfaiaAbafado: "A / a — Étouffé (Abafado) : baguette gauche coupant la résonance puis se décollant avant le coup suivant",
+  legendAlfaiaAbafado: "A — Étouffé (Abafado) : baguette gauche coupant la résonance puis se décollant avant le coup suivant (lecture tolérante de a)",
   legendAlfaiaIgarassu: "I — Bacalhau (Igarassu) : baguette fine et souple fouettée en main gauche",
   legendAlfaiaCerclage: "X — Cerclage (Aro) : bois de la baguette sur l'arceau",
-  legendAlfaiaBarulho: "B — Barulho (Roulement continu)",
+  legendAlfaiaBarulho: "B / b — Barulho (Roulement continu : cycle B -> b -> / -> .)",
   legendCaixaRimshotD: "A — Rimshot / Pele e Aro Droite (frappé près du bord, peau + cerclage)",
   legendCaixaRimshotG: "a — Rimshot / Pele e Aro Gauche (frappé près du bord, peau + cerclage)",
   legendCaixaRufadaD: "R — Rufada Droite (roulement court pressé)",
   legendCaixaRufadaG: "r — Rufada Gauche (roulement court pressé)",
   legendCaixaCerclage: "X — Cerclage (Aro)",
   legendCaixaFla: "F / f — Fla (double attaque rapprochée Droite / Gauche)",
-  legendCaixaBarulho: "B — Barulho (Roulement continu du timbre)",
+  legendCaixaBarulho: "B / b — Barulho (Roulement continu du timbre : cycle B -> b -> / -> .)",
   legendTarolCerclage: "X — Cerclage (Aro)",
   legendTarolFla: "F / f — Fla",
   legendTarolClick: "C — Clic de baguettes entrechoquées en l'air",
@@ -51,7 +53,7 @@ export const i18nFrPart1 = {
   gongueLegend: "Gonguê (Cloche unique en fer forgé)",
   gongueGrave: "Grave fort / faible (Haut de la cloche, près de la bouche)",
   gongueAigu: "Aigu fort / faible (Bas vers la base rigide de la cloche)",
-  gongueAbafado: "X — Arrêt étouffé (Parada : baguette écrasée et plaquée sur la cloche)",
+  gongueAbafado: "X — Étouffé (Baguette maintenue contre la cloche pour étouffer le son)",
   gongueBarulho: "B — Barulho (Roulement continu)",
   agbeLegend: "Agbê",
   agbeG: "Gauche (E / e) — Calebasse tenue main droite allant vers la gauche, frappée par la paume gauche",
@@ -99,7 +101,9 @@ export const i18nFrPart1 = {
   catDefault: "Catalogue Cloud",
   promptName: "Nom de votre Toada :",
   wavExportTitle: "Sauvegarde 100 % Cloud & Export Audio WAV",
-  wavExportDesc: "• Vos morceaux et gabarits sont sauvegardés à 100 % sur le Cloud O Girador (avec brouillon hors-ligne automatique, zéro fichier local à gérer).<br>• Exportez à tout moment un rendu <b>.wav</b> (16-bit PCM stéréo sans perte) ou publiez le Cloud Bounce vers Organizador et Dançador.",
+  wavExportDesc: SHOW_DANCADOR
+    ? "• Vos morceaux et gabarits sont sauvegardés à 100 % sur le Cloud O Girador (avec brouillon hors-ligne automatique, zéro fichier local à gérer).<br>• Exportez à tout moment un rendu <b>.wav</b> (-14 LUFS stéréo sans perte via Exportation Tablature & Audio) ou publiez le Cloud Bounce vers Organizador et Dançador."
+    : "• Vos morceaux et gabarits sont sauvegardés à 100 % sur le Cloud O Girador (avec brouillon hors-ligne automatique, zéro fichier local à gérer).<br>• Exportez à tout moment un rendu <b>.wav</b> (-14 LUFS stéréo sans perte via Exportation Tablature & Audio) ou publiez le Cloud Bounce vers Organizador et Cantador.",
   pwaOfflineTitle: "Mode Hors-Ligne (PWA)",
   pwaOfflineDesc: "• Cette application fonctionne à 100 % hors-ligne pour vos répétitions de rue.<br>• Une fois chargée, visuels, sons et brouillons restent accessibles sans connexion internet.",
   feedbackBtn: "Donner votre avis",

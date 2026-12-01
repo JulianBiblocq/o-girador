@@ -81,11 +81,9 @@ export const DescriptionModal: React.FC<DescriptionModalProps> = ({
   const currentDisplayText = activeTextLang === 'pt' ? localDescriptionPt : localDescriptionFr;
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-[var(--cordel-ink-dark)]/70 backdrop-blur-sm z-[100] flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
       <div
-        data-theme="light"
-        style={{ colorScheme: 'light' }}
-        className="bg-[#f4ecd8] border-4 border-[#1a1a1a] shadow-[6px_6px_0px_rgba(0,0,0,1)] rounded-[2px_6px_3px_5px] max-w-2xl w-full flex flex-col max-h-[90vh] relative text-[#1a1a1a] overflow-hidden"
+        className="bg-[var(--cordel-bg)] border-4 border-[var(--cordel-border-strong)] shadow-[6px_6px_0px_var(--cordel-shadow-color)] rounded-[2px_6px_3px_5px] max-w-2xl w-full flex flex-col max-h-[90vh] relative text-[var(--cordel-text)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         onKeyUp={(e) => e.stopPropagation()}

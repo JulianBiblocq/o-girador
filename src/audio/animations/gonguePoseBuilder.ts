@@ -1,6 +1,6 @@
 /**
  * gonguePoseBuilder.ts — Construction des poses 2-nœuds et interpolation du Gonguê Ao Vivo (< 70 lignes).
- * - Sur `X` (`Parada / Toque abafado`), la baguette s'écrase fermement contre le métal (`shadowDrop: 0`).
+ * - Sur `X` (`Étouffé / Abafado`), la baguette s'écrase fermement contre le métal (`shadowDrop: 0`).
  */
 import {
   CONFIG_GONGUE_STICK,

@@ -1,10 +1,12 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
+import { SHOW_AFINADOR, SHOW_DANCADOR } from '../../../constants/featureFlags';
 
 interface ShortcutsPanoramaSectionProps {
   lang: string;
 }
 
-interface PoleItem {
+export interface PoleItem {
   num: string;
   titleFr: string;
   titlePt: string;
@@ -12,7 +14,21 @@ interface PoleItem {
   descPt: string;
 }
 
-const PANORAMA_POLES: PoleItem[] = [
+function formatBridgeApps(isFr: boolean): string {
+  const apps = [
+    'Orquestrador',
+    'Organizador',
+    'Cantador',
+    ...(SHOW_DANCADOR ? ['Dançador'] : []),
+    ...(SHOW_AFINADOR ? ['Afinador'] : []),
+    'Mostrador',
+  ];
+  if (apps.length <= 1) return apps.join('');
+  const conj = isFr ? ' et ' : ' e ';
+  return `${apps.slice(0, -1).join(', ')}${conj}${apps[apps.length - 1]}`;
+}
+
+export const PANORAMA_POLES: PoleItem[] = [
   {
     num: '1',
     titleFr: 'Roda 360° & Vue Pistes (100 % Lecture + Popover)',
@@ -66,8 +82,8 @@ const PANORAMA_POLES: PoleItem[] = [
     num: '8',
     titleFr: 'Sauvegarde 100 % Cloud & Écosystème O Girador',
     titlePt: 'Salvamento 100 % em Nuvem & Ecossistema O Girador',
-    descFr: 'Catalogue Cloud sans fichier local, brouillons hors-ligne PWA et passerelles vers Orquestrador, Organizador, Cantador et Dançador.',
-    descPt: 'Catálogo em Nuvem sem arquivos locais, rascunhos offline PWA e pontes com Orquestrador, Organizador, Cantador e Dançador.',
+    descFr: `Catalogue Cloud sans fichier local, brouillons hors-ligne PWA et passerelles vers ${formatBridgeApps(true)}.`,
+    descPt: `Catálogo em Nuvem sem arquivos locais, rascunhos offline PWA e pontes com ${formatBridgeApps(false)}.`,
   },
 ];
 
@@ -83,7 +99,7 @@ export const ShortcutsPanoramaSection: React.FC<ShortcutsPanoramaSectionProps> =
           </svg>
           <span>{isFr ? 'Panorama Général — Sequenciador & O Girador' : 'Panorama Geral — Sequenciador & O Girador'}</span>
         </span>
-        <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+        <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
       </summary>
       <div className="p-2.5 border-t border-[var(--cordel-border)]/20 flex flex-col gap-2 text-[10px] text-[var(--cordel-text)] leading-snug">
         {PANORAMA_POLES.map((pole) => (

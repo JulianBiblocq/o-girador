@@ -5,7 +5,11 @@ export interface GuideActionCard {
   poleId: Exclude<GuidePoleId, 'panorama'>;
   level: 'practice' | 'studio';
   imageSrc?: string;
+  screenshotWebp?: string;
+  screenshotAltFr?: string;
+  screenshotAltPt?: string;
   shortcut?: string;
+  shortcutPt?: string;
   titleFr: string;
   titlePt: string;
   goalFr: string;

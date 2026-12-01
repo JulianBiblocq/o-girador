@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useSequencerSettingsStore } from '../../stores/useSequencerSettingsStore';
-import { instrumentsConfig } from '../../data';
+import { getVisualStrokeSymbol, instrumentsConfig } from '../../data';
 import { getStrokesForInstrument } from '../../utils/instrumentStrokes';
-import { TrackGroup } from '../../types';
+import { Pattern, TrackGroup } from '../../types';
 
 const EMPTY_TRACKS: TrackGroup[] = [];
 const EMPTY_FORCED: Record<string, boolean> = {};
@@ -17,6 +17,17 @@ function collectStepSymbols(step: unknown, out: Set<string>): void {
     out.add(step.trim());
   }
 }
+
+function collectPatternListSymbols(patterns: Pattern[] | undefined, out: Set<string>): void {
+  patterns?.forEach((p) => {
+    p.activeSteps?.forEach((s) => collectStepSymbols(s, out));
+    p.preRollActiveSteps?.forEach((s) => collectStepSymbols(s, out));
+    p.variations?.forEach((v) => v.steps?.forEach((s) => collectStepSymbols(s, out)));
+  });
+}
+
+const isNonEmptyVocalStep = (s: unknown): boolean =>
+  s !== 0 && s !== '' && s !== null && s !== undefined && s !== '-';
 
 export function useActiveStrokesByInstrument(lang: string, isLeftHanded: boolean) {
   const tracks = useSequencerStore((state) => state.tracks ?? EMPTY_TRACKS);
@@ -32,9 +43,11 @@ export function useActiveStrokesByInstrument(lang: string, isLeftHanded: boolean
       if (!conf) return;
 
       if (conf.type === 'voice') {
-        const vocalUsed = t.patterns?.some((p) =>
-          p.activeSteps?.some((s) => s !== 0 && s !== '' && s !== null && s !== undefined) ||
-          p.preRollActiveSteps?.some((s) => s !== 0 && s !== '' && s !== null && s !== undefined)
+        const vocalUsed = t.patterns?.some(
+          (p) =>
+            p.activeSteps?.some(isNonEmptyVocalStep) ||
+            p.preRollActiveSteps?.some(isNonEmptyVocalStep) ||
+            p.variations?.some((v) => v.steps?.some(isNonEmptyVocalStep))
         );
         if (vocalUsed) hasActiveVoice = true;
         return;
@@ -42,24 +55,31 @@ export function useActiveStrokesByInstrument(lang: string, isLeftHanded: boolean
 
       if (t.isBusFolder || t.isLinkFolder) return;
 
-      const set = new Set<string>();
-      let pts = t.patterns;
-      if (t.linkedToTrackId && !t.isLinkFolder) {
-        const pBus = tracks.find((p) => String(p.id) === String(t.linkedToTrackId) && p.isLinkFolder);
-        if (pBus) pts = pBus.patterns;
+      const semanticSet = new Set<string>();
+      collectPatternListSymbols(t.patterns, semanticSet);
+
+      if (t.linkedToTrackId) {
+        const linkedSource = tracks.find(
+          (p) => String(p.id) === String(t.linkedToTrackId) && (p.isLinkFolder || !p.isBusFolder)
+        );
+        if (linkedSource) collectPatternListSymbols(linkedSource.patterns, semanticSet);
       }
-      pts?.forEach((p) => {
-        p.activeSteps.forEach((s) => collectStepSymbols(s, set));
-        p.variations?.forEach((v) => v.steps.forEach((s) => collectStepSymbols(s, set)));
+
+      const visualSet = new Set<string>();
+      semanticSet.forEach((sym) => {
+        const normalized = sym === 'a' && ['marcante', 'meiao', 'repique', 'alfaia'].includes(conf.id) ? 'A' : sym;
+        visualSet.add(String(getVisualStrokeSymbol(normalized, isLeftHanded, conf.id)));
       });
 
       const id = conf.id;
       const allStrokes = getStrokesForInstrument(conf.id, conf.type, lang, isLeftHanded);
       if (!dict[id]) dict[id] = [];
+
       allStrokes.forEach((strokeDef) => {
         const stroke = strokeDef.symbol;
-        const isUsed = set.has(stroke);
-        const forced = forcedStrokes[`${t.id}:${stroke}`];
+        const semanticMirror = String(getVisualStrokeSymbol(stroke, isLeftHanded, conf.id));
+        const isUsed = visualSet.has(stroke);
+        const forced = forcedStrokes[`${t.id}:${stroke}`] ?? forcedStrokes[`${t.id}:${semanticMirror}`];
         const isActive = forced !== undefined ? forced : isUsed;
         if (isActive && !dict[id].includes(stroke)) {
           dict[id].push(stroke);

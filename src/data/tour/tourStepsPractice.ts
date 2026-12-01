@@ -1,16 +1,6 @@
 import { SHOW_DANCADOR } from '../../constants/featureFlags';
 import { TourStepDef } from './tourTypes';
-import { useSequencerStore } from '../../stores/useSequencerStore';
-import { useSequencerSettingsStore } from '../../stores/useSequencerSettingsStore';
-
-function ensureRodaSurface(openPistas = false) {
-  useSequencerSettingsStore.getState().setIsSettingsOpen(false);
-  useSequencerStore.getState().closeDetailEditor();
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('app-change-view-mode', { detail: { viewMode: 'roda' } }));
-  }
-  useSequencerStore.setState({ isTracksCollapsed: !openPistas });
-}
+import { ensureRodaSurface } from './tourStepPrepareHelpers';
 
 export const TOUR_STEPS_PRACTICE: TourStepDef[] = [
   {
@@ -21,22 +11,22 @@ export const TOUR_STEPS_PRACTICE: TourStepDef[] = [
     titleFr: 'Choisir son morceau et son parcours',
     titlePt: 'Escolher sua música e seu modo',
     bodyFr: SHOW_DANCADOR
-      ? 'Ouvrez MENU pour charger un baque du catalogue de votre groupe ou du catalogue public, et basculer vers le Mode Studio, Dançador ou Cantador.'
-      : 'Ouvrez MENU pour charger un baque du catalogue de votre groupe ou du catalogue public, et basculer vers le Mode Studio ou Cantador.',
+      ? 'Ouvrez MENU pour charger un baque du catalogue de votre groupe ou de la Vitrine publique, et basculer vers le Mode Studio, Dançador ou Cantador.'
+      : 'Ouvrez MENU pour charger un baque du catalogue de votre groupe ou de la Vitrine publique, et basculer vers le Mode Studio ou Cantador.',
     bodyPt: SHOW_DANCADOR
-      ? 'Abra o MENU para carregar um baque do catálogo do seu grupo ou público, e alternar entre Modo Estúdio, Dançador ou Cantador.'
-      : 'Abra o MENU para carregar um baque do catálogo do seu grupo ou público, e alternar entre Modo Estúdio ou Cantador.',
+      ? 'Abra o MENU para carregar um baque do catálogo do seu grupo ou da Vitrine pública, e alternar entre Modo Estúdio, Dançador ou Cantador.'
+      : 'Abra o MENU para carregar um baque do catálogo do seu grupo ou da Vitrine pública, e alternar entre Modo Estúdio ou Cantador.',
     prepare: () => ensureRodaSurface(false),
   },
   {
     id: 'prac-roda',
     targetTourId: 'roda-canvas',
-    badgeFr: 'Lecture 360° & Pédagogie',
-    badgePt: 'Leitura 360° & Pedagogia',
-    titleFr: 'La Roda circulaire et le Popover de frappe',
-    titlePt: 'A Roda circular e o Popover de toque',
-    bodyFr: 'La Roda est 100 % protégée contre les fausses manipulations : cliquez sur n’importe quel pas pour ouvrir sa fiche pédagogique et écouter le geste isolé.',
-    bodyPt: 'A Roda é 100 % protegida contra cliques acidentais: toque em qualquer passo para abrir sua ficha pedagógica e ouvir o golpe isolado.',
+    badgeFr: 'Lecture 360° & Pas-à-Pas',
+    badgePt: 'Leitura 360° & Passo a Passo',
+    titleFr: 'Roda circulaire, flèches ← / → & Popover de frappe',
+    titlePt: 'Roda circular, setas ← / → & Popover de toque',
+    bodyFr: 'La Roda est 100 % protégée contre les fausses manipulations : explorez cran par cran aux flèches ← / → en Pause, ou cliquez sur un pas pour ouvrir sa fiche pédagogique.',
+    bodyPt: 'A Roda é 100 % protegida contra cliques acidentais: explore passo a passo com as setas ← / → em Pausa, ou clique em qualquer passo para abrir sua ficha pedagógica.',
     prepare: () => ensureRodaSurface(false),
   },
   {
@@ -55,12 +45,12 @@ export const TOUR_STEPS_PRACTICE: TourStepDef[] = [
     id: 'prac-tracks',
     targetTourId: 'workspace-track-column',
     fallbackTourIds: ['workspace-focus-btn'],
-    badgeFr: 'Isolation & Ao Vivo',
-    badgePt: 'Isolamento & Ao Vivo',
-    titleFr: 'Isoler son pupitre en Focus ou Solo',
-    titlePt: 'Isolar seu naipe em Foco ou Solo',
-    bodyFr: 'Utilisez le bouton Focus, Mute [M], Solo [S] ou l’icône des baguettes pour suivre visuellement le jeu Ao Vivo de votre instrument et les paroles de la Toada.',
-    bodyPt: 'Use o botão Focus, Mudo [M], Solo [S] ou o ícone das baquetas para acompanhar o toque Ao Vivo do seu instrumento e a letra da Toada.',
+    badgeFr: 'Focus 1 Clic & Ao Vivo',
+    badgePt: 'Focus 1 Clique & Ao Vivo',
+    titleFr: 'Isoler son pupitre d’un clic sur son badge',
+    titlePt: 'Isolar seu naipe com um clique no selo',
+    bodyFr: 'Cliquez directement sur le badge coloré du nom d’un instrument (ou sur Focus, M, S) pour l’isoler, et activez les baguettes Ao Vivo ainsi que les paroles de la Toada.',
+    bodyPt: 'Clique diretamente no selo colorido do nome do instrumento (ou em Focus, M, S) para isolá-lo, e ative as baquetas Ao Vivo e a letra da Toada.',
     prepare: () => ensureRodaSurface(false),
   },
   {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useInstrumentLabel } from '../../../stores/useNomenclatureStore';
 import { swapDirectionalHands } from '../../../data/strokePedagogyCatalog';
 
@@ -43,7 +44,7 @@ export const ShortcutsStrokesPercussion: React.FC<ShortcutsStrokesPercussionProp
               <img src="icones/alfaia.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {alfaiaTitle}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             {isStrokeActiveForInstruments(alIds, ['D', 'd']) && <div className={rowCls}>{renderBadge(alIds, ['D'], 'D / d')}<span>{sw(t('legendAlfaiaD'))}</span></div>}
@@ -64,7 +65,7 @@ export const ShortcutsStrokesPercussion: React.FC<ShortcutsStrokesPercussionProp
               <img src="icones/caixa.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {`${getInstrumentLabel('caixa')} ${andWord} ${getInstrumentLabel('tarol')}`}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             {isStrokeActiveForInstruments(cxIds, ['D', 'd', 'E', 'e']) && (
@@ -96,7 +97,7 @@ export const ShortcutsStrokesPercussion: React.FC<ShortcutsStrokesPercussionProp
               <img src="icones/gongue.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {`${getInstrumentLabel('gongue')} — ${isFr ? 'Cloche unique en fer forgé' : 'Campana única de ferro forjado'}`}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             {isStrokeActiveForInstruments(['gongue'], ['G', 'g']) && <div className={rowCls}>{renderBadge(['gongue'], ['G'], 'G / g')}<span>{t('gongueGrave')}</span></div>}
@@ -114,7 +115,7 @@ export const ShortcutsStrokesPercussion: React.FC<ShortcutsStrokesPercussionProp
               <img src="icones/agbe.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {getInstrumentLabel('agbe')}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             {isStrokeActiveForInstruments(['agbe'], ['E', 'e']) && <div className={rowCls}>{renderBadge(['agbe'], ['E'], 'E / e')}<span>{sw(t('agbeG'))}</span></div>}

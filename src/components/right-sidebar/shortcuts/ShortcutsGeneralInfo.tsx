@@ -1,6 +1,6 @@
 import React from 'react';
 import DOMPurify from 'dompurify';
-import { MessageSquare } from 'lucide-react';
+import { ChevronDown, MessageSquare } from 'lucide-react';
 import { XiloLightning } from '../../XiloIcons';
 import { ShortcutsPanoramaSection } from './ShortcutsPanoramaSection';
 
@@ -20,7 +20,7 @@ export const ShortcutsGeneralInfo: React.FC<ShortcutsGeneralInfoProps> = ({ t, l
           <span className="text-[10px] font-bold text-[var(--cordel-text)] uppercase tracking-wider font-cactus">
             {isFr ? 'Pistes Liées (Maître/Esclave) & Variations 1ª VEZ / %' : 'Faixas Vinculadas (Mestre/Escravo) & Variações 1ª VEZ / %'}
           </span>
-          <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+          <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-2 border-t border-[var(--cordel-border)]/20 text-[10px] text-[var(--cordel-text)] leading-relaxed flex flex-col gap-1.5">
           <p>
@@ -43,7 +43,7 @@ export const ShortcutsGeneralInfo: React.FC<ShortcutsGeneralInfoProps> = ({ t, l
           <span className="text-[10px] font-bold text-[var(--cordel-text)] uppercase tracking-wider font-cactus">
             {isFr ? 'Balayage Roda (Progressif / Mesure) & Planche A4 Éco-Encre' : 'Varredura da Roda & Prancha A4 Eco-Tinta'}
           </span>
-          <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+          <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-2 border-t border-[var(--cordel-border)]/20 text-[10px] text-[var(--cordel-text)] leading-relaxed flex flex-col gap-1.5">
           <p>
@@ -67,7 +67,7 @@ export const ShortcutsGeneralInfo: React.FC<ShortcutsGeneralInfoProps> = ({ t, l
             <XiloLightning size={16} className="shrink-0 text-[var(--cordel-gold)] fill-current" />
             {isFr ? 'Tocar Junto & Speed Trainer' : 'Tocar Junto & Treino de Andamento'}
           </span>
-          <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+          <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-2 border-t border-[var(--cordel-border)]/20 text-[10px] text-[var(--cordel-text)] leading-relaxed">
           <p>
@@ -81,7 +81,7 @@ export const ShortcutsGeneralInfo: React.FC<ShortcutsGeneralInfoProps> = ({ t, l
       <details className="group bg-[var(--cordel-bg)] cordel-border-sm mb-1">
         <summary className="flex items-center justify-between cursor-pointer p-2 list-none select-none hover:bg-[var(--cordel-surface-elevated)] transition-colors">
           <span className="text-[10px] font-bold text-[var(--cordel-text)] uppercase tracking-wider font-cactus">{t('wavExportTitle')}</span>
-          <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+          <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-2 border-t border-[var(--cordel-border)]/20 text-[10.5px] text-[var(--cordel-text)] leading-relaxed">
           <p dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(t('wavExportDesc')) }} />
@@ -91,7 +91,7 @@ export const ShortcutsGeneralInfo: React.FC<ShortcutsGeneralInfoProps> = ({ t, l
       <details className="group bg-[var(--cordel-bg)] cordel-border-sm mb-1">
         <summary className="flex items-center justify-between cursor-pointer p-2 list-none select-none hover:bg-[var(--cordel-surface-elevated)] transition-colors">
           <span className="text-[10px] font-bold text-[var(--cordel-text)] uppercase tracking-wider font-cactus">{t('pwaOfflineTitle')}</span>
-          <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+          <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-2 border-t border-[var(--cordel-border)]/20 text-[10.5px] text-[var(--cordel-text)] leading-relaxed">
           <p dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(t('pwaOfflineDesc')) }} />
@@ -101,7 +101,7 @@ export const ShortcutsGeneralInfo: React.FC<ShortcutsGeneralInfoProps> = ({ t, l
       <details className="group bg-[var(--cordel-bg)] cordel-border-sm mb-1">
         <summary className="flex items-center justify-between cursor-pointer p-2 list-none select-none hover:bg-[var(--cordel-surface-elevated)] transition-colors">
           <span className="text-[10px] font-bold text-[var(--cordel-text)] uppercase tracking-wider font-cactus">{t('feedbackTitle')}</span>
-          <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+          <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
         </summary>
         <div className="p-3 border-t border-[var(--cordel-border)]/20 text-center">
           <p className="text-[10px] text-[var(--cordel-text)] leading-relaxed mb-2">{isFr ? 'Une idée, un bug ou un retour ? Venez en discuter sur le forum !' : 'Uma ideia, um bug ou feedback? Venha conversar no fórum!'}</p>

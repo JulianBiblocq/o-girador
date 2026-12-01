@@ -11,6 +11,7 @@ interface TourStoreState {
   stepIndex: number;
   openedEditorByTour: boolean;
   openedOficinaByTour: boolean;
+  initialPracticeMode: boolean | null;
   startTour: (preferredTrack?: TourTrackId) => void;
   switchTrack: (track: TourTrackId) => void;
   nextStep: () => void;
@@ -43,10 +44,14 @@ export const useTourStore = create<TourStoreState>((set, get) => ({
   stepIndex: 0,
   openedEditorByTour: false,
   openedOficinaByTour: false,
+  initialPracticeMode: null,
 
   startTour: (preferredTrack) => {
-    const isPractice = useSequencerStore.getState().isPracticeMode;
-    const resolvedTrack: TourTrackId = preferredTrack ?? (isPractice ? 'practice' : 'studio');
+    const seq = useSequencerStore.getState();
+    const wasPractice = Boolean(seq.isPracticeMode);
+    const resolvedTrack: TourTrackId = preferredTrack ?? (wasPractice ? 'practice' : 'studio');
+    if (resolvedTrack === 'studio' && wasPractice) seq.setIsPracticeMode(false);
+    else if (resolvedTrack === 'practice' && !wasPractice) seq.setIsPracticeMode(true);
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.tourActive = 'true';
     }
@@ -56,12 +61,14 @@ export const useTourStore = create<TourStoreState>((set, get) => ({
       stepIndex: 0,
       openedEditorByTour: false,
       openedOficinaByTour: false,
+      initialPracticeMode: wasPractice,
     });
   },
 
   switchTrack: (track) => {
     const { openedEditorByTour, openedOficinaByTour } = get();
     cleanupTourSideEffects(openedEditorByTour, openedOficinaByTour);
+    useSequencerStore.getState().setIsPracticeMode(track === 'practice');
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.tourActive = 'true';
     }
@@ -92,8 +99,17 @@ export const useTourStore = create<TourStoreState>((set, get) => ({
   markOficinaOpenedByTour: () => set({ openedOficinaByTour: true }),
 
   closeTour: () => {
-    const { openedEditorByTour, openedOficinaByTour } = get();
+    const { openedEditorByTour, openedOficinaByTour, initialPracticeMode } = get();
     cleanupTourSideEffects(openedEditorByTour, openedOficinaByTour);
-    set({ isOpen: false, stepIndex: 0, openedEditorByTour: false, openedOficinaByTour: false });
+    if (initialPracticeMode !== null) {
+      useSequencerStore.getState().setIsPracticeMode(initialPracticeMode);
+    }
+    set({
+      isOpen: false,
+      stepIndex: 0,
+      openedEditorByTour: false,
+      openedOficinaByTour: false,
+      initialPracticeMode: null,
+    });
   },
 }));

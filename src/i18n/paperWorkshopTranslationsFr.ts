@@ -49,7 +49,7 @@ export const paperWorkshopTranslationsFr = {
   previewSection: 'SECTION',
   previewSequence: 'Séquence :',
   previewToada: 'Toada :',
-  previewMemo: 'MÉMO : [D/d] Dir  [E/e] Esq  [G/A] Gonguê  [P/T] Mineiro  [||] Fin',
+  previewMemo: 'MÉMO : [D/d] Dr  [E/e] Ga  [G/A] Gonguê  [P/T] Mineiro  [||] Fin',
 
   // Modale Légende In-App
   legendModalTitle: 'Légende d’Écriture Papier',

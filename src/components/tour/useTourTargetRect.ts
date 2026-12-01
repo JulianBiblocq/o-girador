@@ -9,6 +9,27 @@ export interface SpotlightRect {
   height: number;
 }
 
+export function computeCardPosition(rect: SpotlightRect | null, vw: number, vh: number) {
+  const cardW = Math.min(370, vw - 24);
+  const cardH = 235;
+  if (!rect) {
+    return { x: Math.round((vw - cardW) / 2), y: Math.round((vh - cardH) / 2), width: cardW };
+  }
+  const pad = 14;
+  if (rect.y + rect.height + pad + cardH <= vh - 12) {
+    const x = Math.max(12, Math.min(rect.x + rect.width / 2 - cardW / 2, vw - cardW - 12));
+    return { x: Math.round(x), y: Math.round(rect.y + rect.height + pad), width: cardW };
+  }
+  if (rect.y - pad - cardH >= 12) {
+    const x = Math.max(12, Math.min(rect.x + rect.width / 2 - cardW / 2, vw - cardW - 12));
+    return { x: Math.round(x), y: Math.round(rect.y - pad - cardH), width: cardW };
+  }
+  const placeLeft = rect.x > vw / 2;
+  const x = placeLeft ? Math.max(12, rect.x - cardW - pad) : Math.min(vw - cardW - 12, rect.x + rect.width + pad);
+  const y = Math.max(16, Math.min(rect.y + rect.height / 2 - cardH / 2, vh - cardH - 16));
+  return { x: Math.round(x), y: Math.round(y), width: cardW };
+}
+
 function findVisibleTourElement(step: TourStepDef): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const candidates = [step.targetTourId, ...(step.fallbackTourIds || [])];

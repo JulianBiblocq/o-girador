@@ -1,23 +1,23 @@
-import { SHOW_DANCADOR } from '../../constants/featureFlags';
+import { SHOW_AFINADOR, SHOW_DANCADOR } from '../../constants/featureFlags';
 import { GuidePanoramaAppBridge, GuidePanoramaTrack, GuidePoleDef } from './guideTypes';
 
 export const PANORAMA_TRACKS: GuidePanoramaTrack[] = [
   {
-    badgeFr: 'Parcours Pratique · Élève & Rue',
-    badgePt: 'Percurso Prática · Aluno & Rua',
+    badgeFr: 'Parcours Pratique · Élève, Rue & Découverte',
+    badgePt: 'Percurso Prática · Aluno, Rua & Descoberta',
     titleFr: 'Écouter, comprendre le geste et répéter sans jamais dérégler la partition',
     titlePt: 'Ouvir, compreender o gesto e ensaiar sem risco de alterar a partitura',
     pointsFr: [
       'Roda 360° (balayage Progressif au balai de paille à 6h ou Par mesure à 12h), exploration pas-à-pas aux flèches ← / → en Pause et vue Pistes 100 % protégées en lecture pure.',
       'Popover pédagogique au clic sur chaque pas : écoute du coup isolé, description technique du geste et inversion intégrale Droitier / Gaucher.',
-      'Isolation Focus (Mon Pupitre + Référence), baguettes animées Ao Vivo sur le tambour et paroles de Toada synchronisées au centre.',
-      'Entraînement autonome : Tocar Junto (coupe votre instrument pour jouer par-dessus le Batuque), Speed Trainer par paliers BPM et PWA 100 % hors-ligne.',
+      'Isolation Focus instantanée au clic sur le badge coloré du nom de votre instrument, baguettes animées Ao Vivo et paroles de Toada synchronisées au centre.',
+      'Accès libre sans inscription sur la Vitrine en écoute intégrale (création découverte jusqu’à 30 mesures), Tocar Junto, Speed Trainer par paliers BPM et PWA 100 % hors-ligne.',
     ],
     pointsPt: [
       'Roda 360° (varredura Progressiva com vassoura em 6h ou Por compasso às 12h), exploração passo a passo com ← / → em Pausa e visão Pistas 100 % protegidas em leitura pura.',
       'Popover pedagógico ao clicar em cada passo: escuta isolada do toque, postura técnica e inversão integral Destro / Canhoto.',
-      'Isolamento Focus (Meu Naipe + Referência), baquetas animadas Ao Vivo sobre o tambor e letra da Toada sincronizada no centro.',
-      'Treino autônomo: Tocar Junto (silencia seu instrumento para tocar junto com o Batuque), Speed Trainer por patamares de BPM e PWA 100 % offline.',
+      'Isolamento Focus imediato ao clicar no selo colorido do nome do seu instrumento, baquetas animadas Ao Vivo e letra da Toada sincronizada no centro.',
+      'Acesso livre sem cadastro na Vitrine em escuta integral (criação descoberta até 30 compassos), Tocar Junto, Speed Trainer por patamares de BPM e PWA 100 % offline.',
     ],
   },
   {
@@ -27,15 +27,15 @@ export const PANORAMA_TRACKS: GuidePanoramaTrack[] = [
     titlePt: 'Compor, esculpir peles em 48 kHz, arranjar, digitalizar e publicar em 1 ou 2 telas',
     pointsFr: [
       'Éditeur Détail Plein Écran : peinture clic gauche glissé, gomme clic droit glissé (1 Undo), Ciseau [a, b], plages Ctrl+C/X/V/D, MIDI Learn et REC.',
-      'Architecture vivante : groupes liés Maître [M] / Esclave [E] à opacité différentielle, variations d’entrée de bloc 1ª VEZ et tirages probabilistes (%).',
-      'Timeline DAW & Console Master : signatures métriques libres, rampes BPM/Volume, Bus de pupitres compressés, écoute Mono et Fenêtre Satellite [ 2 ÉCRANS ].',
-      'A Oficina [O] : Banc de Lutherie (diapason referencePitchHz), Balanço, La Presse A4 Éco-Encre & Mini-Rodas, Atelier Papier & Scan optique, Labo Photo Cordel.',
+      'Architecture vivante : groupes liés Maître [M] / Esclave [E] à opacité différentielle, variations d’entrée de bloc 1ª VEZ, tirages (%) et Sections Globales bidirectionnelles (10 <-> 6 instruments).',
+      'Timeline DAW & Console Master : inversion de phase [ Ø ], Bus parallèles compressés (4 archétypes Maracatu + jauge GR), écoute Mono et Fenêtre Satellite [ 2 ÉCRANS ].',
+      'A Oficina [O] : Banc de Lutherie (referencePitchHz), Balanço, La Presse A4 Éco-Encre & Mini-Rodas, Atelier Papier & Scan optique, Galerie des Signes & Brouillons Cloud (isDraft).',
     ],
     pointsPt: [
       'Editor Detalhado em Tela Cheia: pintura com arrasto esquerdo, borracha direita (1 Undo), Tesoura [a, b], trechos Ctrl+C/X/V/D, MIDI Learn e REC.',
-      'Arquitetura viva: grupos Mestre [M] / Escravo [E] com opacidade diferencial, variações de entrada de bloco 1ª VEZ e sorteios probabilísticos (%).',
-      'Timeline DAW & Console Master: fórmulas livres por compasso, rampas de BPM/Volume, Canais de Bus com compressor, soma Mono e Janela Satélite [ 2 TELAS ].',
-      'A Oficina [O]: Bancada de Lutheria (referencePitchHz), Balanço, A Prensa A4 Eco-Tinta & Mini-Rodas, Atelier Papel & Scan óptico, Labo Foto Cordel.',
+      'Arquitetura viva: grupos Mestre [M] / Escravo [E] com opacidade diferencial, variações de entrada de bloco 1ª VEZ, sorteios (%) e Seções Globais bidirecionais (10 <-> 6 instrumentos).',
+      'Timeline DAW & Console Master: inversão de fase [ Ø ], Bus paralelos com compressor (4 arquétipos Maracatu + medidor GR), soma Mono e Janela Satélite [ 2 TELAS ].',
+      'A Oficina [O]: Bancada de Lutheria (referencePitchHz), Balanço, A Prensa A4 Eco-Tinta & Mini-Rodas, Atelier Papel & Scan óptico, Galeria de Sinais & Rascunhos em Nuvem (isDraft).',
     ],
   },
 ];
@@ -70,6 +70,17 @@ export const PANORAMA_ECOSYSTEM: GuidePanoramaAppBridge[] = [
           rolePt: 'Oficina coreográfica sincronizada',
           bridgeFr: 'Reçoit en 1 clic le Cloud Bounce audio et le découpage exact des mesures, tempos et sections publié depuis Sequenciador.',
           bridgePt: 'Recebe em 1 clique o Cloud Bounce de áudio e o mapa exato de compassos, andamentos e seções publicado pelo Sequenciador.',
+        },
+      ]
+    : []),
+  ...(SHOW_AFINADOR
+    ? [
+        {
+          appName: 'Afinador',
+          roleFr: 'Accordage & lutherie acoustique',
+          rolePt: 'Afinação & lutheria acústica',
+          bridgeFr: 'Partage le diapason de référence (referencePitchHz) et les hauteurs cibles des peaux et cloches avec le Banc de Lutherie de Sequenciador.',
+          bridgePt: 'Compartilha o diapasão de referência (referencePitchHz) e as notas-alvo de peles e campanas com a Bancada de Lutheria do Sequenciador.',
         },
       ]
     : []),

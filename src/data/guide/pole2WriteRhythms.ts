@@ -14,6 +14,7 @@ export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
       poleId: 'pole-2',
       level: 'studio',
       shortcut: 'Clic G/D · Molette · Plein Écran',
+      shortcutPt: 'Clique E/D · Roda · Tela Cheia',
       titleFr: 'Peindre, gommer en 1 Undo, scinder au Ciseau & Plein Écran',
       titlePt: 'Pintar, apagar em 1 Undo, dividir com Tesoura & Tela Cheia',
       goalFr: 'Saisir les frappes officielles de chaque instrument avec une ergonomie Studio rapide et précise.',

@@ -92,9 +92,9 @@ export const RightSidebarMetadataTab: React.FC<RightSidebarMetadataTabProps> = (
           <button
             type="button"
             onClick={onOpenDescriptionModal}
-            className="cordel-border-sm bg-[#8b2a1a] hover:bg-[#1a1a1a] text-[#f4ecd8] px-2.5 py-1 text-[11px] font-cactus font-bold uppercase transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 shadow-[2px_2px_0px_#1a1a1a]"
+            className="cordel-border-sm bg-[var(--cordel-wood)] hover:bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] px-2.5 py-1 text-[11px] font-cactus font-bold uppercase transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 shadow-[2px_2px_0px_var(--cordel-shadow-color)]"
           >
-            <BookOpen size={13} className="shrink-0 text-[#f4ecd8]" />
+            <BookOpen size={13} className="shrink-0 text-[var(--cordel-on-accent)]" />
             <span>{lang === 'fr' ? 'Lire plus' : 'Ler mais'}</span>
           </button>
         </div>

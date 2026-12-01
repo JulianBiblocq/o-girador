@@ -97,7 +97,7 @@ export const i18nFrPart2 = {
   shortcutSplitStepDesc: "Outil Ciseau : scinder le pas en [a, b] (Ra)",
   shortcutDuplicateMeasureDesc: "Dupliquer à la suite (plage ou mesure)",
   shortcutUndoRedoDesc: "Annuler / Rétablir",
-  shortcutSpecialToolsDesc: "Barulho, Clic baguettes, Cerclage (Aro)",
+  shortcutSpecialToolsDesc: "Abafado/Rimshot, Barulho, Clic, Aro, Apito",
   tocarJunto: "Jouer avec",
   modoTreino: "Mode Entraînement",
   treinarNesteNaipe: "S'entraîner sur ce pupitre (Jouer avec)",

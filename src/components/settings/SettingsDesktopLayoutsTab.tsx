@@ -30,7 +30,7 @@ export const SettingsDesktopLayoutsTab: React.FC<SettingsDesktopLayoutsTabProps>
       <div className="border-b border-[var(--cordel-border)]/35 pb-2.5">
         <h3 className="font-cactus font-bold text-sm uppercase flex items-center gap-2 text-[var(--cordel-text)]">
           <LayoutGrid size={16} className="shrink-0 text-[var(--cordel-accent-readable)]" />
-          <span>{isPt ? 'Espaços Bureau (2 Telas Studio)' : 'Espaces Bureau (2 Écrans Studio)'}</span>
+          <span>{isPt ? 'Espaços Desktop (2 Telas Estúdio)' : 'Espaces Bureau (2 Écrans Studio)'}</span>
         </h3>
         <p className="text-[11px] text-[var(--cordel-text-muted)] mt-0.5">
           {isPt

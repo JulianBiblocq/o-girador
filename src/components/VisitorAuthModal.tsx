@@ -46,7 +46,7 @@ export const VisitorAuthModal: React.FC<VisitorAuthModalProps> = ({
     <div
       data-wizard-submodal="true"
       data-testid="visitor-auth-modal"
-      className="fixed inset-0 bg-black/65 backdrop-blur-xs z-[100050] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 bg-[var(--cordel-ink-dark)]/70 backdrop-blur-xs z-[100050] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div

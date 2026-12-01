@@ -43,11 +43,11 @@ export const PaperStepQuickEditor: React.FC<Props> = ({
   }, [palette, onClose, onSelectStroke, onToggleVigilance]);
 
   return (
-    <div onClick={onClose} className="fixed inset-0 z-[400] flex items-center justify-center p-2 bg-black/60 backdrop-blur-xs select-none">
+    <div onClick={onClose} className="fixed inset-0 z-[400] flex items-center justify-center p-2 bg-[var(--cordel-ink-dark)]/60 backdrop-blur-xs select-none">
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[310px] bg-[var(--cordel-parchment-bg)] border-3 border-[var(--cordel-ink-dark)] shadow-[4px_4px_0px_var(--cordel-ink-dark)] p-2.5 flex flex-col gap-2 font-sans text-xs text-[var(--cordel-ink-dark)]">
         <div className="flex items-center justify-between border-b-2 border-[var(--cordel-ink-dark)]/20 pb-1">
           <span className="font-cactus font-bold text-xs uppercase text-[var(--cordel-wood)]">
-            {roleKey.toUpperCase()} • T{Math.floor(stepIndex / 4) + 1}.{(stepIndex % 4) + 1} <span className="font-mono text-sm ml-1 px-1 bg-black/10 border border-black/30">[{curStr}]</span>
+            {roleKey.toUpperCase()} • T{Math.floor(stepIndex / 4) + 1}.{(stepIndex % 4) + 1} <span className="font-mono text-sm ml-1 px-1 bg-[var(--cordel-ink-dark)]/10 border border-[var(--cordel-ink-dark)]/30">[{curStr}]</span>
           </span>
           <button type="button" onClick={onClose} className="text-[var(--cordel-ink-dark)] hover:text-[var(--cordel-wood)] p-0.5 cursor-pointer">
             <X size={16} />

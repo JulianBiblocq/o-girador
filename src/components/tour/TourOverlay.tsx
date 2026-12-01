@@ -5,32 +5,12 @@ import { useTourStore } from '../../stores/useTourStore';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { TOUR_STEPS_PRACTICE } from '../../data/tour/tourStepsPractice';
 import { TOUR_STEPS_STUDIO } from '../../data/tour/tourStepsStudio';
-import { useTourTargetRect, SpotlightRect } from './useTourTargetRect';
-
-function computeCardPosition(rect: SpotlightRect | null, vw: number, vh: number) {
-  const cardW = Math.min(370, vw - 24);
-  const cardH = 235;
-  if (!rect) {
-    return { x: Math.round((vw - cardW) / 2), y: Math.round((vh - cardH) / 2), width: cardW };
-  }
-  const pad = 14;
-  if (rect.y + rect.height + pad + cardH <= vh - 12) {
-    const x = Math.max(12, Math.min(rect.x + rect.width / 2 - cardW / 2, vw - cardW - 12));
-    return { x: Math.round(x), y: Math.round(rect.y + rect.height + pad), width: cardW };
-  }
-  if (rect.y - pad - cardH >= 12) {
-    const x = Math.max(12, Math.min(rect.x + rect.width / 2 - cardW / 2, vw - cardW - 12));
-    return { x: Math.round(x), y: Math.round(rect.y - pad - cardH), width: cardW };
-  }
-  const placeLeft = rect.x > vw / 2;
-  const x = placeLeft ? Math.max(12, rect.x - cardW - pad) : Math.min(vw - cardW - 12, rect.x + rect.width + pad);
-  const y = Math.max(16, Math.min(rect.y + rect.height / 2 - cardH / 2, vh - cardH - 16));
-  return { x: Math.round(x), y: Math.round(y), width: cardW };
-}
+import { useTourTargetRect, computeCardPosition } from './useTourTargetRect';
 
 export const TourOverlay: React.FC = () => {
   const { isOpen, track, stepIndex, switchTrack, nextStep, prevStep, goToStep, closeTour } = useTourStore();
   const lang = useSequencerStore((s) => s.lang);
+  const setLang = useSequencerStore((s) => s.setLang);
   const isFr = lang === 'fr';
 
   const steps = track === 'practice' ? TOUR_STEPS_PRACTICE : TOUR_STEPS_STUDIO;
@@ -89,8 +69,12 @@ export const TourOverlay: React.FC = () => {
               {isFr ? 'Studio' : 'Estúdio'}
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span className="text-[10px] font-mono font-bold text-[var(--cordel-text-muted)]">{stepIndex + 1}/{steps.length}</span>
+            <div className="inline-flex border border-[var(--cordel-border-strong)] bg-[var(--cordel-surface)] text-[10px] font-cactus font-bold overflow-hidden">
+              <button type="button" onClick={() => setLang('fr')} className={`px-1.5 py-0.5 cursor-pointer ${isFr ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)]' : 'text-[var(--cordel-text)]'}`}>FR</button>
+              <button type="button" onClick={() => setLang('pt')} className={`px-1.5 py-0.5 border-l border-[var(--cordel-border-strong)] cursor-pointer ${!isFr ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)]' : 'text-[var(--cordel-text)]'}`}>BR</button>
+            </div>
             <button type="button" onClick={closeTour} className="w-6 h-6 flex items-center justify-center border border-[var(--cordel-border)] bg-[var(--cordel-surface)] hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-on-accent)] cursor-pointer" title={isFr ? 'Fermer (Échap)' : 'Fechar (Esc)'}>
               <X size={13} />
             </button>

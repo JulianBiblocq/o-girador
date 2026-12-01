@@ -95,7 +95,7 @@ export function buildStrokeDockMatrix(
         { text: isFr ? 'Aigu' : 'Agudo — Base', title: isFr ? 'Aigu — Base de la cloche' : 'Agudo — Base da campana' },
       ],
       directionalCols: [{ id: 'cloche', label: isFr ? 'Cloche' : 'Campana', top: pair('G', 'g'), bottom: pair('A', 'a') }],
-      centralCols: [tall('X', 'Parada', 'X'), barulho],
+      centralCols: [tall('X', isFr ? 'Étouffé' : 'Abafado', 'X'), barulho],
     };
   }
 

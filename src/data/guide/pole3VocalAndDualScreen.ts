@@ -32,6 +32,7 @@ export const POLE_3_VOCAL_AND_DUAL_CARDS: GuideActionCard[] = [
     poleId: 'pole-3',
     level: 'studio',
     shortcut: '2 ÉCRANS',
+    shortcutPt: '2 TELAS',
     titleFr: 'Déployer le Poste Studio Multi-Écrans (Fenêtre Satellite)',
     titlePt: 'Expandir a Estação Multi-Telas (Janela Satélite Estúdio)',
     goalFr: 'Afficher simultanément la Roda ou la Timeline sur l’Écran 1 et le Mixeur ou l’Éditeur sur l’Écran 2.',
@@ -50,7 +51,7 @@ export const POLE_3_VOCAL_AND_DUAL_CARDS: GuideActionCard[] = [
       'Pelo topo da Janela Satélite, alterne livremente entre Mixador, Editor Detalhado e A Oficina mantendo a Roda ou a Linha do Tempo fixa na Tela 1.',
       'Clique em Reancorar (ou feche a janela Satélite) para reunir todo o estúdio novamente em uma única tela.',
     ],
-    tipFr: 'Vous pouvez enregistrer vos agencements favoris à 1 ou 2 moniteurs dans A Oficina [O] > Système > Espaces Bureau.',
-    tipPt: 'Você pode salvar suas disposições favoritas de 1 ou 2 monitores em A Oficina [O] > Sistema > Espaços Desktop.',
+    tipFr: 'Dans A Oficina [O] > Système > Espaces Bureau, lancez en 1 clic les 3 Modes Studio clés en main (Mixage, Édition, A Oficina) ou réinitialisez les coordonnées mémorisées de l’Écran 2.',
+    tipPt: 'Em A Oficina [O] > Sistema > Espaços Desktop, acione em 1 clique os 3 Modos Estúdio prontos (Mixagem, Edição, A Oficina) ou redefina as coordenadas memorizadas da Tela 2.',
   },
 ];

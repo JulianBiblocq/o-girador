@@ -63,7 +63,7 @@ export const HeaderHelpSection: React.FC<HeaderHelpSectionProps> = ({
           }}
           className="px-2 py-1.5 bg-[var(--cordel-surface)] text-[var(--cordel-text)] border border-[var(--cordel-border)] text-xs font-bold font-cactus hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-on-accent)] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
         >
-          <Compass className="w-3.5 h-3.5 shrink-0" /> Tuto
+          <Compass className="w-3.5 h-3.5 shrink-0" /> {lang === 'pt' ? 'Visita' : 'Tuto'}
         </button>
         <button
           type="button"
@@ -74,7 +74,7 @@ export const HeaderHelpSection: React.FC<HeaderHelpSectionProps> = ({
           }}
           className="px-2 py-1.5 bg-[var(--cordel-surface)] text-[var(--cordel-text)] border border-[var(--cordel-border)] text-xs font-bold font-cactus hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-on-accent)] cursor-pointer flex items-center justify-center gap-1.5 transition-colors"
         >
-          <BookOpen className="w-3.5 h-3.5 shrink-0" /> Guide
+          <BookOpen className="w-3.5 h-3.5 shrink-0" /> {lang === 'pt' ? 'Manual' : 'Guide'}
         </button>
         <button
           type="button"

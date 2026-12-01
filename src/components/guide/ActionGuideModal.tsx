@@ -24,15 +24,15 @@ export const ActionGuideModal: React.FC<ActionGuideModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (highlightedCardId) {
+      requestAnimationFrame(() => document.getElementById(`guide-card-${highlightedCardId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeGuide();
-      }
+      if (e.key === 'Escape') { e.preventDefault(); closeGuide(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, closeGuide]);
+  }, [isOpen, highlightedCardId, closeGuide]);
 
   const activePole = useMemo(
     () => GUIDE_POLES.find((p) => p.id === activePoleId) ?? GUIDE_POLES[0],

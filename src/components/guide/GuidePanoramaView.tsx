@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Layers, Cloud } from 'lucide-react';
+import { ArrowRight, ArrowLeftRight, Layers, Cloud } from 'lucide-react';
 import { GuidePoleDef, GuidePoleId } from '../../data/guide/guideTypes';
 import { PANORAMA_ECOSYSTEM, PANORAMA_TRACKS } from '../../data/guide/pole0Panorama';
 
@@ -62,8 +62,10 @@ export const GuidePanoramaView: React.FC<GuidePanoramaViewProps> = ({
                 : 'Ecossistema O Girador — Continuidade 100 % em Nuvem (Zero arquivo local)'}
             </h4>
           </div>
-          <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-[var(--cordel-bg)] border border-[var(--cordel-border)] text-[var(--cordel-text-muted)]">
-            Sequenciador ↔ Cloud SSOT
+          <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-[var(--cordel-bg)] border border-[var(--cordel-border)] text-[var(--cordel-text-muted)] inline-flex items-center gap-1">
+            <span>Sequenciador</span>
+            <ArrowLeftRight size={11} className="shrink-0" />
+            <span>Cloud SSOT</span>
           </span>
         </div>
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${PANORAMA_ECOSYSTEM.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>

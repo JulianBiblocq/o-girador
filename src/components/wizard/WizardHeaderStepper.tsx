@@ -80,13 +80,22 @@ export const WizardHeaderStepper: React.FC<WizardHeaderStepperProps> = ({
       </div>
 
       <div className="flex items-center gap-2 order-2 sm:order-3">
-        <button
-          type="button"
-          onClick={onToggleLang}
-          className="px-2.5 py-1 bg-[var(--cordel-surface-elevated)] hover:border-[var(--cordel-accent-readable)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] cursor-pointer font-cactus font-bold uppercase text-[10px] md:text-xs"
-        >
-          {wizardLang === 'fr' ? 'BR' : 'FR'}
-        </button>
+        <div className="inline-flex border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-surface-elevated)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] font-cactus font-bold uppercase text-[10px] md:text-xs overflow-hidden">
+          <button
+            type="button"
+            onClick={() => { if (wizardLang !== 'fr') onToggleLang(); }}
+            className={`px-2.5 py-1 cursor-pointer transition-colors ${wizardLang === 'fr' ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)]' : 'text-[var(--cordel-text)] hover:bg-[var(--cordel-surface)]'}`}
+          >
+            FR
+          </button>
+          <button
+            type="button"
+            onClick={() => { if (wizardLang !== 'pt') onToggleLang(); }}
+            className={`px-2.5 py-1 border-l-2 border-[var(--cordel-border-strong)] cursor-pointer transition-colors ${wizardLang === 'pt' ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)]' : 'text-[var(--cordel-text)] hover:bg-[var(--cordel-surface)]'}`}
+          >
+            BR
+          </button>
+        </div>
         <button
           type="button"
           onClick={onClose}

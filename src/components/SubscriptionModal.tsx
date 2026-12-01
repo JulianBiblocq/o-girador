@@ -38,7 +38,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
     <div
       data-wizard-submodal="true"
       data-testid="subscription-modal"
-      className="fixed inset-0 bg-black/65 backdrop-blur-xs z-[100050] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 bg-[var(--cordel-ink-dark)]/70 backdrop-blur-xs z-[100050] flex items-center justify-center p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div

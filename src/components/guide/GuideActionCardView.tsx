@@ -14,18 +14,21 @@ export const GuideActionCardView: React.FC<GuideActionCardViewProps> = ({
   isHighlighted = false,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const mediaSrc = (card.screenshotWebp || card.imageSrc || '').trim();
 
   useEffect(() => {
     setImgFailed(false);
-  }, [card.imageSrc]);
+  }, [mediaSrc]);
 
   const title = isFr ? card.titleFr : card.titlePt;
   const goal = isFr ? card.goalFr : card.goalPt;
   const context = isFr ? card.contextFr : card.contextPt;
   const steps = isFr ? card.stepsFr : card.stepsPt;
   const tip = isFr ? card.tipFr : card.tipPt;
+  const shortcutLabel = isFr ? card.shortcut : (card.shortcutPt ?? card.shortcut);
+  const mediaAlt = isFr ? (card.screenshotAltFr || title) : (card.screenshotAltPt || title);
   const levelLabel = card.level === 'practice' ? (isFr ? 'Pratique' : 'Prática') : (isFr ? 'Studio' : 'Estúdio');
-  const showImage = Boolean(card.imageSrc && card.imageSrc.trim()) && !imgFailed;
+  const showScreenshot = Boolean(mediaSrc) && !imgFailed;
 
   return (
     <article
@@ -44,22 +47,24 @@ export const GuideActionCardView: React.FC<GuideActionCardViewProps> = ({
               {levelLabel}
             </span>
           </div>
-          {card.shortcut && (
+          {shortcutLabel && (
             <kbd className="font-mono font-bold text-[10px] px-1.5 py-0.5 bg-[var(--cordel-bg)] text-[var(--cordel-text)] border border-[var(--cordel-border-strong)] shadow-[1px_1px_0px_var(--cordel-shadow-color)] shrink-0">
-              {card.shortcut}
+              {shortcutLabel}
             </kbd>
           )}
         </div>
 
-        {showImage && (
-          <div className="relative aspect-video w-full bg-[var(--cordel-surface-muted)] border-b-2 border-[var(--cordel-border)] overflow-hidden">
-            <img
-              src={card.imageSrc}
-              alt={title}
-              loading="lazy"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover block"
-            />
+        {showScreenshot && (
+          <div className="px-4 pt-3.5">
+            <div className="relative aspect-video w-full bg-[var(--cordel-surface-muted)] border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] overflow-hidden">
+              <img
+                src={mediaSrc}
+                alt={mediaAlt}
+                loading="lazy"
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-cover block"
+              />
+            </div>
           </div>
         )}
 

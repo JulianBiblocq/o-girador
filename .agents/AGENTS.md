@@ -2,7 +2,7 @@
 
 ## 0. RÈGLE STRICTE DE NOMMAGE DES APPLICATIONS O GIRADOR
 Utiliser exclusivement l'orthographe brésilienne pure (zéro apostrophe, zéro accent français parasite sur `Sequenciador`, zéro majuscule interne avant `-or`, zéro francisation `ch`, cédille obligatoire sur **Dançador**) :
-- **O Girador** | **Orquestrador** | **Organizador** | **Sequenciador** | **Cantador** | **Dançador** | **Mostrador** | **Afinador** *(en conception, réservé sous `enabled: false` — aucun lien actif dans les menus utilisateurs)*
+- **O Girador** | **Orquestrador** | **Organizador** | **Sequenciador** | **Cantador** | **Dançador** *(masqué tant que `SHOW_DANCADOR = false`)* | **Mostrador** | **Afinador** *(piloté par `SHOW_AFINADOR` dans `featureFlags.ts`, actuellement actif)*
 
 ## 1. Validation Explicite Obligatoire
 Lorsque tu présentes un plan d'implémentation (via `implementation_plan.md`), demande toujours une confirmation écrite explicite de l'utilisateur avant d'exécuter le plan, même si l'auto-approbation est active.
@@ -42,5 +42,5 @@ Lorsque tu présentes un plan d'implémentation (via `implementation_plan.md`), 
 
 ---
 ## RÈGLE STRICTE DES PORTS LOCAUX (ÉCOSYSTÈME O GIRADOR)
-- **Orquestrador** : `5170` | **Sequenciador** : `5174` | **Organizador** / **Mostrador** : `5175` | **Dançador** : `5176` | **Cantador** : `5177` | **Afinador** *(réservé, inactif)* : `5178`
+- **Orquestrador** : `5170` | **Sequenciador** : `5174` | **Organizador** / **Mostrador** : `5175` | **Dançador** *(masqué si `SHOW_DANCADOR = false`)* : `5176` | **Cantador** : `5177` | **Afinador** : `5178`
 - Interdiction de modifier le port local sans instruction explicite (`strictPort: true` obligatoire).

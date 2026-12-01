@@ -16,6 +16,7 @@ export interface PupitreInfo {
   namePt: string;
   instId: string;
   symbolMemo: string;
+  symbolMemoPt?: string;
 }
 
 export interface BlankSheetOptions {

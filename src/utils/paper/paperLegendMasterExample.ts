@@ -1,5 +1,5 @@
 /**
- * Exemple Maître Complet annoté pour la Légende (14mm + 32 carreaux) (< 95 lignes).
+ * Exemple Maître Complet bilingue FR/PT-BR annoté pour la Légende (14mm + 32 carreaux) (< 90 lignes).
  */
 import { resolvePupitreAbbr } from './paperNomenclatureHelper';
 
@@ -17,24 +17,24 @@ export function renderMasterExampleHTML(lang: 'fr' | 'pt' = 'fr'): string {
 
   const rows = [
     { inst: cx, cells: ['D', 'e', 'D', 'e', '|', 'D', 'e', 'D', 'e', '|', 'D', 'e', 'D', 'e', '|', 'D', 'e', 'D', 'e', '||'], tag: '[BASES]' },
-    { inst: ab, cells: ['E', '.', 'd', 'e', '|', 'D', '.', 'e', 'd', '|', 'E', '.', 'd', 'e', '|', 'D', '.', 'e', 'd', '||'], tag: 'E paume / D retour' },
+    { inst: ab, cells: ['E', '.', 'd', 'e', '|', 'D', '.', 'e', 'd', '|', 'E', '.', 'd', 'e', '|', 'D', '.', 'e', 'd', '||'], tag: isFr ? 'E paume / D retour' : 'E palma / D retorno' },
     { inst: '', cells: [], tag: isFr ? '(Ligne vide = séparateur de blocs)' : '(Linha vazia = separador de blocos)' },
     { inst: al, cells: ['D', '.', '.', '.', '|', 'D', '.', '.', '.', '|', 'e', 'I', '.', '.', '|', 'e', 'I', '.', '.', '||'], tag: '[IGARASSU] 4/4 (16p)' },
     { inst: '↳Rp V1', cells: ['.', '.', '.', '.', '|', '.', '.', '.', '.', '|', 'd', 'e', '.', '.', '|', '.', '.', '.', '.', '||'], tag: isFr ? '↳ vide = copie Al' : '↳ vazio = copia Al' },
     { inst: '↳Rp V2', cells: ['.', '.', '.', '.', '|', '.', '.', '.', '.', '|', 'd/I', '.', '-', '.', '|', '.', '.', '.', '.', '||'], tag: isFr ? 'd/I coupé, - forcé' : 'd/I duplo, - forçado' },
-    { inst: cx, cells: ['Base', '', '', '', '|', '', '', '', '', '|', '', '', '', '', '|', '', '', '', '', '||'], tag: 'Base = recopie Cx' },
+    { inst: cx, cells: ['Base', '', '', '', '|', '', '', '', '', '|', '', '', '', '', '|', '', '', '', '', '||'], tag: isFr ? 'Base = recopie Cx' : 'Base = copia Cx' },
     { inst: '↳Cx V1', cells: ['.', '.', '.', '.', '|', '.', '.', '.', '.', '|', 'd', 'R', 'e', 'D', '|', '.', '.', '.', '.', '||'], tag: 'R = Rufada T3' },
-    { inst: mi, cells: ['P', 't', 'P', 't', '|', 'P', 't', 'P', 't', '|', 'P', 't', 'P', 'T', '|', 'P', 't', 'P', 'T', '||'], tag: 'P t P T alterné' },
-    { inst: al, cells: ['D', '.', '.', '.', '|', 'D', '.', '.', '.', '|', 'e', 'I', '.', '.', '|', 'e', 'I', '.', '.', '||', 'D', '.', '.', '.', '|', 'D', '.', '.', '.', '|', 'd', 'e', 'D', '.', '|', 'D', '.', '.', '.', '||'], tag: '[PARTIE A] (32p = 2 mes.)' },
-    { inst: cx, cells: ['F', 'e', 'D', 'e', '|', 'D', 'e', 'D', 'e', '||'], tag: '[RELANCE] 2/4 (8p) - F = Fla' },
-    { inst: tb, cells: ['G', 'a', 's', '|', 'G', 'd', 'A', '|', 'G', 'a', 's', '|', 'P', 'p', 'B', '||'], tag: '[TERNAIRE] 12/8 Tb (12p)' },
-    { inst: al, cells: ['D', '.', 'e', 'd', 'e', 'd', '|', 'D', '.', 'e', 'd', 'e', 'd', '|', 'D', '.', 'e', 'D', '|', 'D', '.', '.', '.', '||'], tag: '[TREMER] 4/4 Mixte (20p)' },
+    { inst: mi, cells: ['P', 't', 'P', 't', '|', 'P', 't', 'P', 't', '|', 'P', 't', 'P', 'T', '|', 'P', 't', 'P', 'T', '||'], tag: isFr ? 'P t P T alterné' : 'P t P T alternado' },
+    { inst: al, cells: ['D', '.', '.', '.', '|', 'D', '.', '.', '.', '|', 'e', 'I', '.', '.', '|', 'e', 'I', '.', '.', '||', 'D', '.', '.', '.', '|', 'D', '.', '.', '.', '|', 'd', 'e', 'D', '.', '|', 'D', '.', '.', '.', '||'], tag: isFr ? '[PARTIE A] (32p = 2 mes.)' : '[PARTE A] (32p = 2 comp.)' },
+    { inst: cx, cells: ['F', 'e', 'D', 'e', '|', 'D', 'e', 'D', 'e', '||'], tag: isFr ? '[RELANCE] 2/4 (8p) - F = Fla' : '[RETOMADA] 2/4 (8p) - F = Fla' },
+    { inst: tb, cells: ['G', 'a', 's', '|', 'G', 'd', 'A', '|', 'G', 'a', 's', '|', 'P', 'p', 'B', '||'], tag: isFr ? '[TERNAIRE] 12/8 Tb (12p)' : '[TERNÁRIO] 12/8 Tb (12p)' },
+    { inst: al, cells: ['D', '.', 'e', 'd', 'e', 'd', '|', 'D', '.', 'e', 'd', 'e', 'd', '|', 'D', '.', 'e', 'D', '|', 'D', '.', '.', '.', '||'], tag: isFr ? '[TREMER] 4/4 Mixte (20p)' : '[TREMER] 4/4 Misto (20p)' },
     { inst: al, cells: ['D', '.', '.', '.', '|', '...', '||'], tag: isFr ? 'Abréviation fin : | ... ||' : 'Abreviação fim : | ... ||' },
-    { inst: 'SÉQ.', cells: ['Intro(BPM=90->110)', '|', '||:', 'Igarassu x3 +Var(Cx,Rp)', '|', '[1. Partie A :||', '[2. Tremer', '|', 'Relance', '|', 'Fin ||'], tag: isFr ? 'Conducteur complet' : 'Condutor completo' },
+    { inst: isFr ? 'SÉQ.' : 'SEQ.', cells: ['Intro(BPM=90->110)', '|', '||:', 'Igarassu x3 +Var(Cx,Rp)', '|', isFr ? '[1. Partie A :||' : '[1. Parte A :||', '[2. Tremer', '|', isFr ? 'Relance' : 'Retomada', '|', isFr ? 'Fin ||' : 'Fim ||'], tag: isFr ? 'Conducteur complet' : 'Condutor completo' },
   ];
 
   const renderedRows = rows.map((r) => {
-    const isSpecialSeq = r.inst === 'SÉQ.';
+    const isSpecialSeq = r.inst === 'SÉQ.' || r.inst === 'SEQ.';
     const cellContent = isSpecialSeq ? `
       <td colspan="32" style="border: 0.25mm solid var(--cordel-border, #7a7060); padding: 2px 4px; font-family: monospace; font-size: 6.5pt; font-weight: bold; background: var(--cordel-parchment-surface, #efe7d3); color: var(--cordel-wood, #8b2a1a);">
         ${r.cells.join(' ')}

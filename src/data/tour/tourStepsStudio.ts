@@ -1,46 +1,10 @@
 import { SHOW_DANCADOR } from '../../constants/featureFlags';
-import { TourPrepareCallbacks, TourStepDef } from './tourTypes';
-import { useSequencerStore, isToadaChild } from '../../stores/useSequencerStore';
-import { useSequencerSettingsStore } from '../../stores/useSequencerSettingsStore';
-import { useDesktopWorkspaceStore } from '../../stores/useDesktopWorkspaceStore';
-
-function resetToCleanStudioRoda() {
-  const settings = useSequencerSettingsStore.getState();
-  if (settings.isSettingsOpen) settings.setIsSettingsOpen(false);
-  const seq = useSequencerStore.getState();
-  if (seq.editingTrackId !== null && !useDesktopWorkspaceStore.getState().isSatelliteOpen) {
-    seq.closeDetailEditor();
-  }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('app-change-view-mode', { detail: { viewMode: 'roda' } }));
-  }
-  useSequencerStore.setState({ isTracksCollapsed: true });
-}
-
-function ensureEditorOpenForTour(cb?: TourPrepareCallbacks) {
-  useSequencerSettingsStore.getState().setIsSettingsOpen(false);
-  const seq = useSequencerStore.getState();
-  if (seq.editingTrackId === null) {
-    const first = seq.tracks.find((tr) => !isToadaChild(tr, seq.tracks) && (!tr.isBusFolder || tr.isLinkFolder)) || seq.tracks[0];
-    if (first) {
-      seq.setEditingTrackId(first.id);
-      cb?.markEditorOpened();
-    }
-  }
-}
-
-function ensureOficinaOpenForTour(cb?: TourPrepareCallbacks) {
-  const seq = useSequencerStore.getState();
-  if (seq.editingTrackId !== null && !useDesktopWorkspaceStore.getState().isSatelliteOpen) {
-    seq.closeDetailEditor();
-  }
-  const settings = useSequencerSettingsStore.getState();
-  if (!settings.isSettingsOpen) {
-    settings.setActiveSection('lutherie');
-    settings.setIsSettingsOpen(true);
-    cb?.markOficinaOpened();
-  }
-}
+import { TourStepDef } from './tourTypes';
+import {
+  resetToCleanStudioRoda,
+  ensureEditorOpenForTour,
+  ensureOficinaOpenForTour,
+} from './tourStepPrepareHelpers';
 
 export const TOUR_STEPS_STUDIO: TourStepDef[] = [
   {
@@ -48,14 +12,14 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     targetTourId: 'header-menu-btn',
     badgeFr: '100 % Cloud & Passerelles',
     badgePt: '100 % Nuvem & Pontes',
-    titleFr: 'Répertoire Cloud, Nouveau Morceau & Exports',
-    titlePt: 'Repertório na Nuvem, Nova Música & Exportações',
+    titleFr: 'Répertoire Cloud, Brouillons & Export WAV',
+    titlePt: 'Repertório na Nuvem, Rascunhos & Exportação WAV',
     bodyFr: SHOW_DANCADOR
-      ? 'Chargez, créez ou mettez à jour vos arrangements dans le Cloud, imprimez la tablature ou publiez directement le morceau vers Organizador et Dançador.'
-      : 'Chargez, créez ou mettez à jour vos arrangements dans le Cloud, imprimez la tablature ou publiez directement le morceau vers Organizador et Cantador.',
+      ? 'Chargez, créez ou sauvegardez vos arrangements (et brouillons) dans le Cloud, exportez Tablature / WAV -14 LUFS ou publiez vers Organizador et Dançador.'
+      : 'Chargez, créez ou sauvegardez vos arrangements (et brouillons) dans le Cloud, exportez Tablature / WAV -14 LUFS ou publiez vers Organizador et Cantador.',
     bodyPt: SHOW_DANCADOR
-      ? 'Carregue, crie ou atualize seus arranjos na Nuvem, imprima a tablatura ou publique diretamente para o Organizador e o Dançador.'
-      : 'Carregue, crie ou atualize seus arranjos na Nuvem, imprima a tablatura ou publique diretamente para o Organizador e o Cantador.',
+      ? 'Carregue, crie ou salve seus arranjos (e rascunhos) na Nuvem, exporte Tablatura / WAV -14 LUFS ou publique para o Organizador e o Dançador.'
+      : 'Carregue, crie ou salve seus arranjos (e rascunhos) na Nuvem, exporte Tablatura / WAV -14 LUFS ou publique para o Organizador e o Cantador.',
     prepare: resetToCleanStudioRoda,
   },
   {
@@ -77,8 +41,8 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     badgePt: 'Arquitetura DAW',
     titleFr: 'Mixeur, Séquenceur (Timeline) & Éditeur',
     titlePt: 'Mixador, Sequenciador (Linha do Tempo) & Editor',
-    bodyFr: 'Basculez entre la Console de Mixage (tranches, Bus, Master), la Timeline multipiste (signatures, rampes BPM/Volume, 1ª VEZ, Toada) et l’Éditeur Détail.',
-    bodyPt: 'Alterne entre a Console de Mixagem (canais, Bus, Master), a Linha do Tempo (fórmulas, rampas de BPM/Volume, 1ª VEZ, Toada) e o Editor.',
+    bodyFr: 'Basculez entre la Console de Mixage (Phase Ø, Bus COMP parallèles, Master), la Timeline multipiste (Sections 10<->6, 1ª VEZ, Toada) et l’Éditeur Détail.',
+    bodyPt: 'Alterne entre a Mesa de Mixagem (Fase Ø, Bus COMP paralelos, Master), a Linha do Tempo (Seções 10<->6, 1ª VEZ, Toada) e o Editor.',
     prepare: resetToCleanStudioRoda,
   },
   {
@@ -125,8 +89,8 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     badgePt: 'A Oficina [O]',
     titleFr: 'Les 3 Domaines d’A Oficina',
     titlePt: 'Os 3 Domínios d’A Oficina',
-    bodyFr: 'Retrouvez ici Son & Balanço (Lutherie 48 kHz, Balanço), Édition & Scène (La Presse A4, Atelier Papier & Scan, Signaux & Labo Photo) et Système (Audio, MIDI, Espaces Bureau, Mode Éco).',
-    bodyPt: 'Acesse Som & Balanço (Lutheria 48 kHz, Balanço), Edição & Palco (A Prensa A4, Atelier Papel & Scan, Sinais & Labo Foto) e Sistema (Áudio, MIDI, Espaços Desktop, Modo Eco).',
+    bodyFr: 'Retrouvez ici Son & Balanço (Lutherie 48 kHz, Balanço), Édition & Scène (La Presse A4, Atelier Papier & Scan, Galerie des Signes) et Système (Audio, MIDI, Espaces Bureau, Mode Éco).',
+    bodyPt: 'Acesse Som & Balanço (Lutheria 48 kHz, Balanço), Edição & Palco (A Prensa A4, Atelier Papel & Scan, Galeria de Sinais) e Sistema (Áudio, MIDI, Espaços Desktop, Modo Eco).',
     prepare: ensureOficinaOpenForTour,
   },
   {
@@ -134,10 +98,10 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     targetTourId: 'header-profile-btn',
     badgeFr: 'Profil & Manuel',
     badgePt: 'Perfil & Manual',
-    titleFr: 'Mon Profil, Latéralité & Manuel par Fiches-Actions',
-    titlePt: 'Meu Perfil, Lateralidade & Manual por Fichas',
-    bodyFr: 'Gérez tout à droite votre compte, votre instrument et le mode Gaucher/Droitier — et ouvrez à tout moment MENU > Guide pour consulter les Fiches-Actions illustrées.',
-    bodyPt: 'Gerencie à direita sua conta, instrumento e modo Canhoto/Destro — e abra MENU > Guide a qualquer momento para consultar as Fichas de Ação.',
+    titleFr: 'Mon Profil, Latéralité & Mode d’Emploi complet',
+    titlePt: 'Meu Perfil, Lateralidade & Manual completo',
+    bodyFr: 'Gérez tout à droite votre compte, votre instrument et le mode Gaucher/Droitier — et ouvrez à tout moment MENU > Guide pour consulter le Panorama et les 20 Fiches-Actions.',
+    bodyPt: 'Gerencie à direita sua conta, instrumento e modo Canhoto/Destro — e abra MENU > Manual a qualquer momento para consultar o Panorama e as 20 Fichas de Ação.',
     prepare: resetToCleanStudioRoda,
   },
 ];

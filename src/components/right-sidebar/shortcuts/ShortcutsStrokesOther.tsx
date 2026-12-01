@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import { useInstrumentLabel } from '../../../stores/useNomenclatureStore';
 import { swapDirectionalHands } from '../../../data/strokePedagogyCatalog';
@@ -34,7 +35,7 @@ export const ShortcutsStrokesOther: React.FC<ShortcutsStrokesOtherProps> = ({
               <img src="icones/mineiro.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {getInstrumentLabel('mineiro')}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             {isStrokeActiveForInstruments(['mineiro'], ['P', 'p']) && <div className={rowCls}>{renderBadge(['mineiro'], ['P'], 'P / p')}<span>{t('mineiroP')}</span></div>}
@@ -52,7 +53,7 @@ export const ShortcutsStrokesOther: React.FC<ShortcutsStrokesOtherProps> = ({
               <img src="icones/timbal.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {getInstrumentLabel('timbal')}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             <div className="px-2 py-1 bg-[var(--cordel-surface-elevated)] border border-[var(--cordel-border)] text-[9.5px] font-bold text-[var(--cordel-accent-readable)]">
@@ -79,7 +80,7 @@ export const ShortcutsStrokesOther: React.FC<ShortcutsStrokesOtherProps> = ({
               <img src="icones/apito.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {getInstrumentLabel('apito')}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 flex flex-col gap-1.5 text-[10.5px] text-[var(--cordel-text)]">
             {isStrokeActiveForInstruments(['apito'], ['L', 'l', 'W']) && <div className={rowCls}>{renderBadge(['apito'], ['L'], 'L / l')}<span>{t('apitoLong')}</span></div>}
@@ -95,7 +96,7 @@ export const ShortcutsStrokesOther: React.FC<ShortcutsStrokesOtherProps> = ({
               <img src="icones/micro.svg" alt="" className="w-4 h-4 mr-1.5 inline-block opacity-80" />
               {`${t('voiceLegendTitle')} (${getInstrumentLabel('puxador')} ${andWord} ${getInstrumentLabel('coro')})`}
             </span>
-            <span className="text-[var(--cordel-text)] font-bold transition-transform group-open:rotate-180">▼</span>
+            <ChevronDown size={13} className="text-[var(--cordel-text)] shrink-0 transition-transform group-open:rotate-180" />
           </summary>
           <div className="p-2 border-t border-[var(--cordel-border)]/20 text-[10.5px] text-[var(--cordel-text)] leading-relaxed flex flex-col gap-1">
             <p dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(t('voiceLegend1')) }} />

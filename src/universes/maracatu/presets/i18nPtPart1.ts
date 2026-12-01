@@ -2,6 +2,8 @@
  * O Girador - Portuguese Translations Part 1 (General & Legend SSOT)
  */
 
+import { SHOW_DANCADOR } from '../../../constants/featureFlags';
+
 export const i18nPtPart1 = {
   loading: "Carregando vozes...",
   mixer: "Misturador",
@@ -21,17 +23,17 @@ export const i18nPtPart1 = {
   strokeWeakGroup: "Golpe Fraco (Direita / Esquerda)",
   legendAlfaiaD: "D / d — Mão direita maçaneta (Forte cheio / Fraco de rebote)",
   legendAlfaiaE: "E / e — Mão esquerda baqueta (Forte / Fraco colocando a pele em vibração antes de D)",
-  legendAlfaiaAbafado: "A / a — Abafado : baqueta esquerda cortando a ressonância e desencostando logo antes da batida seguinte",
+  legendAlfaiaAbafado: "A — Abafado : baqueta esquerda cortando a ressonância e desencostando logo antes da batida seguinte (leitura tolerante de a)",
   legendAlfaiaIgarassu: "I — Bacalhau (Igarassu) : vareta fina e flexível na mão esquerda",
   legendAlfaiaCerclage: "X — Aro : madeira da baqueta no aro da alfaia",
-  legendAlfaiaBarulho: "B — Barulho (Rulo contínuo)",
+  legendAlfaiaBarulho: "B / b — Barulho (Rulo contínuo : ciclo B -> b -> / -> .)",
   legendCaixaRimshotD: "A — Ataque Pele e Aro / Rimshot Direita (perto da borda, pele + aro)",
   legendCaixaRimshotG: "a — Ataque Pele e Aro / Rimshot Esquerda (perto da borda, pele + aro)",
   legendCaixaRufadaD: "R — Rufada Direita (rulo curto pressionado)",
   legendCaixaRufadaG: "r — Rufada Esquerda (rulo curto pressionado)",
   legendCaixaCerclage: "X — Aro",
   legendCaixaFla: "F / f — Fla (ataque duplo próximo Direita / Esquerda)",
-  legendCaixaBarulho: "B — Barulho (Rulo contínuo da esteira)",
+  legendCaixaBarulho: "B / b — Barulho (Rulo contínuo da esteira : ciclo B -> b -> / -> .)",
   legendTarolCerclage: "X — Aro",
   legendTarolFla: "F / f — Fla",
   legendTarolClick: "C — Clique de baquetas batidas no ar",
@@ -51,7 +53,7 @@ export const i18nPtPart1 = {
   gongueLegend: "Gonguê (Campana única de ferro forjado)",
   gongueGrave: "Grave forte / fraco (Topo da campana, perto da boca)",
   gongueAigu: "Agudo forte / fraco (Base rígida da campana)",
-  gongueAbafado: "X — Parada / Toque abafado (Baqueta presa na campana)",
+  gongueAbafado: "X — Abafado (Baqueta mantida contra a campana para abafar o som)",
   gongueBarulho: "B — Barulho (Rulo contínuo)",
   agbeLegend: "Agbê",
   agbeG: "Esquerda (E / e) — Cabaça na mão direita indo para a esquerda, batida pela palma esquerda",
@@ -99,7 +101,9 @@ export const i18nPtPart1 = {
   catDefault: "Catálogo Cloud",
   promptName: "Nome da sua Toada:",
   wavExportTitle: "Salvamento 100 % em Nuvem & Exportação WAV",
-  wavExportDesc: "• Suas músicas e modelos são salvos 100 % na Nuvem O Girador (com rascunho offline automático, sem arquivos locais).<br>• Exporte a qualquer momento um arquivo <b>.wav</b> (16-bit PCM estéreo sem perdas) ou publique o Cloud Bounce para Organizador e Dançador.",
+  wavExportDesc: SHOW_DANCADOR
+    ? "• Suas músicas e modelos são salvos 100 % na Nuvem O Girador (com rascunho offline automático, sem arquivos locais).<br>• Exporte a qualquer momento um arquivo <b>.wav</b> (-14 LUFS estéreo sem perdas em Exportar Partitura & Áudio) ou publique o Cloud Bounce para Organizador e Dançador."
+    : "• Suas músicas e modelos são salvos 100 % na Nuvem O Girador (com rascunho offline automático, sem arquivos locais).<br>• Exporte a qualquer momento um arquivo <b>.wav</b> (-14 LUFS estéreo sem perdas em Exportar Partitura & Áudio) ou publique o Cloud Bounce para Organizador e Cantador.",
   pwaOfflineTitle: "Modo Offline (PWA)",
   pwaOfflineDesc: "• Este aplicativo funciona 100 % offline para ensaios na rua.<br>• Uma vez carregado, telas, sons e rascunhos permanecem disponíveis mesmo sem internet.",
   feedbackBtn: "Dar sua Opinião",

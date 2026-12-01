@@ -10,7 +10,7 @@ export function getGongueStrokeDefs(isFr: boolean): StrokeDef[] {
     { symbol: 'g', label: isFr ? 'Grave Faible' : 'Grave Fraco', shortcut: 'g', colorKey: 'g' },
     { symbol: 'A', label: isFr ? 'Aigu Fort' : 'Agudo Forte', shortcut: 'A', colorKey: 'A' },
     { symbol: 'a', label: isFr ? 'Aigu Faible' : 'Agudo Fraco', shortcut: 'a', colorKey: 'a' },
-    { symbol: 'X', label: isFr ? 'X — Arrêt étouffé (Parada)' : 'X — Parada (Toque abafado)', shortcut: 'X', colorKey: 'X' },
+    { symbol: 'X', label: isFr ? 'X — Étouffé' : 'X — Abafado', shortcut: 'X', colorKey: 'X' },
     { symbol: 'B', label: isFr ? 'B — Barulho (Appel + Tenue)' : 'B — Barulho (Chamada + Sustentação)', shortcut: 'B', colorKey: 'B' },
     { symbol: 'b', label: isFr ? 'b — Barulho doux (Fade-In sans appel)' : 'b — Barulho suave (Fade-In sem chamada)', shortcut: 'b', colorKey: 'b' },
     { symbol: '/', label: isFr ? '/ — Extinction Barulho (Fade-Out)' : '/ — Extinção Barulho (Fade-Out)', shortcut: '/', colorKey: '/' },
@@ -33,7 +33,7 @@ export function getGongueStrokePairs(allStrokes: StrokeDef[], isFr: boolean): St
     pairs.push({ id: 'A', strong: aStrong, weak: aWeak, strokes: [aStrong, aWeak].filter(Boolean) as StrokeDef[], mainLabel: isFr ? 'Aigu' : 'Agudo — Base' });
   }
   if (xStroke) {
-    pairs.push({ id: 'X', strong: xStroke, strokes: [xStroke], mainLabel: 'Parada (X)' });
+    pairs.push({ id: 'X', strong: xStroke, strokes: [xStroke], mainLabel: isFr ? 'Étouffé (X)' : 'Abafado (X)' });
   }
   if (bStroke) {
     pairs.push({ id: 'B', strong: bStroke, weak: bSoft, third: slash, strokes: [bStroke, bSoft, slash, dot].filter(Boolean) as StrokeDef[], mainLabel: 'Barulho' });

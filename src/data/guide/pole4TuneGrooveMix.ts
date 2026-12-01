@@ -14,6 +14,7 @@ export const POLE_4_TUNE_GROOVE_MIX: GuidePoleDef = {
       poleId: 'pole-4',
       level: 'studio',
       shortcut: 'O > Lutherie',
+      shortcutPt: 'O > Lutheria',
       titleFr: 'Accorder ses tambours sur le Banc de Lutherie 48 kHz',
       titlePt: 'Afinar os tambores na Bancada de Lutheria 48 kHz',
       goalFr: 'Étager harmonieusement Marcante, Meião, Repique, Caixas et la cloche unique du Gonguê.',

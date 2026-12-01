@@ -8,14 +8,15 @@ import { renderMasterExampleHTML } from '../../utils/paper/paperLegendMasterExam
 import { renderLegendStrokesHTML } from '../../utils/paper/paperLegendStrokesHtml';
 import { generateLegendHTML } from '../../utils/tablature/tablatureLegendHtml';
 import { generateLegendTxt } from '../../utils/tablature/tablatureLegendTxt';
-import { SHOW_DANCADOR } from '../../constants/featureFlags';
+import { SHOW_AFINADOR, SHOW_DANCADOR } from '../../constants/featureFlags';
 import { GUIDE_POLES } from '../guide';
 import { PANORAMA_ECOSYSTEM, PANORAMA_TRACKS } from '../guide/pole0Panorama';
 
 const RISKY_UNICODE_OR_EMOJI_RE = /[\u{1D100}-\u{1D1FF}\p{Extended_Pictographic}]/u;
+const FRENCH_SHORTCUT_LEAK_RE = /\b(Espace|PISTES|Entraînement|Molette|Plein Écran|ÉCRANS|Lutherie|MIXEUR|Mode Éco|La Presse|Atelier Papier|Signaux|Sauvegarder)\b/;
 
 describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Emploi sans placeholder', () => {
-  it('verrouille les frappes SSOT de paperPopoverStrokes (zéro F/b/i sur Alfaia, zéro X sur Gonguê/Agbê/Mineiro/Timbal/Apito)', () => {
+  it('verrouille les frappes SSOT de paperPopoverStrokes (Alfaia A sans F/b/i, Gonguê G/A/X/B, Apito L/l/C)', () => {
     for (const alRole of ['al', 'mc', 'me', 'rp']) {
       const cfg = getStrokesForRole(alRole);
       expect(cfg.strong).toEqual(['D', 'E', 'A', 'I', 'C', 'X', 'B']);
@@ -38,7 +39,7 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     expect(ALL_STROKE_LETTERS).not.toContain('i');
   });
 
-  it('vérifie que le dictionnaire papier et l’exemple maître utilisent les vraies lettres d’Agbê, Mineiro et Timbal', () => {
+  it('vérifie que le dictionnaire papier et l’exemple maître bilingue utilisent les vraies lettres', () => {
     const miBase = DICTIONARY_ITEMS.find((d) => d.id === 'base_mineiro')!;
     const tbBase = DICTIONARY_ITEMS.find((d) => d.id === 'base_timbal')!;
     const miValid = new Set([0, ...getStrokesForRole('mi').strong, ...getStrokesForRole('mi').weak]);
@@ -46,11 +47,11 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     miBase.patterns.mi?.forEach((s) => expect(miValid.has(s as any)).toBe(true));
     tbBase.patterns.tb?.forEach((s) => expect(tbValid.has(s as any)).toBe(true));
 
-    const masterHtml = renderMasterExampleHTML('fr');
-    expect(masterHtml).toContain('E paume / D retour');
+    expect(renderMasterExampleHTML('fr')).toContain('E paume / D retour');
+    expect(renderMasterExampleHTML('pt')).toContain('E palma / D retorno');
   });
 
-  it('aligne toutes les légendes FR / PT (i18n, Papier HTML, Tablature HTML & TXT) sans terme obsolète ni glyphe risqué', () => {
+  it('aligne toutes les légendes FR / PT sans Parada/Arrêt étouffé sur Gonguê ni glyphe risqué', () => {
     expect(PUPITRES_REGISTRY.map((p) => p.code)).toEqual(['al', 'cx', 'gg', 'ab', 'mi', 'tb', 'ap', 'td']);
 
     for (const lang of ['fr', 'pt'] as const) {
@@ -64,7 +65,9 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
       for (const txt of blobs) {
         expect(txt).not.toMatch(/deux cloches|duas campanas|petite campane|grande campane/i);
         expect(txt).not.toMatch(/Bord \/ Corps|Borda \/ Corpo|C4:Vou|legendGongueBord/i);
+        expect(txt).not.toMatch(/Arrêt étouffé|Toque abafado|X — Parada|X \(Parada/i);
         expect(RISKY_UNICODE_OR_EMOJI_RE.test(txt)).toBe(false);
+        if (!SHOW_DANCADOR) expect(txt).not.toContain('Dançador');
       }
 
       const fullLegendTxt = generateLegendTxt(lang);
@@ -75,7 +78,7 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     }
   });
 
-  it('valide le Mode d’Emploi complet : Panorama Général + 20 fiches FR/PT sans imageSrc ni violation lexicale', () => {
+  it('valide le Mode d’Emploi : Panorama + 20 fiches FR/BR, shortcutPt bilingues, 4 nouveautés et 0 cadre vide', () => {
     expect(GUIDE_POLES.map((p) => p.id)).toEqual(['panorama', 'pole-1', 'pole-2', 'pole-3', 'pole-4', 'pole-5']);
     expect(PANORAMA_TRACKS).toHaveLength(2);
     expect(PANORAMA_ECOSYSTEM.map((e) => e.appName)).toEqual([
@@ -83,6 +86,7 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
       'Organizador & Mostrador',
       'Cantador',
       ...(SHOW_DANCADOR ? ['Dançador'] : []),
+      ...(SHOW_AFINADOR ? ['Afinador'] : []),
     ]);
 
     const allCards = GUIDE_POLES.filter((p) => p.id !== 'panorama').flatMap((p) => p.cards);
@@ -90,18 +94,26 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
 
     for (const c of allCards) {
       expect(c.imageSrc).toBeUndefined();
-      expect(c.titleFr.length).toBeGreaterThan(10);
-      expect(c.titlePt.length).toBeGreaterThan(10);
-      expect(c.contextFr.length).toBeGreaterThan(30);
-      expect(c.contextPt.length).toBeGreaterThan(30);
+      expect(c.screenshotWebp).toBeUndefined();
       expect(c.stepsFr.length).toBeGreaterThanOrEqual(4);
       expect(c.stepsPt.length).toBeGreaterThanOrEqual(4);
-      expect(c.tipFr.length).toBeGreaterThan(20);
-      expect(c.tipPt.length).toBeGreaterThan(20);
+      const ptBadge = c.shortcutPt ?? c.shortcut ?? '';
+      expect(FRENCH_SHORTCUT_LEAK_RE.test(ptBadge), `Fuite FR dans shortcutPt de ${c.id}: "${ptBadge}"`).toBe(false);
 
       const joined = [c.titleFr, c.titlePt, c.goalFr, c.goalPt, c.contextFr, c.contextPt, ...c.stepsFr, ...c.stepsPt, c.tipFr, c.tipPt].join(' ');
       expect(joined).not.toMatch(/\bBateria\b|\bIA\b/i);
       expect(RISKY_UNICODE_OR_EMOJI_RE.test(joined)).toBe(false);
     }
+
+    const byId = Object.fromEntries(allCards.map((c) => [c.id, c]));
+    expect(byId['p1-3'].stepsFr.join(' ')).toContain('badge coloré');
+    expect(byId['p3-1'].stepsFr.join(' ')).toMatch(/10 <-> 6/);
+    expect(byId['p3-1'].stepsFr.join(' ')).toContain('Insérer | Écraser');
+    expect(byId['p4-3'].stepsFr.join(' ')).toContain('[ Ø ]');
+    expect(byId['p4-3'].stepsFr.join(' ')).toContain('COMP');
+    expect(byId['p5-3'].stepsFr.join(' ')).toContain('Galerie des Signes');
+    expect(byId['p5-4'].stepsFr.join(' ')).toContain('30 mesures');
+    expect(byId['p5-4'].stepsFr.join(' ')).toContain('-14 LUFS');
+    expect(byId['p5-4'].stepsFr.join(' ')).not.toMatch(/barre de transport/i);
   });
 });

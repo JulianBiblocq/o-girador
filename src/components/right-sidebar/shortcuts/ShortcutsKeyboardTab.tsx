@@ -72,7 +72,7 @@ export const ShortcutsKeyboardTab: React.FC<ShortcutsKeyboardTabProps> = ({ lang
           {renderRow(isFr ? 'Copier / Couper / Coller la plage' : 'Copiar / Cortar / Colar trecho', ['Ctrl+C / X / V'])}
           {renderRow(t('shortcutDuplicateMeasureDesc'), ['Ctrl + D'])}
           {renderRow(t('shortcutEraserDesc'), ['0', isFr ? 'Suppr / Retour' : 'Delete / Backspace'])}
-          {renderRow(t('shortcutSpecialToolsDesc'), ['B / C / X'])}
+          {renderRow(t('shortcutSpecialToolsDesc'), ['A / B / C / X / L'])}
           {renderRow(isFr ? 'Plein écran Éditeur & assignation pad USB' : 'Tela cheia do Editor & pad USB', [isFr ? 'Plein Écran' : 'Tela Cheia', 'MIDI Learn'])}
         </div>
       </div>
