@@ -1,10 +1,12 @@
 import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 
 export const POLE_4_MIX_AND_BT_CARDS: GuideActionCard[] = [
   {
     id: 'p4-3',
     poleId: 'pole-4',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p4-3'],
     shortcut: 'MIXEUR · Ø · COMP · Mono',
     shortcutPt: 'MIXADOR · Ø · COMP · Mono',
     titleFr: 'Console de Mixage : Phase [ Ø ], Compresseur de Bus parallèle & Master',
@@ -32,6 +34,7 @@ export const POLE_4_MIX_AND_BT_CARDS: GuideActionCard[] = [
     id: 'p4-4',
     poleId: 'pole-4',
     level: 'practice',
+    ...GUIDE_MEDIA_MANIFEST['p4-4'],
     shortcut: 'O > Audio · Mode Éco',
     shortcutPt: 'O > Áudio · Modo Eco',
     titleFr: 'Calibrer une enceinte Bluetooth & préserver 60 FPS en Mode Éco',

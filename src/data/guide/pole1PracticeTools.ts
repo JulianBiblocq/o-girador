@@ -1,10 +1,12 @@
 import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 
 export const POLE_1_PRACTICE_TOOLS_CARDS: GuideActionCard[] = [
   {
     id: 'p1-3',
     poleId: 'pole-1',
     level: 'practice',
+    ...GUIDE_MEDIA_MANIFEST['p1-3'],
     shortcut: 'Focus · S / M',
     shortcutPt: 'Focus · S / M',
     titleFr: 'Isoler son instrument en 1 clic, Mode Gaucher & Baguettes Ao Vivo',
@@ -32,6 +34,7 @@ export const POLE_1_PRACTICE_TOOLS_CARDS: GuideActionCard[] = [
     id: 'p1-4',
     poleId: 'pole-1',
     level: 'practice',
+    ...GUIDE_MEDIA_MANIFEST['p1-4'],
     shortcut: 'Entraînement · L',
     shortcutPt: 'Treino · L',
     titleFr: 'Pratiquer en Tocar Junto, Speed Trainer & Défis du Mestre',

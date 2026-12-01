@@ -1,4 +1,5 @@
 import { GuidePoleDef } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 import { POLE_1_PRACTICE_TOOLS_CARDS } from './pole1PracticeTools';
 
 export const POLE_1_LISTEN_PRACTICE: GuidePoleDef = {
@@ -13,6 +14,7 @@ export const POLE_1_LISTEN_PRACTICE: GuidePoleDef = {
       id: 'p1-1',
       poleId: 'pole-1',
       level: 'practice',
+      ...GUIDE_MEDIA_MANIFEST['p1-1'],
       shortcut: 'Espace · ← / → · RODA',
       shortcutPt: 'Espaço · ← / → · RODA',
       titleFr: 'Explorer la Roda 360°, le Pas-à-Pas (← / →) & le Popover pédagogique',
@@ -40,6 +42,7 @@ export const POLE_1_LISTEN_PRACTICE: GuidePoleDef = {
       id: 'p1-2',
       poleId: 'pole-1',
       level: 'practice',
+      ...GUIDE_MEDIA_MANIFEST['p1-2'],
       shortcut: 'PISTES · < / >',
       shortcutPt: 'PISTAS · < / >',
       titleFr: 'Lire l’alignement vertical dans la vue Pistes linéaire',

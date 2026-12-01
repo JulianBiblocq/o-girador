@@ -123,6 +123,7 @@ export const ActionGuideModal: React.FC<ActionGuideModalProps> = ({
                     key={card.id}
                     card={card}
                     isFr={isFr}
+                    isDarkMode={isDarkMode}
                     isHighlighted={highlightedCardId === card.id}
                   />
                 ))}

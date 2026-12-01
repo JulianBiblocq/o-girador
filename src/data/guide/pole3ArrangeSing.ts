@@ -1,4 +1,5 @@
 import { GuidePoleDef } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 import { POLE_3_VOCAL_AND_DUAL_CARDS } from './pole3VocalAndDualScreen';
 
 export const POLE_3_ARRANGE_SING: GuidePoleDef = {
@@ -13,6 +14,7 @@ export const POLE_3_ARRANGE_SING: GuidePoleDef = {
       id: 'p3-1',
       poleId: 'pole-3',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p3-1'],
       shortcut: 'Tab · Sections · Ctrl+D',
       shortcutPt: 'Tab · Seções · Ctrl+D',
       titleFr: 'Conducteur Timeline DAW & Sections Globales bidirectionnelles (10 <-> 6)',
@@ -40,6 +42,7 @@ export const POLE_3_ARRANGE_SING: GuidePoleDef = {
       id: 'p3-2',
       poleId: 'pole-3',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p3-2'],
       shortcut: '4/4 · 2/4 · 12/8 · BPM',
       shortcutPt: '4/4 · 2/4 · 12/8 · BPM',
       titleFr: 'Signatures libres par mesure & Rampes de Tempo / Automation',

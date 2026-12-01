@@ -1,10 +1,12 @@
 import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 
 export const POLE_2_SCULPT_CARDS: GuideActionCard[] = [
   {
     id: 'p2-3',
     poleId: 'pole-2',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p2-3'],
     shortcut: '70 % · MIDI Learn · R',
     titleFr: 'Sculpter la Dynamique (70 %), le Decay & jouer en MIDI Learn',
     titlePt: 'Esculpir Dinâmica (70 %), Decay & mapear via MIDI Learn',
@@ -31,6 +33,7 @@ export const POLE_2_SCULPT_CARDS: GuideActionCard[] = [
     id: 'p2-4',
     poleId: 'pole-2',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p2-4'],
     shortcut: '1ª VEZ · % · [M]/[E]',
     titleFr: 'Programmer Variations, Règle 1ª VEZ & Liaisons Maître/Esclave',
     titlePt: 'Programar Variações, Regra 1ª VEZ & Vínculos Mestre/Escravo',

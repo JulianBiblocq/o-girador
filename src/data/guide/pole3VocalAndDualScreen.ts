@@ -1,10 +1,12 @@
 import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 
 export const POLE_3_VOCAL_AND_DUAL_CARDS: GuideActionCard[] = [
   {
     id: 'p3-3',
     poleId: 'pole-3',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p3-3'],
     shortcut: 'P / C / _ / / / 0',
     titleFr: 'Écrire la Toada (Grammaire v2), l’Anacrouse & relier Cantador',
     titlePt: 'Escrever a Toada (Gramática v2), a Anacruse & conectar o Cantador',
@@ -31,6 +33,7 @@ export const POLE_3_VOCAL_AND_DUAL_CARDS: GuideActionCard[] = [
     id: 'p3-4',
     poleId: 'pole-3',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p3-4'],
     shortcut: '2 ÉCRANS',
     shortcutPt: '2 TELAS',
     titleFr: 'Déployer le Poste Studio Multi-Écrans (Fenêtre Satellite)',

@@ -1,13 +1,16 @@
 export type GuidePoleId = 'panorama' | 'pole-1' | 'pole-2' | 'pole-3' | 'pole-4' | 'pole-5';
 
+export type GuideMediaKind = 'image' | 'loop';
+
 export interface GuideActionCard {
   id: string;
   poleId: Exclude<GuidePoleId, 'panorama'>;
   level: 'practice' | 'studio';
-  imageSrc?: string;
-  screenshotWebp?: string;
-  screenshotAltFr?: string;
-  screenshotAltPt?: string;
+  mediaLightSrc?: string;
+  mediaDarkSrc?: string;
+  mediaKind?: GuideMediaKind;
+  mediaAltFr?: string;
+  mediaAltPt?: string;
   shortcut?: string;
   shortcutPt?: string;
   titleFr: string;

@@ -1,4 +1,5 @@
 import { GuidePoleDef } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 import { POLE_2_SCULPT_CARDS } from './pole2SculptAndVariations';
 
 export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
@@ -13,6 +14,7 @@ export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
       id: 'p2-1',
       poleId: 'pole-2',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p2-1'],
       shortcut: 'Clic G/D · Molette · Plein Écran',
       shortcutPt: 'Clique E/D · Roda · Tela Cheia',
       titleFr: 'Peindre, gommer en 1 Undo, scinder au Ciseau & Plein Écran',
@@ -40,6 +42,7 @@ export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
       id: 'p2-2',
       poleId: 'pole-2',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p2-2'],
       shortcut: 'Ctrl+C / X / V / D',
       titleFr: 'Sélectionner une plage de pas, Copier/Coller & Dupliquer à la suite',
       titlePt: 'Selecionar trecho de passos, Copiar/Colar & Duplicar em seguida',

@@ -86,7 +86,7 @@ export default defineConfig(({ command }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,webmanifest,json,woff2,otf}'],
-          globIgnores: ['**/version.json'],
+          globIgnores: ['**/version.json', '**/guide/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,

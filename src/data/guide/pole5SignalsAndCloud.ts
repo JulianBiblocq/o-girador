@@ -1,11 +1,13 @@
 import { SHOW_DANCADOR } from '../../constants/featureFlags';
 import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 
 export const POLE_5_SIGNALS_AND_CLOUD_CARDS: GuideActionCard[] = [
   {
     id: 'p5-3',
     poleId: 'pole-5',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p5-3'],
     shortcut: 'O > Signaux · Galerie',
     shortcutPt: 'O > Sinais · Galeria',
     titleFr: 'Signaux Visuels du Mestre, Labo Photo & Galerie des Signes intégrée',
@@ -33,6 +35,7 @@ export const POLE_5_SIGNALS_AND_CLOUD_CARDS: GuideActionCard[] = [
     id: 'p5-4',
     poleId: 'pole-5',
     level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p5-4'],
     shortcut: 'Sauvegarder · WAV · Cloud',
     shortcutPt: 'Salvar · WAV · Nuvem',
     titleFr: 'Cloud 100 %, Accès Invité (30 mes.), Brouillons (isDraft) & Bounce WAV',

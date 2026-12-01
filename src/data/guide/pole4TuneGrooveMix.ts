@@ -1,4 +1,5 @@
 import { GuidePoleDef } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 import { POLE_4_MIX_AND_BT_CARDS } from './pole4MixAndBluetooth';
 
 export const POLE_4_TUNE_GROOVE_MIX: GuidePoleDef = {
@@ -13,6 +14,7 @@ export const POLE_4_TUNE_GROOVE_MIX: GuidePoleDef = {
       id: 'p4-1',
       poleId: 'pole-4',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p4-1'],
       shortcut: 'O > Lutherie',
       shortcutPt: 'O > Lutheria',
       titleFr: 'Accorder ses tambours sur le Banc de Lutherie 48 kHz',
@@ -40,6 +42,7 @@ export const POLE_4_TUNE_GROOVE_MIX: GuidePoleDef = {
       id: 'p4-2',
       poleId: 'pole-4',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p4-2'],
       shortcut: 'O > Balanço',
       titleFr: 'Sculpter ou capturer au pad le Balanço micro-temporel',
       titlePt: 'Esculpir ou capturar no pad o Balanço microtemporal',

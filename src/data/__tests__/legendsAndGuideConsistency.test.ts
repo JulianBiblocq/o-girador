@@ -1,5 +1,9 @@
 // @ts-ignore
 import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { i18n } from '../../data';
 import { getStrokesForRole, ALL_STROKE_LETTERS } from '../../utils/paper/paperPopoverStrokes';
 import { DICTIONARY_ITEMS } from '../../utils/paper/paperDictionaryData';
@@ -9,6 +13,7 @@ import { renderLegendStrokesHTML } from '../../utils/paper/paperLegendStrokesHtm
 import { generateLegendHTML } from '../../utils/tablature/tablatureLegendHtml';
 import { generateLegendTxt } from '../../utils/tablature/tablatureLegendTxt';
 import { SHOW_AFINADOR, SHOW_DANCADOR } from '../../constants/featureFlags';
+import { GuideActionCardView, resolveGuideCardMediaSrc } from '../../components/guide/GuideActionCardView';
 import { GUIDE_POLES } from '../guide';
 import { PANORAMA_ECOSYSTEM, PANORAMA_TRACKS } from '../guide/pole0Panorama';
 
@@ -93,14 +98,20 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     expect(allCards).toHaveLength(20);
 
     for (const c of allCards) {
-      expect(c.imageSrc).toBeUndefined();
-      expect(c.screenshotWebp).toBeUndefined();
+      expect(c.mediaLightSrc).toMatch(/^\/guide\/p[1-5]-[1-4]-light\.(webp|webm)$/);
+      expect(c.mediaDarkSrc).toMatch(/^\/guide\/p[1-5]-[1-4]-dark\.(webp|webm)$/);
+      for (const src of [c.mediaLightSrc!, c.mediaDarkSrc!]) {
+        const diskPath = path.resolve(process.cwd(), 'public', src.replace(/^\//, ''));
+        expect(fs.existsSync(diskPath), `Média manquant: ${src}`).toBe(true);
+        expect(fs.statSync(diskPath).size).toBeGreaterThan(8192);
+      }
+      expect(resolveGuideCardMediaSrc(c, false)).toBe(c.mediaLightSrc);
+      expect(resolveGuideCardMediaSrc(c, true)).toBe(c.mediaDarkSrc);
       expect(c.stepsFr.length).toBeGreaterThanOrEqual(4);
       expect(c.stepsPt.length).toBeGreaterThanOrEqual(4);
       const ptBadge = c.shortcutPt ?? c.shortcut ?? '';
       expect(FRENCH_SHORTCUT_LEAK_RE.test(ptBadge), `Fuite FR dans shortcutPt de ${c.id}: "${ptBadge}"`).toBe(false);
-
-      const joined = [c.titleFr, c.titlePt, c.goalFr, c.goalPt, c.contextFr, c.contextPt, ...c.stepsFr, ...c.stepsPt, c.tipFr, c.tipPt].join(' ');
+      const joined = [c.titleFr, c.titlePt, c.goalFr, c.goalPt, c.contextFr, c.contextPt, c.mediaAltFr ?? '', c.mediaAltPt ?? '', ...c.stepsFr, ...c.stepsPt, c.tipFr, c.tipPt].join(' ');
       expect(joined).not.toMatch(/\bBateria\b|\bIA\b/i);
       expect(RISKY_UNICODE_OR_EMOJI_RE.test(joined)).toBe(false);
     }
@@ -115,5 +126,15 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     expect(byId['p5-4'].stepsFr.join(' ')).toContain('30 mesures');
     expect(byId['p5-4'].stepsFr.join(' ')).toContain('-14 LUFS');
     expect(byId['p5-4'].stepsFr.join(' ')).not.toMatch(/barre de transport/i);
+    expect(resolveGuideCardMediaSrc({ mediaLightSrc: '   ', mediaDarkSrc: '' }, true)).toBeUndefined();
+
+    const emptyHtml = renderToStaticMarkup(React.createElement(GuideActionCardView, { card: { ...byId['p1-1'], mediaLightSrc: undefined, mediaDarkSrc: undefined }, isFr: true, isDarkMode: true }));
+    expect(emptyHtml).not.toContain('aspect-video');
+    const imgHtml = renderToStaticMarkup(React.createElement(GuideActionCardView, { card: byId['p1-2'], isFr: true, isDarkMode: true }));
+    expect(imgHtml).toContain('<img');
+    expect(imgHtml).toContain('decoding="async"');
+    const loopHtml = renderToStaticMarkup(React.createElement(GuideActionCardView, { card: byId['p1-1'], isFr: false, isDarkMode: true }));
+    expect(loopHtml).toContain('<video');
+    expect(loopHtml).toContain('preload="metadata"');
   });
 });

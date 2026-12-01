@@ -1,4 +1,5 @@
 import { GuidePoleDef } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
 import { POLE_5_SIGNALS_AND_CLOUD_CARDS } from './pole5SignalsAndCloud';
 
 export const POLE_5_CREATE_SCAN_EXPORT: GuidePoleDef = {
@@ -13,6 +14,7 @@ export const POLE_5_CREATE_SCAN_EXPORT: GuidePoleDef = {
       id: 'p5-1',
       poleId: 'pole-5',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p5-1'],
       shortcut: 'Tablature · O > La Presse',
       shortcutPt: 'Tablatura · O > A Prensa',
       titleFr: 'Imprimer Tablatures Linéaires & Planches de Mini-Rodas A4 Éco-Encre',
@@ -40,6 +42,7 @@ export const POLE_5_CREATE_SCAN_EXPORT: GuidePoleDef = {
       id: 'p5-2',
       poleId: 'pole-5',
       level: 'studio',
+      ...GUIDE_MEDIA_MANIFEST['p5-2'],
       shortcut: 'O > Atelier Papier',
       shortcutPt: 'O > Atelier Papel',
       titleFr: 'Imprimer une Feuille Vierge & Scanner une Partition Manuscrite',

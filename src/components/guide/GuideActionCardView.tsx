@@ -5,20 +5,39 @@ import { GuideActionCard } from '../../data/guide/guideTypes';
 interface GuideActionCardViewProps {
   card: GuideActionCard;
   isFr: boolean;
+  isDarkMode?: boolean;
   isHighlighted?: boolean;
+}
+
+export function resolveGuideCardMediaSrc(
+  card: Pick<GuideActionCard, 'mediaLightSrc' | 'mediaDarkSrc'>,
+  isDarkMode: boolean
+): string | undefined {
+  const light = card.mediaLightSrc?.trim() || undefined;
+  const dark = card.mediaDarkSrc?.trim() || undefined;
+  return isDarkMode ? (dark ?? light) : (light ?? dark);
+}
+
+function detectDocumentDarkMode(): boolean {
+  if (typeof document === 'undefined') return false;
+  const root = document.documentElement;
+  return root.getAttribute('data-theme') === 'dark' || root.classList.contains('dark');
 }
 
 export const GuideActionCardView: React.FC<GuideActionCardViewProps> = ({
   card,
   isFr,
+  isDarkMode,
   isHighlighted = false,
 }) => {
-  const [imgFailed, setImgFailed] = useState(false);
-  const mediaSrc = (card.screenshotWebp || card.imageSrc || '').trim();
+  const effectiveDarkMode = isDarkMode ?? detectDocumentDarkMode();
+  const activeMediaSrc = resolveGuideCardMediaSrc(card, effectiveDarkMode);
+  const mediaKind = card.mediaKind ?? 'image';
+  const [mediaFailed, setMediaFailed] = useState(false);
 
   useEffect(() => {
-    setImgFailed(false);
-  }, [mediaSrc]);
+    setMediaFailed(false);
+  }, [activeMediaSrc]);
 
   const title = isFr ? card.titleFr : card.titlePt;
   const goal = isFr ? card.goalFr : card.goalPt;
@@ -26,9 +45,9 @@ export const GuideActionCardView: React.FC<GuideActionCardViewProps> = ({
   const steps = isFr ? card.stepsFr : card.stepsPt;
   const tip = isFr ? card.tipFr : card.tipPt;
   const shortcutLabel = isFr ? card.shortcut : (card.shortcutPt ?? card.shortcut);
-  const mediaAlt = isFr ? (card.screenshotAltFr || title) : (card.screenshotAltPt || title);
+  const mediaAlt = isFr ? (card.mediaAltFr || title) : (card.mediaAltPt || title);
   const levelLabel = card.level === 'practice' ? (isFr ? 'Pratique' : 'Prática') : (isFr ? 'Studio' : 'Estúdio');
-  const showScreenshot = Boolean(mediaSrc) && !imgFailed;
+  const showMedia = Boolean(activeMediaSrc) && !mediaFailed;
 
   return (
     <article
@@ -54,16 +73,32 @@ export const GuideActionCardView: React.FC<GuideActionCardViewProps> = ({
           )}
         </div>
 
-        {showScreenshot && (
+        {showMedia && activeMediaSrc && (
           <div className="px-4 pt-3.5">
             <div className="relative aspect-video w-full bg-[var(--cordel-surface-muted)] border-2 border-[var(--cordel-border-strong)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] overflow-hidden">
-              <img
-                src={mediaSrc}
-                alt={mediaAlt}
-                loading="lazy"
-                onError={() => setImgFailed(true)}
-                className="w-full h-full object-cover block"
-              />
+              {mediaKind === 'loop' ? (
+                <video
+                  key={activeMediaSrc}
+                  src={activeMediaSrc}
+                  aria-label={mediaAlt}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onError={() => setMediaFailed(true)}
+                  className="w-full h-full object-cover block"
+                />
+              ) : (
+                <img
+                  src={activeMediaSrc}
+                  alt={mediaAlt}
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setMediaFailed(true)}
+                  className="w-full h-full object-cover block"
+                />
+              )}
             </div>
           </div>
         )}
