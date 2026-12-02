@@ -54,8 +54,8 @@ export const PANORAMA_POLES: PoleItem[] = [
     num: '4',
     titleFr: 'Lutherie 48 kHz, Balanço, Mixeur & Poste 2 ÉCRANS',
     titlePt: 'Lutheria 48 kHz, Balanço, Mixador & Estação 2 TELAS',
-    descFr: 'Accordage des fûts (diapason referencePitchHz), Balanço organique, Bus de pupitres, écoute Mono et Fenêtre Satellite sur 2e moniteur.',
-    descPt: 'Afinação das peles (referencePitchHz), Balanço orgânico, Canais de Bus, escuta Mono e Janela Satélite no 2º monitor.',
+    descFr: 'Accordage des fûts (diapason referencePitchHz), Balanço organique, Bus de pupitres, écoute Mono et Fenêtre Satellite sur 2e moniteur. Pupitres ×2 à ×5 (Axe + Écart par musicien) et La Place 140° en miroir de la Console.',
+    descPt: 'Afinação das peles (referencePitchHz), Balanço orgânico, Canais de Bus, escuta Mono e Janela Satélite no 2º monitor. Naipes ×2 a ×5 (Eixo + Desvio por músico) e A Praça 140° em espelho da Mesa.',
   },
   {
     num: '5',
@@ -84,6 +84,13 @@ export const PANORAMA_POLES: PoleItem[] = [
     titlePt: 'Salvamento 100 % em Nuvem & Ecossistema O Girador',
     descFr: `Catalogue Cloud sans fichier local, brouillons hors-ligne PWA et passerelles vers ${formatBridgeApps(true)}.`,
     descPt: `Catálogo em Nuvem sem arquivos locais, rascunhos offline PWA e pontes com ${formatBridgeApps(false)}.`,
+  },
+  {
+    num: '9',
+    titleFr: 'Nouveau Morceau, Assistant du Mestre & Gabarits de Batuque',
+    titlePt: 'Nova Toada, Assistente do Mestre & Modelos de Batuque',
+    descFr: 'MENU > Créer une roda : Roda vide, Gabarit de Batuque déjà mixé, Assistant du Mestre en 3 étapes (La Place, Son & Balanço, Structure & Signes) ou Importer Partition.',
+    descPt: 'MENU > Criar uma roda: Roda vazia, Modelo de Batuque já mixado, Assistente do Mestre em 3 etapas (O Palco, Som & Balanço, Estrutura & Sinais) ou Importar Partitura.',
   },
 ];
 

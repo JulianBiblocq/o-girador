@@ -1,5 +1,5 @@
 /**
- * capture-guide-media.mjs — Studio Photo & Boucles 100 % Hors-Ligne pour les 20 Fiches du Mode d'Emploi.
+ * capture-guide-media.mjs — Studio Photo & Boucles 100 % Hors-Ligne pour les 27 Fiches du Mode d'Emploi.
  *
  * SÉCURITÉ CLOUD ABSOLUE :
  * - Contexte Chromium 100 % vierge et anonyme (storageState: undefined, zéro .env, zéro compte).
@@ -8,9 +8,10 @@
  *   100 % des requêtes externes sont avortées via route.abort('blockedbyclient').
  * - Manipulation exclusivement locale en mémoire RAM sur morceau de démonstration embarqué.
  *
- * Sortie : 40 médias dans public/guide/ (1280x720, -light & -dark) :
- * - 14 photos .webp (deviceScaleFactor: 2 -> Lanczos 1280x720, -q:v 80)
- * - 6 boucles muettes .webm VP9 de ~4,0 s (3,5–4,5 s, -an -c:v libvpx-vp9 -crf 32 -b:v 0, 30 fps)
+ * Sortie : 54 médias dans public/guide/ (1280x720, -light & -dark) :
+ *   (15 photos .webp + 12 boucles .webm ; --only=p4-7,p4-8,p5-5 ne régénère que les 6 nouveaux médias)
+ * - 15 photos .webp (deviceScaleFactor: 2 -> Lanczos 1280x720, -q:v 80)
+ * - 12 boucles muettes .webm VP9 de ~4,0 s (3,5–4,5 s, -an -c:v libvpx-vp9 -crf 32 -b:v 0, 30 fps)
  */
 import fs from 'fs';
 import os from 'os';
@@ -33,13 +34,14 @@ import {
   captureP4_5StaticMidiPanel,
   captureMidiAnimatedLoops,
 } from './captureGuideMidiScenes.mjs';
+import { captureSpatialAnimatedLoops } from './captureGuideSpatialScenes.mjs';
 
 const REPO_ROOT = process.cwd();
 const BASE_URL = 'http://127.0.0.1:5174';
 const OUT_DIR = path.join(REPO_ROOT, 'public', 'guide');
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'og-guide-studio-'));
 
-const LOOP_IDS = ['p1-1', 'p1-4', 'p2-1', 'p2-2', 'p2-5', 'p2-6', 'p3-1', 'p4-3', 'p4-6'];
+const LOOP_IDS = ['p1-1', 'p1-4', 'p2-1', 'p2-2', 'p2-5', 'p2-6', 'p3-1', 'p4-3', 'p4-6', 'p4-7', 'p4-8', 'p5-5'];
 const IMAGE_IDS = [
   'p1-2', 'p1-3', 'p2-3', 'p2-4',
   'p3-2', 'p3-3', 'p3-4',
@@ -779,6 +781,9 @@ async function captureAnimatedLoopsForTheme(browser, ffmpegBin, netStats, demoPr
 
   // 7–9. Scènes MIDI & Live REC (p2-5, p2-6, p4-6)
   await captureMidiAnimatedLoops(wanted, browser, ffmpegBin, netStats, demoPresetJson, theme, recordSingleLoop);
+
+  // 10–12. Scènes spatiales (p4-7 Mini-Mixeur unifié, p4-8 La Place 140°, p5-5 Nouveau Morceau)
+  await captureSpatialAnimatedLoops(wanted, browser, ffmpegBin, netStats, demoPresetJson, theme, recordSingleLoop);
 }
 
 function verifyGeneratedFilesAndPrintTable(ffmpegBin, onlySet = null) {

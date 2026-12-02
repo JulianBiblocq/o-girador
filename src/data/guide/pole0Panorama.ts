@@ -30,12 +30,14 @@ export const PANORAMA_TRACKS: GuidePanoramaTrack[] = [
       'Architecture vivante : groupes liés Maître [M] / Esclave [E] à opacité différentielle, variations d’entrée de bloc 1ª VEZ, tirages (%) et Sections Globales bidirectionnelles (10 <-> 6 instruments).',
       'Timeline DAW, Console Master & Contrôle MIDI MCU : inversion de phase [ Ø ], Bus parallèles compressés (jauge GR), mixage physique 8 + 1 faders (8 cartouches de numéros illuminés en terracotta) et Fenêtre Satellite [ 2 ÉCRANS ].',
       'A Oficina [O] : Banc de Lutherie (referencePitchHz), Balanço, Contrôleurs MIDI, La Presse A4 Éco-Encre & Mini-Rodas, Atelier Papier & Scan optique, Galerie des Signes & Brouillons Cloud (isDraft).',
+      'Roda prête avant d’écrire : Nouveau Morceau (Roda vide, Gabarit de Batuque, Assistant du Mestre en 3 étapes), escouades ×2 à ×5 avec Meneur #1 et La Place 140° en miroir de la Console.',
     ],
     pointsPt: [
       'Aba Editor em Tela Cheia: pintura com arrasto esquerdo, borracha direita (1 Undo), Tesoura [a, b], trechos Ctrl+C/X/V/D, Patchbay MIDI Learn e gravação ARM & REC Overdub (Live Erase).',
       'Arquitetura viva: grupos Mestre [M] / Escravo [E] com opacidade diferencial, variações de entrada de bloco 1ª VEZ, sorteios (%) e Seções Globais bidirecionais (10 <-> 6 instrumentos).',
       'Timeline DAW, Console Master & Controle MIDI MCU: inversão de fase [ Ø ], Bus paralelos com compressor (medidor GR), mixagem física 8 + 1 faders (8 selos numéricos destacados em terracota) e Janela Satélite [ 2 TELAS ].',
       'A Oficina [O]: Bancada de Lutheria (referencePitchHz), Balanço, Controladores MIDI, A Prensa A4 Eco-Tinta & Mini-Rodas, Atelier Papel & Scan óptico, Galeria de Sinais & Rascunhos em Nuvem (isDraft).',
+      'Roda pronta antes de escrever: Nova Toada (Roda vazia, Modelo de Batuque, Assistente do Mestre em 3 etapas), naipes multiplicados ×2 a ×5 com Líder #1 e A Praça 140° em espelho da Mesa.',
     ],
   },
 ];

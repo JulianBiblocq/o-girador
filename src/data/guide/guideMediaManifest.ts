@@ -3,6 +3,7 @@ import {
   GuideCardMediaMeta,
   makeGuideMediaMeta as m,
 } from './guideMediaManifestMidi';
+import { GUIDE_MEDIA_MANIFEST_SPATIAL } from './guideMediaManifestSpatial';
 
 export type { GuideCardMediaMeta };
 
@@ -80,4 +81,5 @@ export const GUIDE_MEDIA_MANIFEST: Record<string, GuideCardMediaMeta> = {
     'Menu Multi-Telas Estúdio aberto a partir do botão 2 TELAS no cabeçalho principal'
   ),
   ...GUIDE_MEDIA_MANIFEST_MIDI,
+  ...GUIDE_MEDIA_MANIFEST_SPATIAL,
 };

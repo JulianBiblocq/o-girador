@@ -14,8 +14,8 @@ const LEGACY_EDITOR_NAMING_RE =
 const FR_LEAK_IN_PT_RE =
   /\b(Apprentissage|Contrôleurs|contrôleur|Suppr|Retour arr|Mixeur|tranches|tranche|baguettes|cartouches|clavier|souris|mesures|enregistrer|sauvegarde|pupitre|pupitres|onglet)\b/i;
 
-describe('guideMidiAndLiveRecConsistency — 24 fiches, 48 médias, terminologie Éditeur & étanchéité FR-BR', () => {
-  it('expose exactement 24 fiches réparties sur les 5 pôles et 48 médias > 8 Ko sur disque', () => {
+describe('guideMidiAndLiveRecConsistency — 27 fiches, 54 médias, terminologie Éditeur & étanchéité FR-BR', () => {
+  it('expose exactement 27 fiches réparties sur les 5 pôles et 54 médias > 8 Ko sur disque', () => {
     const byPole = Object.fromEntries(
       GUIDE_POLES.filter((p) => p.id !== 'panorama').map((p) => [p.id, p.cards.map((c) => c.id)])
     );
@@ -23,18 +23,18 @@ describe('guideMidiAndLiveRecConsistency — 24 fiches, 48 médias, terminologie
       'pole-1': ['p1-1', 'p1-2', 'p1-3', 'p1-4'],
       'pole-2': ['p2-1', 'p2-2', 'p2-3', 'p2-4', 'p2-5', 'p2-6'],
       'pole-3': ['p3-1', 'p3-2', 'p3-3', 'p3-4'],
-      'pole-4': ['p4-1', 'p4-2', 'p4-3', 'p4-4', 'p4-5', 'p4-6'],
-      'pole-5': ['p5-1', 'p5-2', 'p5-3', 'p5-4'],
+      'pole-4': ['p4-1', 'p4-2', 'p4-3', 'p4-4', 'p4-5', 'p4-6', 'p4-7', 'p4-8'],
+      'pole-5': ['p5-5', 'p5-1', 'p5-2', 'p5-3', 'p5-4'],
     });
 
     const manifestIds = Object.keys(GUIDE_MEDIA_MANIFEST).sort();
-    expect(manifestIds).toHaveLength(24);
+    expect(manifestIds).toHaveLength(27);
 
     const mediaPaths = manifestIds.flatMap((id) => [
       GUIDE_MEDIA_MANIFEST[id].mediaLightSrc,
       GUIDE_MEDIA_MANIFEST[id].mediaDarkSrc,
     ]);
-    expect(new Set(mediaPaths).size).toBe(48);
+    expect(new Set(mediaPaths).size).toBe(54);
 
     for (const relSrc of mediaPaths) {
       const full = path.resolve(process.cwd(), 'public', relSrc.replace(/^\//, ''));

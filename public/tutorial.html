@@ -3,14 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>O Girador — Sequenciador · Manuel</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>O Girador — Sequenciador · Manuel / Manual</title>
+    <meta
+      name="description"
+      content="Manuel O Girador — Sequenciador : Panorama et 5 Pôles de Fiches-Actions FR | BR (Roda, Éditeur, Timeline, Mixeur, La Place 140°, escouades ×2 à ×5, Nouveau Morceau et Assistant du Mestre)."
+    />
     <link rel="icon" type="image/webp" href="/o-girador-logo.webp" />
-    <meta http-equiv="refresh" content="0; url=/?guide=1" />
+    <style>
+      :root { --tut-bg: #f4ecd8; --tut-text: #1a1a1a; }
+      @media (prefers-color-scheme: dark) { :root { --tut-bg: #121212; --tut-text: #f4ecd8; } }
+      body { margin: 0; background: var(--tut-bg); color: var(--tut-text); font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+      a { color: inherit; }
+    </style>
     <script>
-      window.location.replace('/?guide=1');
+      // Pont sans duplication vers ActionGuideModal : /tutorial.html?card=p4-7 (ou #p4-7) -> /?guide=p4-7
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var raw = params.get('card') || window.location.hash.replace(/^#/, '');
+        var card = /^p[1-5]-[1-9]$/i.test(raw) ? raw.toLowerCase() : '';
+        var target = '/?guide=' + (card || '1');
+        document.documentElement.setAttribute('data-guide-target', target);
+        window.location.replace(target);
+      })();
     </script>
+    <noscript><meta http-equiv="refresh" content="0; url=/?guide=1" /></noscript>
   </head>
-  <body style="margin:0;background:#121212;color:#f4ecd8;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;">
-    <a href="/?guide=1" style="color:#f4ecd8;">Ouvrir le Manuel O Girador — Sequenciador / Abrir o Manual</a>
+  <body>
+    <a href="/?guide=1">Ouvrir le Manuel O Girador — Sequenciador / Abrir o Manual</a>
   </body>
 </html>

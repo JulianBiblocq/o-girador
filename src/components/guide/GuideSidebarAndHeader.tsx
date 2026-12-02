@@ -2,6 +2,9 @@ import React from 'react';
 import { Search, X, Compass } from 'lucide-react';
 import { XiloSun, XiloMoon } from '../XiloIcons';
 import { GuidePoleDef, GuidePoleId } from '../../data/guide/guideTypes';
+import { GUIDE_POLES } from '../../data/guide';
+
+const TOTAL_GUIDE_CARDS = GUIDE_POLES.reduce((sum, p) => sum + p.cards.length, 0);
 
 interface GuideHeaderBarProps {
   isFr: boolean;
@@ -30,7 +33,7 @@ export const GuideHeaderBar: React.FC<GuideHeaderBarProps> = ({
           O Girador — {isFr ? "Mode d'Emploi Complet" : 'Manual Completo de Uso'}
         </h2>
         <p className="text-[11px] text-[var(--cordel-text-muted)] truncate">
-          {isFr ? 'Sequenciador · Panorama Général & 5 Pôles (24 Fiches)' : 'Sequenciador · Panorama Geral & 5 Polos (24 Fichas)'}
+          {isFr ? `Sequenciador · Panorama Général & 5 Pôles (${TOTAL_GUIDE_CARDS} Fiches)` : `Sequenciador · Panorama Geral & 5 Polos (${TOTAL_GUIDE_CARDS} Fichas)`}
         </p>
       </div>
     </div>

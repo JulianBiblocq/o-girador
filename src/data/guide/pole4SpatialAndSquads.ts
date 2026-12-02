@@ -1,0 +1,61 @@
+import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
+
+export const POLE_4_SPATIAL_AND_SQUADS_CARDS: GuideActionCard[] = [
+  {
+    id: 'p4-7',
+    poleId: 'pole-4',
+    level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p4-7'],
+    shortcut: 'Badge [ ×N ] · Axe + Écart',
+    shortcutPt: 'Selo [ ×N ] · Eixo + Desvio',
+    titleFr: 'Multiplier un pupitre (×2 à ×5), Meneur #1 & Axe du Pupitre + Écart',
+    titlePt: 'Multiplicar um naipe (×2 a ×5), Líder #1 & Eixo do Naipe + Desvio',
+    goalFr: 'Faire sonner plusieurs musiciens sur une même tranche et voir d’un coup d’œil où chacun se place dans le stéréo.',
+    goalPt: 'Fazer vários músicos soarem numa mesma faixa e ver num relance onde cada um se posiciona no estéreo.',
+    contextFr: 'Un pupitre de rue n’est jamais un seul tambour : Marcante jusqu’à ×5 ; Meião, Repique, Caixa, Tarol, Timbal, Gonguê, Agbê et Mineiro jusqu’à ×4. Chaque musicien reçoit un micro-accordage naturel (±2,5 cents au plus sur les peaux), un léger décalage d’attaque, et le niveau du groupe est compensé pour ne jamais saturer le Master. Apito et voix (Puxador, Coro, Toada) restent à ×1.',
+    contextPt: 'Um naipe de rua nunca é um só tambor: Marcante até ×5; Meião, Repique, Caixa, Tarol, Timbal, Gonguê, Agbê e Mineiro até ×4. Cada músico recebe uma microafinação natural (no máximo ±2,5 cents nas peles), um leve desvio de ataque, e o nível do grupo é compensado para nunca saturar o Master. Apito e vozes (Puxador, Coro, Toada) ficam em ×1.',
+    stepsFr: [
+      'Dans l’onglet MIXEUR (ou l’Éditeur d’instrument), cliquez le badge [ ×N ] à côté de PAN : le Mini-Mixeur de Pupitre s’ouvre. Réglez l’effectif avec [ - ] et [ + ] (×5 sur Marcante, ×4 sur les autres percussions) ou posez une disposition rapide : En arc, En colonne, Quinconce rue.',
+      'Placez l’Axe du Pupitre avec la barre Bascule Globale (Pan Tranche) : elle décale tout le groupe d’un bloc. Double-cliquez la barre ou appuyez sur [ Centrer (C) ] pour remettre l’axe au centre. Si une automation de Pan est active, la barre est verrouillée : débrayez [ A ] sur la tranche.',
+      'Réglez ensuite chaque musicien, du Meneur #1 jusqu’à #N, avec son propre PAN (l’Écart) et son fader individuel. Sa position réelle est toujours Sortie = Axe + Écart, bornée à G100 ou D100 : la tranche du musicien affiche par exemple « Écart +20 -> Sortie D45 ».',
+      'Contrôlez le résultat dans le cône 140° intégré (sur PC) : le rayon pointillé marque l’Axe, les pions nets sont vos musiciens (#1 porte l’étoile), les autres pupitres de la Roda apparaissent en filigrane. Glissez un pion : Écart et fader suivent en direct. Un pion à bord pointillé et un cartouche d’alerte signalent le plafond G100 ou D100 ; les repères autour du bouton PAN de la tranche suivent aussi chaque musicien.',
+    ],
+    stepsPt: [
+      'Na aba MIXADOR (ou no Editor do instrumento), clique no selo [ ×N ] ao lado de PAN: o Mini-Mixer do Naipe abre. Ajuste o efetivo com [ - ] e [ + ] (×5 no Marcante, ×4 nas demais percussões) ou aplique uma disposição rápida: Em arco, Em coluna, Quincôncio.',
+      'Posicione o Eixo do Naipe com a barra Eixo Global (Pan da Faixa): ela desloca o grupo inteiro de uma vez. Dê duplo clique na barra ou use [ Centralizar (C) ] para voltar o eixo ao centro. Com automação de Pan ativa, a barra fica travada: desative [ A ] na faixa.',
+      'Depois ajuste cada músico, do Líder #1 até #N, com seu próprio PAN (o Desvio) e seu fader individual. A posição real é sempre Saída = Eixo + Desvio, limitada a E100 ou D100: a faixa do músico mostra por exemplo « Desvio +20 -> Saída D45 ».',
+      'Confira o resultado no cone 140° integrado (no PC): o raio pontilhado marca o Eixo, os pinos nítidos são seus músicos (#1 leva a estrela), e os outros naipes da Roda aparecem em marca d’água. Arraste um pino: Desvio e fader acompanham ao vivo. Pino com borda pontilhada e selo de alerta indicam o limite E100 ou D100; as marcas ao redor do botão PAN da faixa também acompanham cada músico.',
+    ],
+    tipFr: 'Avec l’Axe à G80 et deux musiciens écartés de -30 et +30, le premier colle au plafond G100 et le second sort à G50 : ils sonnent tous deux à gauche. Recentrez l’Axe avec [ Centrer (C) ] puis réécartez. En Mode Éco strict, seuls #1 et #2 sonnent.',
+    tipPt: 'Com o Eixo em E80 e dois músicos afastados em -30 e +30, o primeiro bate no limite E100 e o segundo sai em E50: ambos soam à esquerda. Recentralize o Eixo com [ Centralizar (C) ] e afaste de novo. No Modo Eco estrito, só #1 e #2 soam.',
+  },
+  {
+    id: 'p4-8',
+    poleId: 'pole-4',
+    level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p4-8'],
+    shortcut: 'MIXEUR · La Place 140°',
+    shortcutPt: 'MIXADOR · A Praça 140°',
+    titleFr: 'Spatialiser le Batuque sur « La Place » (140°) en miroir avec la Console',
+    titlePt: 'Espacializar o Batuque n’« A Praça » (140°) em espelho com a Mesa',
+    goalFr: 'Placer chaque pupitre dans l’espace : angle = panoramique, distance = fader, sans aucun gain caché.',
+    goalPt: 'Posicionar cada naipe no espaço: ângulo = panorama, distância = fader, sem nenhum ganho escondido.',
+    contextFr: 'La Place est la scène vue du Mestre : le repère MESTRE est en bas au centre et les pupitres s’étalent sur un cône de 140° (70° à gauche, 70° à droite). C’est un miroir 1:1 de la Console : tout glissé met à jour le PAN et le fader de la tranche, et tout réglage de la Console déplace le pion.',
+    contextPt: 'A Praça é o palco visto pelo Mestre: a marca MESTRE fica embaixo no centro e os naipes se distribuem num cone de 140° (70° para a esquerda, 70° para a direita). É um espelho 1:1 da Mesa: cada arrasto atualiza o PAN e o fader da faixa, e cada ajuste da Mesa move o pino.',
+    stepsFr: [
+      'Dans l’onglet MIXEUR, sur la tranche Master, cliquez le radar de panoramique ou le bouton [ La Place (140°) ] pour ouvrir la scène (Échap pour fermer). Un pion = un pupitre ; un pupitre multiplié (×2 à ×5) affiche un pion par musicien, #1 étant le Meneur.',
+      'Glissez un pion à gauche ou à droite : l’angle (de 70° à gauche à 70° à droite) pilote le panoramique de G100 à D100. Le cartouche sur le pion et la bulle de lecture donnent la valeur exacte du PAN et du fader.',
+      'Glissez-le vers le MESTRE (proche) ou vers le bord (loin) : la distance pilote directement le fader, de +6 dB tout près à -18 dB tout au bord, l’arc marqué 0 dB servant de repère. Aucun gain caché : ce que vous lisez sur La Place est ce que fait le fader de la Console.',
+      'Lisez les liaisons : les fils pointillés relient une piste Maître à ses Esclaves et le Meneur #1 à ses partenaires. Sous automation active, l’axe concerné est verrouillé (cadenas) et seul l’autre axe bouge. Apito, Puxador et Coro ne sont pas déplaçables : ils restent ancrés sur MESTRE (icône Apito), avec le suffixe PUXADOR et les flancs CORO quand une Toada est active.',
+    ],
+    stepsPt: [
+      'Na aba MIXADOR, na faixa Master, clique no radar de panorama ou no botão [ A Praça (140°) ] para abrir o palco (Esc para fechar). Um pino = um naipe; um naipe multiplicado (×2 a ×5) mostra um pino por músico, sendo #1 o Líder.',
+      'Arraste um pino para a esquerda ou a direita: o ângulo (de 70° à esquerda a 70° à direita) comanda o panorama de E100 a D100. O selo sobre o pino e a dica de leitura mostram o valor exato do PAN e do fader.',
+      'Arraste-o em direção ao MESTRE (perto) ou para a borda (longe): a distância comanda diretamente o fader, de +6 dB bem perto a -18 dB na borda, com o arco marcado 0 dB como referência. Nenhum ganho escondido: o que você lê n’A Praça é o que o fader da Mesa faz.',
+      'Leia as ligações: os fios pontilhados ligam uma faixa Mestre às suas Escravas e o Líder #1 aos seus parceiros. Com automação ativa, o eixo afetado fica travado (cadeado) e só o outro eixo se move. Apito, Puxador e Coro não se movem: ficam ancorados no MESTRE (ícone do Apito), com o sufixo PUXADOR e os flancos CORO quando há Toada ativa.',
+    ],
+    tipFr: 'Un glissé compte pour un seul Ctrl+Z. Pour caler d’abord l’axe d’un pupitre multiplié, ouvrez plutôt son Mini-Mixeur [ ×N ] (fiche P4-7), puis revenez sur La Place pour juger l’ensemble du Batuque.',
+    tipPt: 'Um arrasto conta como um único Ctrl+Z. Para acertar primeiro o eixo de um naipe multiplicado, abra antes o seu Mini-Mixer [ ×N ] (ficha P4-7) e depois volte n’A Praça para avaliar o Batuque inteiro.',
+  },
+];

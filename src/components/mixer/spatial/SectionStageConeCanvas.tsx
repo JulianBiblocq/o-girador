@@ -1,121 +1,102 @@
 /**
- * SectionStageConeCanvas.tsx — Mini-cône 140° interactif « La Place » (Fils #1 ↔ #2..#N & G/C/D FR vs E/C/D BR) (< 125 lignes).
+ * SectionStageConeCanvas.tsx — Cône 140° interactif « La Place » EMBARQUÉ dans le Mini-Mixeur de Pupitre (< 125 lignes).
+ * Pupitre actif net et déplaçable (#1 ★..#N), rayon d'axe = Pan Global de la tranche, autres pupitres en filigrane 25 %.
+ * Géométrie 100 % partagée avec la modale globale (`StagePolarGridSvg` + `stagePlaceBidirectionalMath`), 0 duplication.
  */
-import React, { useRef, useState } from 'react';
-import type { SectionPlayerPlacement } from '../../../types';
-import { clampPositionToCone, CONE_MAX_RAD, CONE_MIN_RAD } from '../../wizard/wizardStageGeometry';
-import { formatPlayerAcousticReadout } from '../../../utils/sectionStagePresets';
+import React, { useCallback, useMemo, useRef } from 'react';
+import { useHostElementSize } from '../../../hooks/useHostElementSize';
+import { useSequencerStore } from '../../../stores/useSequencerStore';
+import type { SectionPlayerPlacement, TrackGroup } from '../../../types';
+import { resolveRestVisualPositions } from '../../../utils/stagePlaceBidirectionalMath';
+import { SectionStageBackdropPawns } from './SectionStageBackdropPawns';
+import { SectionStagePawn } from './SectionStagePawn';
+import { StagePolarGridSvg } from './StagePolarGridSvg';
+import {
+  formatSquadOffset, formatSquadOutput, isSquadPanAtCeiling, resolveOwnPan, squadPlayerStagePoint,
+} from './sectionSquadStageMath';
+import { buildSquadBackdropKey } from './squadStageBackdrop';
+import { useSquadStageDrag, type SquadStageMoveHandler } from './useSquadStageDrag';
 
 interface SectionStageConeCanvasProps {
+  trackId: number;
   players: SectionPlayerPlacement[];
   trackPanVal: number;
+  trackVolumeVal: number;
   isFr: boolean;
   onDragStart: () => void;
-  onMovePlayer: (playerIdx: number, x: number, y: number) => void;
+  onMovePlayer: SquadStageMoveHandler;
 }
 
-const STAGE_W = 248;
-const STAGE_H = 184;
-const CONE_LEN = 310;
+const MIN_SEP_PX = 26;
+const FALLBACK_SIZE = { width: 356, height: 0 };
 
 export const SectionStageConeCanvas: React.FC<SectionStageConeCanvasProps> = ({
-  players, trackPanVal, isFr, onDragStart, onMovePlayer,
+  trackId, players, trackPanVal, trackVolumeVal, isFr, onDragStart, onMovePlayer,
 }) => {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const dragIdxRef = useRef<number | null>(null);
-  const [activeIdx, setActiveIdx] = useState<number | null>(null);
   const lang = isFr ? 'fr' : 'pt';
-  const leader = players[0];
-  const activePlayer = activeIdx !== null ? players[activeIdx] : null;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const { width } = useHostElementSize(wrapRef, FALLBACK_SIZE);
+  const W = Math.max(240, Math.min(560, width)), H = Math.round(W * 0.56);
 
-  const handleDown = (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
-    e.preventDefault(); e.stopPropagation();
-    dragIdxRef.current = idx; setActiveIdx(idx); onDragStart();
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
-  };
+  const selectBackdrop = useCallback(
+    (s: { tracks: TrackGroup[]; globalAutomationBypass: unknown }) => buildSquadBackdropKey(s.tracks, trackId, s.globalAutomationBypass),
+    [trackId]
+  );
+  const backdropKey = useSequencerStore(selectBackdrop);
 
-  const handleMove = (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
-    if (dragIdxRef.current !== idx || !stageRef.current) return;
-    const rect = stageRef.current.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const clamped = clampPositionToCone(e.clientX, e.clientY, rect);
-    onMovePlayer(idx, Math.round(clamped.x * 10) / 10, Math.round(clamped.y * 10) / 10);
-  };
+  const points = useMemo(
+    () => players.map((p) => squadPlayerStagePoint(p, trackPanVal, trackVolumeVal, W, H)),
+    [players, trackPanVal, trackVolumeVal, W, H]
+  );
+  const rest = useMemo(
+    () => resolveRestVisualPositions(points.map((p, i) => ({ id: String(i), pxX: p.pxX, pxY: p.pxY })), MIN_SEP_PX, W, H),
+    [points, W, H]
+  );
+  const restPoints = useMemo(() => rest.map((r) => ({ pxX: r.visualX, pxY: r.visualY })), [rest]);
 
-  const handleUp = (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
-    if (dragIdxRef.current !== idx) return;
-    dragIdxRef.current = null;
-    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+  const drag = useSquadStageDrag({ widthPx: W, heightPx: H, minSepPx: MIN_SEP_PX, restPoints, onDragStart, onMove: onMovePlayer });
+  const describe = (p: SectionPlayerPlacement, idx: number): string => {
+    const db = points[idx].effDb;
+    return `#${idx + 1} • ${isFr ? 'Écart' : 'Desvio'} ${formatSquadOffset(resolveOwnPan(p))} • ${isFr ? 'Sortie' : 'Saída'} ${formatSquadOutput(p, trackPanVal, lang)} • ${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`;
   };
+  const active = drag.activeIdx !== null ? players[drag.activeIdx] : null;
+  const leaderRest = rest[0];
 
   return (
-    <div
-      ref={stageRef} data-testid="section-stage-cone-canvas"
-      style={{ width: `${STAGE_W}px`, height: `${STAGE_H}px` }}
-      className="relative bg-[var(--cordel-surface)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border-strong)] rounded-xs overflow-hidden select-none touch-none shrink-0"
-    >
-      <svg className="absolute inset-0 pointer-events-none text-[var(--cordel-text)]" width={STAGE_W} height={STAGE_H}>
-        <line x1={STAGE_W / 2} y1={STAGE_H} x2={STAGE_W / 2} y2={0} stroke="currentColor" strokeWidth="1" strokeOpacity="0.2" strokeDasharray="3 3" />
-        <line x1={STAGE_W / 2} y1={STAGE_H} x2={STAGE_W / 2 + CONE_LEN * Math.cos(CONE_MAX_RAD)} y2={STAGE_H - CONE_LEN * Math.sin(CONE_MAX_RAD)} stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.32" />
-        <line x1={STAGE_W / 2} y1={STAGE_H} x2={STAGE_W / 2 + CONE_LEN * Math.cos(CONE_MIN_RAD)} y2={STAGE_H - CONE_LEN * Math.sin(CONE_MIN_RAD)} stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.32" />
-        {[0.25, 0.5, 0.75, 1.0].map((ratio) => {
-          const r = STAGE_H * ratio;
-          const x1 = STAGE_W / 2 + r * Math.cos(CONE_MIN_RAD), y1 = STAGE_H - r * Math.sin(CONE_MIN_RAD);
-          const x2 = STAGE_W / 2 + r * Math.cos(CONE_MAX_RAD), y2 = STAGE_H - r * Math.sin(CONE_MAX_RAD);
-          return (
-            <path
-              key={ratio} d={`M ${x1} ${y1} A ${r} ${r} 0 0 0 ${x2} ${y2}`} fill="none" stroke="currentColor"
-              strokeWidth={ratio === 1.0 ? '1.6' : '1'} strokeOpacity={ratio === 1.0 ? '0.4' : '0.18'} strokeDasharray={ratio === 1.0 ? '0' : '3 3'}
-            />
-          );
-        })}
-        {leader && players.length > 1 && players.slice(1).map((p, idx) => (
-          <line
-            key={p.id || idx}
-            x1={(leader.x / 100) * STAGE_W} y1={(leader.y / 100) * STAGE_H}
-            x2={(p.x / 100) * STAGE_W} y2={(p.y / 100) * STAGE_H}
-            stroke="var(--cordel-wood)" strokeWidth="1.1" strokeOpacity="0.6" strokeDasharray="2.5 2.5"
+    <div ref={wrapRef} className="w-full flex justify-center" style={{ minHeight: H }}>
+      <div
+        ref={drag.boxRef} data-testid="section-stage-cone-canvas" style={{ width: W, height: H }}
+        className="relative bg-[var(--cordel-surface)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border-strong)] rounded-xs overflow-hidden select-none touch-none shrink-0"
+      >
+        <svg className="absolute inset-0 pointer-events-none text-[var(--cordel-text)]" width={W} height={H}>
+          <StagePolarGridSvg widthPx={W} heightPx={H} lang={lang} compact sectionAxisPanVal={trackPanVal} />
+          {leaderRest && rest.slice(1).map((r) => (
+            <line key={r.id} x1={leaderRest.visualX} y1={leaderRest.visualY} x2={r.visualX} y2={r.visualY}
+              stroke="var(--cordel-wood)" strokeWidth="1.1" strokeOpacity="0.6" strokeDasharray="2.5 2.5" />
+          ))}
+        </svg>
+
+        <SectionStageBackdropPawns backdropKey={backdropKey} widthPx={W} heightPx={H} />
+
+        {active && drag.activeIdx !== null && (
+          <div data-testid="section-player-readout-tooltip" className="absolute top-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 border border-[var(--cordel-border-strong)] bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] font-mono text-[10px] font-bold pointer-events-none whitespace-nowrap">
+            {describe(active, drag.activeIdx)}
+          </div>
+        )}
+
+        {players.map((p, idx) => (
+          <SectionStagePawn
+            key={p.id || idx} idx={idx} pxX={rest[idx]?.visualX ?? points[idx].pxX} pxY={rest[idx]?.visualY ?? points[idx].pxY}
+            isLeader={idx === 0} isCurrent={drag.activeIdx === idx} isCeiling={isSquadPanAtCeiling(p, trackPanVal)} title={describe(p, idx)}
+            onEnter={() => drag.hoverOn(idx)} onLeave={drag.hoverOff}
+            onDown={(e) => drag.down(e, idx)} onMove={(e) => drag.move(e, idx)} onUp={(e) => drag.up(e, idx)}
           />
         ))}
-      </svg>
 
-      {activePlayer && activeIdx !== null && (
-        <div
-          data-testid="section-player-readout-tooltip"
-          className="absolute top-1.5 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded-xs border border-[var(--cordel-border-strong)] bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] font-mono text-[10px] font-bold shadow-xs pointer-events-none whitespace-nowrap"
-        >
-          #{activeIdx + 1} • {formatPlayerAcousticReadout(activePlayer.x, activePlayer.y, trackPanVal, activePlayer.volumeVal, activePlayer.panVal, lang)}
+        <div data-testid="section-stage-mestre-anchor" style={{ left: '50%', top: '100%', transform: 'translate(-50%, -50%)' }}
+          className="absolute px-2 py-0.5 pb-2.5 rounded-full border-2 border-[var(--cordel-wood)] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] text-[8px] font-cactus font-bold uppercase tracking-wider pointer-events-none select-none z-10">
+          Mestre
         </div>
-      )}
-
-      {players.map((p, idx) => {
-        const readout = formatPlayerAcousticReadout(p.x, p.y, trackPanVal, p.volumeVal, p.panVal, lang);
-        const isCurrent = activeIdx === idx;
-        return (
-          <div
-            key={p.id || idx} data-testid={`section-stage-pion-${idx + 1}`} title={`#${idx + 1} (${readout})`}
-            onPointerEnter={() => setActiveIdx(idx)} onPointerLeave={() => { if (dragIdxRef.current === null) setActiveIdx(null); }}
-            onPointerDown={(e) => handleDown(e, idx)} onPointerMove={(e) => handleMove(e, idx)}
-            onPointerUp={(e) => handleUp(e, idx)} onPointerCancel={(e) => handleUp(e, idx)}
-            style={{ left: `${p.x}%`, top: `${p.y}%`, transform: 'translate(-50%, -50%)' }}
-            className={`absolute w-7 h-7 rounded-full border-2 flex items-center justify-center font-mono text-[11px] font-black cursor-grab active:cursor-grabbing select-none touch-none z-20 shadow-[1px_1px_0_var(--cordel-shadow-color)] ${
-              idx === 0 ? 'ring-2 ring-[var(--cordel-wood)]' : ''
-            } ${
-              isCurrent
-                ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-[var(--cordel-border-strong)] z-25'
-                : 'bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] border-[var(--cordel-ink-dark)]'
-            }`}
-          >
-            {idx + 1}
-          </div>
-        );
-      })}
-
-      <div
-        style={{ left: '50%', top: '100%', transform: 'translate(-50%, -50%)' }}
-        className="absolute px-2 py-0.5 pb-2.5 rounded-full border-2 border-[var(--cordel-wood)] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] text-[8px] font-cactus font-bold uppercase tracking-wider pointer-events-none select-none z-10"
-      >
-        Mestre
       </div>
     </div>
   );

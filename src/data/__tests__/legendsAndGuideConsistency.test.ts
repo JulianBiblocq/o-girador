@@ -83,7 +83,7 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     }
   });
 
-  it('valide le Mode d’Emploi : Panorama + 24 fiches FR/BR, shortcutPt bilingues, 48 médias et 0 cadre vide', () => {
+  it('valide le Mode d’Emploi : Panorama + 27 fiches FR/BR, shortcutPt bilingues, 54 médias et 0 cadre vide', () => {
     expect(GUIDE_POLES.map((p) => p.id)).toEqual(['panorama', 'pole-1', 'pole-2', 'pole-3', 'pole-4', 'pole-5']);
     expect(PANORAMA_TRACKS).toHaveLength(2);
     expect(PANORAMA_ECOSYSTEM.map((e) => e.appName)).toEqual([
@@ -95,11 +95,11 @@ describe('legendsAndGuideConsistency — alignement SSOT intégral & Mode d’Em
     ]);
 
     const allCards = GUIDE_POLES.filter((p) => p.id !== 'panorama').flatMap((p) => p.cards);
-    expect(allCards).toHaveLength(24);
+    expect(allCards).toHaveLength(27);
 
     for (const c of allCards) {
-      expect(c.mediaLightSrc).toMatch(/^\/guide\/p[1-5]-[1-6]-light\.(webp|webm)$/);
-      expect(c.mediaDarkSrc).toMatch(/^\/guide\/p[1-5]-[1-6]-dark\.(webp|webm)$/);
+      expect(c.mediaLightSrc).toMatch(/^\/guide\/p[1-5]-[1-8]-light\.(webp|webm)$/);
+      expect(c.mediaDarkSrc).toMatch(/^\/guide\/p[1-5]-[1-8]-dark\.(webp|webm)$/);
       for (const src of [c.mediaLightSrc!, c.mediaDarkSrc!]) {
         const diskPath = path.resolve(process.cwd(), 'public', src.replace(/^\//, ''));
         expect(fs.existsSync(diskPath), `Média manquant: ${src}`).toBe(true);
