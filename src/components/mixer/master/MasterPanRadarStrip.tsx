@@ -10,6 +10,7 @@ import { getEffectiveMuteState, useSequencerStore } from '../../../stores/useSeq
 import type { TrackGroup } from '../../../types';
 import { getLeftPanPrefix } from '../../controls/panKnobMath';
 import { GlobalStagePlaceModal } from '../spatial/GlobalStagePlaceModal';
+import { isExcludedFromStagePawns } from '../spatial/stageVocalStateHelper';
 
 interface MasterPanRadarStripProps {
   lang: string;
@@ -23,7 +24,7 @@ export function serializeMasterRadarTicks(tracks: TrackGroup[]): string {
     if (!t || t.isBusFolder || t.isLinkFolder || t.id === 999901) continue;
     if (getEffectiveMuteState(tracks, t.id)) continue;
     const inst = instrumentsConfig[t.instrumentIdx];
-    if (!inst || (inst.id || '').toLowerCase() === 'apito') continue;
+    if (!inst || isExcludedFromStagePawns(t)) continue;
     const trackPan = Math.max(-100, Math.min(100, Math.round(t.panVal ?? t.pan ?? 0)));
 
     if (t.sectionPlayers && t.sectionPlayers.length > 1 && isSectionEnsembleEligible(inst?.id, inst?.type)) {

@@ -41,8 +41,8 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     badgePt: 'Arquitetura DAW',
     titleFr: 'Mixeur, Séquenceur (Timeline) & Éditeur',
     titlePt: 'Mixador, Sequenciador (Linha do Tempo) & Editor',
-    bodyFr: 'Basculez entre la Console de Mixage (Phase Ø, Bus COMP parallèles, Master), la Timeline multipiste (Sections 10<->6, 1ª VEZ, Toada) et l’Éditeur Détail.',
-    bodyPt: 'Alterne entre a Mesa de Mixagem (Fase Ø, Bus COMP paralelos, Master), a Linha do Tempo (Seções 10<->6, 1ª VEZ, Toada) e o Editor.',
+    bodyFr: 'Basculez entre la Console de Mixage (Phase Ø, Bus COMP parallèles, Master), la Timeline multipiste (Sections 10<->6, 1ª VEZ, Toada) et l’onglet Éditeur.',
+    bodyPt: 'Alterne entre a Mesa de Mixagem (Fase Ø, Bus COMP paralelos, Master), a Linha do Tempo (Seções 10<->6, 1ª VEZ, Toada) e a aba Editor.',
     prepare: resetToCleanStudioRoda,
   },
   {
@@ -77,8 +77,8 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     badgePt: 'Estúdio 2 Telas',
     titleFr: 'Fenêtre Satellite Multi-Écrans (2 ÉCRANS)',
     titlePt: 'Janela Satélite Multi-Telas (2 TELAS)',
-    bodyFr: 'Détachez la Console de Mixage, l’Éditeur Détail ou A Oficina sur un second moniteur tout en gardant la Roda ou la Timeline plein cadre sur l’Écran 1.',
-    bodyPt: 'Destaque a Mesa de Mixagem, o Editor ou A Oficina para um segundo monitor mantendo a Roda ou a Linha do Tempo na Tela 1.',
+    bodyFr: 'Détachez la Console de Mixage, l’onglet Éditeur ou A Oficina sur un second moniteur tout en gardant la Roda ou la Timeline plein cadre sur l’Écran 1.',
+    bodyPt: 'Destaque a Mesa de Mixagem, a aba Editor ou A Oficina para um segundo monitor mantendo a Roda ou a Linha do Tempo na Tela 1.',
     prepare: resetToCleanStudioRoda,
   },
   {
@@ -100,8 +100,8 @@ export const TOUR_STEPS_STUDIO: TourStepDef[] = [
     badgePt: 'Perfil & Manual',
     titleFr: 'Mon Profil, Latéralité & Mode d’Emploi complet',
     titlePt: 'Meu Perfil, Lateralidade & Manual completo',
-    bodyFr: 'Gérez tout à droite votre compte, votre instrument et le mode Gaucher/Droitier — et ouvrez à tout moment MENU > Guide pour consulter le Panorama et les 20 Fiches-Actions.',
-    bodyPt: 'Gerencie à direita sua conta, instrumento e modo Canhoto/Destro — e abra MENU > Manual a qualquer momento para consultar o Panorama e as 20 Fichas de Ação.',
+    bodyFr: 'Gérez tout à droite votre compte, votre instrument et le mode Gaucher/Droitier — et ouvrez à tout moment MENU > Guide pour consulter le Panorama et les 24 Fiches-Actions.',
+    bodyPt: 'Gerencie à direita sua conta, instrumento e modo Canhoto/Destro — e abra MENU > Manual a qualquer momento para consultar o Panorama e as 24 Fichas de Ação.',
     prepare: resetToCleanStudioRoda,
   },
 ];

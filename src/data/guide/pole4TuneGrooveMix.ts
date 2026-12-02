@@ -51,13 +51,13 @@ export const POLE_4_TUNE_GROOVE_MIX: GuidePoleDef = {
       contextFr: 'Un Baque joué sur une grille mathématique stricte paraît rigide : la respiration traditionnelle vient d’un léger placement micro-temporel des subdivisions intermédiaires (malha de Caixa, va-et-vient d’Agbê et de Mineiro).',
       contextPt: 'Um Baque cravado numa grade matemática fria soa rígido: o suingue tradicional nasce do microdeslocamento orgânico das subdivisões intermediárias (malha da Caixa, Agbê e Mineiro).',
       stepsFr: [
-        'Ouvrez A Oficina [O] > Son & Balanço > Balanço (ou utilisez le sélecteur Balanço directement depuis l’Éditeur Détail).',
+        'Ouvrez A Oficina [O] > Son & Balanço > Balanço (ou utilisez le sélecteur Balanço directement depuis l’onglet Éditeur).',
         'Parcourez les courbes de Balanço de référence ou tapez quelques mesures à la main sur le pad de capture pour extraire votre propre ressenti.',
         'Dosez le pourcentage d’intensité globale pour asseoir le rebond sans déstabiliser le Temps 1.',
         'Affinez si besoin un décalage ou un profil de Balanço spécifique par piste (par exemple une malha de Caixa légèrement tirée face à des Alfaias bien posées au fond du temps).',
       ],
       stepsPt: [
-        'Abra A Oficina [O] > Som & Balanço > Balanço (ou use o seletor de Balanço diretamente no Editor Detalhado).',
+        'Abra A Oficina [O] > Som & Balanço > Balanço (ou use o seletor de Balanço diretamente na aba Editor).',
         'Explore as curvas de Balanço de referência ou toque alguns compassos no pad de captura para extrair sua própria pulsação.',
         'Ajuste a intensidade global em porcentagem para dar peso ao balanço sem deslocar o Tempo 1.',
         'Refine se desejar um perfil individual por faixa (como uma malha de Caixa característica sobre Alfaias firmes no fundo do tempo).',

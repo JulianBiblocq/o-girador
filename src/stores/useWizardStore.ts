@@ -39,9 +39,14 @@ export const useWizardStore = create<WizardState>((set) => ({
   setStep: (step) => set({ step }),
   updateWizardData: (data) => set((state) => ({ wizardData: { ...state.wizardData, ...data } })),
   addPlacedInstrument: (type, x, y) => {
-    if ((type || '').toLowerCase() === 'apito') {
+    const low = (type || '').toLowerCase();
+    if (low === 'apito') {
       set({ hasApito: true });
       return { id: 'apito_mestre', instrumentType: 'apito', x: 50, y: 100 };
+    }
+    if (low === 'puxador' || low === 'coro' || low === 'toada') {
+      set({ hasToada: true });
+      return { id: 'toada_mestre', instrumentType: 'toada', x: 50, y: 100 };
     }
     const item: PlacedInstrument = { id: `${type}_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`, instrumentType: type, x, y };
     set((state) => ({ placedInstruments: [...state.placedInstruments, item] }));
@@ -54,8 +59,13 @@ export const useWizardStore = create<WizardState>((set) => ({
   setPlacedInstruments: (raw) =>
     set(() => {
       const hadApito = raw.some((i) => (i.instrumentType || '').toLowerCase() === 'apito');
-      const placedInstruments = raw.filter((i) => (i.instrumentType || '').toLowerCase() !== 'apito');
-      return hadApito ? { placedInstruments, hasApito: true } : { placedInstruments };
+      const hadToada = raw.some((i) => ['puxador', 'coro', 'toada'].includes((i.instrumentType || '').toLowerCase()));
+      const placedInstruments = raw.filter((i) => !['apito', 'puxador', 'coro', 'toada'].includes((i.instrumentType || '').toLowerCase()));
+      return {
+        placedInstruments,
+        ...(hadApito ? { hasApito: true } : {}),
+        ...(hadToada ? { hasToada: true } : {}),
+      };
     }),
   toggleToada: () => set((state) => ({ hasToada: !state.hasToada })),
   setHasToada: (hasToada) => set({ hasToada }),

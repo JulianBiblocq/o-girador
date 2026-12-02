@@ -40,8 +40,8 @@ export const MidiPadsSection: React.FC = () => {
       {entries.length === 0 ? (
         <p className="text-[10px] text-[var(--cordel-text-muted)] font-semibold italic py-1">
           {t(
-            'Aucune note MIDI associée pour le moment. Activez Apprentissage MIDI ci-dessus ou cliquez sur [ Learn ] dans le Détail Instrument.',
-            'Nenhuma nota MIDI associada no momento. Ative Aprendizado MIDI acima ou clique em [ Learn ] no Detalhe do Instrumento.'
+            'Aucune note MIDI associée pour le moment. Activez Apprentissage MIDI ci-dessus ou cliquez sur [ Learn ] dans l’onglet Éditeur.',
+            'Nenhuma nota MIDI associada no momento. Ative Aprendizado MIDI acima ou clique em [ Learn ] na aba Editor.'
           )}
         </p>
       ) : (

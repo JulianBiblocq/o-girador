@@ -11,7 +11,14 @@ import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { applyMonoCompatiblePan } from '../../../utils/audio/monoCompatiblePan';
 import { safeRampDb, safeRampPan } from '../../../utils/audio/safeAudioParamRamp';
 import { GlobalStageConeCanvas } from './GlobalStageConeCanvas';
-import { buildGlobalStagePawns, computeUpdatedSquadPlayerFromStage, isApitoTrack, type GlobalStagePawnItem } from './globalStagePawnModel';
+import {
+  buildGlobalStagePawns,
+  computeUpdatedSquadPlayerFromStage,
+  isApitoTrack,
+  isExcludedFromStagePawns,
+  resolveStageVocalState,
+  type GlobalStagePawnItem,
+} from './globalStagePawnModel';
 
 interface GlobalStagePlaceModalProps {
   onClose: () => void;
@@ -44,13 +51,14 @@ export const GlobalStagePlaceModal: React.FC<GlobalStagePlaceModalProps> = ({ on
     [tracks, globalBypass, stageW, stageH, resolveLabel]
   );
   const hasApito = useMemo(() => tracks.some((t) => Boolean(t && isApitoTrack(t))), [tracks]);
+  const vocalState = useMemo(() => resolveStageVocalState(tracks), [tracks]);
 
   const handleUpdatePawnMix = (
     pawn: GlobalStagePawnItem, nextPan: number, nextFaderDb: number, nextFaderPos: number, isFinal: boolean
   ) => {
     const st = useSequencerStore.getState();
     const track = st.tracks.find((t) => t.id === pawn.trackId);
-    if (!track || isApitoTrack(track)) return;
+    if (!track || isExcludedFromStagePawns(track)) return;
 
     if (pawn.playerIdx !== null) {
       const nextPlayers = computeUpdatedSquadPlayerFromStage(track, pawn.playerIdx, nextPan, nextFaderDb);
@@ -101,7 +109,7 @@ export const GlobalStagePlaceModal: React.FC<GlobalStagePlaceModalProps> = ({ on
         </div>
 
         <GlobalStageConeCanvas
-          pawns={pawns} widthPx={stageW} heightPx={stageH} isFr={isFr} hasApito={hasApito}
+          pawns={pawns} widthPx={stageW} heightPx={stageH} isFr={isFr} hasApito={hasApito} vocalState={vocalState}
           onDragStart={() => useSequencerStore.getState().pushUndoState()}
           onUpdatePawnMix={handleUpdatePawnMix}
         />

@@ -1,11 +1,14 @@
 import React from 'react';
-import { Check, Mic, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { PlacedInstrument } from '../../stores/useWizardStore';
 import { useInstrumentLabel } from '../../stores/useNomenclatureStore';
 import { ASSETS_BASE_URL } from '../../data';
+import { StageConeVocalFlanks } from '../mixer/spatial/StageConeVocalFlanks';
 import { AVAILABLE_INSTRUMENTS, t } from './wizardConstants';
 import { CONE_MAX_RAD, CONE_MIN_RAD } from './wizardStageGeometry';
 import { Language } from '../../types';
+
+const NON_PAWN_ROLES = new Set(['apito', 'puxador', 'coro', 'toada']);
 
 interface WizardStageCanvasProps {
   placeRef: React.RefObject<HTMLDivElement | null>;
@@ -26,7 +29,7 @@ export const WizardStageCanvas: React.FC<WizardStageCanvasProps> = ({
   const W = placeSize.width;
   const H = placeSize.height;
   const coneLen = Math.max(W, H) * 1.5;
-  const conePawns = placedInstruments.filter((inst) => (inst.instrumentType || '').toLowerCase() !== 'apito');
+  const conePawns = placedInstruments.filter((inst) => !NON_PAWN_ROLES.has((inst.instrumentType || '').toLowerCase()));
 
   return (
     <div
@@ -40,24 +43,19 @@ export const WizardStageCanvas: React.FC<WizardStageCanvasProps> = ({
           <line x1={W / 2} y1={H} x2={W / 2 + coneLen * Math.cos(CONE_MIN_RAD)} y2={H - coneLen * Math.sin(CONE_MIN_RAD)} stroke="currentColor" strokeWidth="1.8" strokeOpacity="0.3" />
           {[0.25, 0.5, 0.75, 1.0].map((ratio, idx) => {
             const r = H * ratio;
-            const x1 = W / 2 + r * Math.cos(CONE_MIN_RAD);
-            const y1 = H - r * Math.sin(CONE_MIN_RAD);
-            const x2 = W / 2 + r * Math.cos(CONE_MAX_RAD);
-            const y2 = H - r * Math.sin(CONE_MAX_RAD);
+            const x1 = W / 2 + r * Math.cos(CONE_MIN_RAD), y1 = H - r * Math.sin(CONE_MIN_RAD);
+            const x2 = W / 2 + r * Math.cos(CONE_MAX_RAD), y2 = H - r * Math.sin(CONE_MAX_RAD);
             return (
               <path
-                key={idx}
-                d={`M ${x1} ${y1} A ${r} ${r} 0 0 0 ${x2} ${y2}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={ratio === 1.0 ? '2' : '1'}
-                strokeOpacity={ratio === 1.0 ? '0.4' : '0.18'}
-                strokeDasharray={ratio === 1.0 ? '0' : '3 3'}
+                key={idx} d={`M ${x1} ${y1} A ${r} ${r} 0 0 0 ${x2} ${y2}`} fill="none" stroke="currentColor"
+                strokeWidth={ratio === 1.0 ? '2' : '1'} strokeOpacity={ratio === 1.0 ? '0.4' : '0.18'} strokeDasharray={ratio === 1.0 ? '0' : '3 3'}
               />
             );
           })}
         </svg>
       )}
+
+      <StageConeVocalFlanks widthPx={W} heightPx={H} hasCoro={hasToada} isCoroAudible />
 
       {conePawns.length === 0 && !hasToada && !hasApito && (
         <div className="absolute inset-x-6 top-1/3 -translate-y-1/2 pointer-events-none flex justify-center z-0">
@@ -95,16 +93,6 @@ export const WizardStageCanvas: React.FC<WizardStageCanvasProps> = ({
         );
       })}
 
-      {hasToada && (
-        <div
-          className="absolute flex items-center gap-1 px-2.5 py-1 rounded-full border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] pointer-events-none select-none z-20"
-          style={{ left: '50%', top: '80%', transform: 'translate(-50%, -50%)' }}
-        >
-          <Mic size={11} />
-          <span className="text-[9px] font-cactus font-bold uppercase tracking-wider">Toada</span>
-        </div>
-      )}
-
       <button
         type="button"
         data-testid="wizard-mestre-apito-toggle"
@@ -122,7 +110,7 @@ export const WizardStageCanvas: React.FC<WizardStageCanvasProps> = ({
         <img src={`${ASSETS_BASE_URL}icones/apito.svg`} className={`w-5 h-5 object-contain p-0.5 rounded-full bg-[var(--cordel-paper-surface)] ${hasApito ? 'opacity-100' : 'opacity-40'}`} alt="" />
         <div className="flex flex-col items-start leading-none text-left">
           <span className={`text-[8.5px] font-cactus font-black uppercase tracking-wider ${hasApito ? 'text-[var(--cordel-on-accent)]' : 'text-[var(--cordel-wood)]'}`}>
-            {t[wizardLang].mestre} {t[wizardLang].auditeur}
+            {t[wizardLang].mestre}{hasToada ? ' · PUXADOR' : ` ${t[wizardLang].auditeur}`}
           </span>
           <span className={`text-[7.5px] font-cactus font-bold uppercase mt-0.5 flex items-center gap-0.5 ${hasApito ? 'text-[var(--cordel-on-accent)]' : 'text-[var(--cordel-paper-ink)]/70'}`}>
             {hasApito && <Check size={9} strokeWidth={3} />}

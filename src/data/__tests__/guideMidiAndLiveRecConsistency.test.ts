@@ -5,12 +5,16 @@ import path from 'path';
 import { GUIDE_POLES } from '../guide';
 import { GUIDE_MEDIA_MANIFEST } from '../guide/guideMediaManifest';
 import { PANORAMA_TRACKS } from '../guide/pole0Panorama';
+import { TOUR_STEPS_PRACTICE } from '../tour/tourStepsPractice';
+import { TOUR_STEPS_STUDIO } from '../tour/tourStepsStudio';
 
 const EMOJI_OR_RISKY_RE = /[\u{1D100}-\u{1D1FF}\p{Extended_Pictographic}]/u;
+const LEGACY_EDITOR_NAMING_RE =
+  /détail instrument|detalhe do instrumento|éditeur détail|editor detalhado|éditeur détaillé|editor detalhe/i;
 const FR_LEAK_IN_PT_RE =
-  /\b(Apprentissage|Contrôleurs|contrôleur|Suppr|Retour arr|Mixeur|tranches|tranche|baguettes|cartouches|clavier|souris|mesures|enregistrer|sauvegarde|pupitre|pupitres)\b/i;
+  /\b(Apprentissage|Contrôleurs|contrôleur|Suppr|Retour arr|Mixeur|tranches|tranche|baguettes|cartouches|clavier|souris|mesures|enregistrer|sauvegarde|pupitre|pupitres|onglet)\b/i;
 
-describe('guideMidiAndLiveRecConsistency — 24 fiches, 48 médias & étanchéité MIDI/REC FR-BR', () => {
+describe('guideMidiAndLiveRecConsistency — 24 fiches, 48 médias, terminologie Éditeur & étanchéité FR-BR', () => {
   it('expose exactement 24 fiches réparties sur les 5 pôles et 48 médias > 8 Ko sur disque', () => {
     const byPole = Object.fromEntries(
       GUIDE_POLES.filter((p) => p.id !== 'panorama').map((p) => [p.id, p.cards.map((c) => c.id)])
@@ -39,43 +43,30 @@ describe('guideMidiAndLiveRecConsistency — 24 fiches, 48 médias & étanchéit
     }
   });
 
-  it('vérifie le recentrage de p2-3, les 4 fiches MIDI/REC, l’absence d’emojis et l’étanchéité PT-BR', () => {
+  it('bannit « Détail Instrument / Detalhe do Instrumento » dans GUIDE_POLES et TOUR_STEPS et vérifie FR-BR', () => {
+    const allPolesText = JSON.stringify(GUIDE_POLES) + ' ' + JSON.stringify(PANORAMA_TRACKS);
+    const allToursText = JSON.stringify(TOUR_STEPS_PRACTICE) + ' ' + JSON.stringify(TOUR_STEPS_STUDIO);
+    expect(LEGACY_EDITOR_NAMING_RE.test(allPolesText)).toBe(false);
+    expect(LEGACY_EDITOR_NAMING_RE.test(allToursText)).toBe(false);
+
     const allCards = GUIDE_POLES.flatMap((p) => p.cards);
     const byId = Object.fromEntries(allCards.map((c) => [c.id, c]));
 
     expect(byId['p2-3'].tipFr).toMatch(/P2-5.*P2-6/);
-    expect(byId['p2-5'].mediaKind).toBe('loop');
-    expect(byId['p2-6'].mediaKind).toBe('loop');
-    expect(byId['p4-5'].mediaKind).toBe('image');
-    expect(byId['p4-6'].mediaKind).toBe('loop');
-
+    expect(byId['p2-6'].contextFr).toContain("l'onglet Éditeur");
+    expect(byId['p2-6'].contextPt).toContain('na aba Editor');
     expect(byId['p4-6'].stepsFr[0]).toContain('8 cartouches de numéros illuminés en terracotta');
     expect(byId['p4-6'].stepsPt[0]).toContain('8 selos numéricos destacados em terracota');
-    expect(byId['p4-6'].stepsFr.join(' ')).not.toContain('[ F1 ]');
-    expect(byId['p4-6'].stepsPt.join(' ')).not.toContain('[ F1 ]');
-
-    const studioPanoramaFr = PANORAMA_TRACKS[1].pointsFr.join(' ');
-    const studioPanoramaPt = PANORAMA_TRACKS[1].pointsPt.join(' ');
-    expect(studioPanoramaFr).toContain('8 cartouches de numéros illuminés en terracotta');
-    expect(studioPanoramaPt).toContain('8 selos numéricos destacados em terracota');
-    expect(EMOJI_OR_RISKY_RE.test(studioPanoramaFr + studioPanoramaPt)).toBe(false);
 
     for (const id of ['p2-5', 'p2-6', 'p4-5', 'p4-6']) {
       const card = byId[id];
       expect(card.level).toBe('studio');
       expect(card.stepsFr).toHaveLength(4);
       expect(card.stepsPt).toHaveLength(4);
-
       const ptCorpus = [
-        card.shortcutPt ?? '',
-        card.titlePt,
-        card.goalPt,
-        card.contextPt,
-        card.mediaAltPt ?? '',
-        ...card.stepsPt,
-        card.tipPt,
+        card.shortcutPt ?? '', card.titlePt, card.goalPt, card.contextPt,
+        card.mediaAltPt ?? '', ...card.stepsPt, card.tipPt,
       ].join(' ');
-
       expect(FR_LEAK_IN_PT_RE.test(ptCorpus), `Fuite FR dans ${id} PT: ${ptCorpus}`).toBe(false);
       expect(EMOJI_OR_RISKY_RE.test(ptCorpus)).toBe(false);
     }

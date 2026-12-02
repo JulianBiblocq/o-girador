@@ -1,17 +1,14 @@
 /**
- * GlobalStageConeCanvas.tsx — Cône 140° bidirectionnel « La Place » (Maîtres ◆, Esclaves ↳, Fils SVG & Pan Permanent) (< 132 lignes).
+ * GlobalStageConeCanvas.tsx — Cône 140° bidirectionnel « La Place » (Maîtres ◆, Esclaves ↳, Fils SVG, MESTRE · PUXADOR & Flancs CORO) (< 136 lignes).
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { ASSETS_BASE_URL } from '../../../data';
 import { formatPanCartouche } from '../../controls/panKnobMath';
-import {
-  repelDraggedPawnFromNeighbors,
-  resolveRestVisualPositions,
-  stagePointPxToMixParams,
-} from '../../../utils/stagePlaceBidirectionalMath';
+import { repelDraggedPawnFromNeighbors, resolveRestVisualPositions, stagePointPxToMixParams } from '../../../utils/stagePlaceBidirectionalMath';
 import { GlobalStageLinksSvg } from './GlobalStageLinksSvg';
-import type { GlobalStagePawnItem } from './globalStagePawnModel';
+import { StageConeVocalFlanks } from './StageConeVocalFlanks';
+import type { GlobalStagePawnItem, StageVocalState } from './globalStagePawnModel';
 
 interface GlobalStageConeCanvasProps {
   pawns: readonly GlobalStagePawnItem[];
@@ -19,6 +16,7 @@ interface GlobalStageConeCanvasProps {
   heightPx: number;
   isFr: boolean;
   hasApito?: boolean;
+  vocalState?: StageVocalState;
   onDragStart: () => void;
   onUpdatePawnMix: (pawn: GlobalStagePawnItem, nextPan: number, nextFaderDb: number, nextFaderPos: number, isFinal: boolean) => void;
 }
@@ -26,17 +24,14 @@ interface GlobalStageConeCanvasProps {
 const MIN_VITAL_SEP_PX = 40;
 
 export const GlobalStageConeCanvas: React.FC<GlobalStageConeCanvasProps> = ({
-  pawns, widthPx: W, heightPx: H, isFr, hasApito = false, onDragStart, onUpdatePawnMix,
+  pawns, widthPx: W, heightPx: H, isFr, hasApito = false, vocalState, onDragStart, onUpdatePawnMix,
 }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const dragIdRef = useRef<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const lang = isFr ? 'fr' : 'pt';
 
-  const visualPawns = useMemo(
-    () => resolveRestVisualPositions(pawns, MIN_VITAL_SEP_PX, W, H),
-    [pawns, W, H]
-  );
+  const visualPawns = useMemo(() => resolveRestVisualPositions(pawns, MIN_VITAL_SEP_PX, W, H), [pawns, W, H]);
 
   const computeDragTarget = (e: React.PointerEvent<HTMLDivElement>, pawn: GlobalStagePawnItem) => {
     const rect = boxRef.current?.getBoundingClientRect();
@@ -72,14 +67,16 @@ export const GlobalStageConeCanvas: React.FC<GlobalStageConeCanvasProps> = ({
   };
 
   const activePawn = activeId ? visualPawns.find((p) => p.id === activeId) : null;
+  const hasPuxador = Boolean(vocalState?.hasPuxador);
+  const isPuxadorAudible = vocalState?.isPuxadorAudible ?? true;
 
   return (
     <div
-      ref={boxRef} data-testid="global-stage-cone-canvas"
-      style={{ width: `${W}px`, height: `${H}px` }}
+      ref={boxRef} data-testid="global-stage-cone-canvas" style={{ width: `${W}px`, height: `${H}px` }}
       className="relative bg-[var(--cordel-surface)] text-[var(--cordel-text)] border-3 border-[var(--cordel-border-strong)] shadow-[4px_4px_0_var(--cordel-shadow-color)] overflow-hidden select-none touch-none mx-auto"
     >
       <GlobalStageLinksSvg visualPawns={visualPawns} activeId={activeId} widthPx={W} heightPx={H} lang={lang} />
+      <StageConeVocalFlanks widthPx={W} heightPx={H} hasCoro={Boolean(vocalState?.hasCoro)} isCoroAudible={vocalState?.isCoroAudible ?? true} />
 
       {activePawn && (
         <div data-testid="global-stage-readout" className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-2.5 py-1 border-2 border-[var(--cordel-ink-dark)] bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] font-mono text-[11px] font-bold shadow-[2px_2px_0_var(--cordel-ink-dark)] pointer-events-none whitespace-nowrap">
@@ -126,9 +123,10 @@ export const GlobalStageConeCanvas: React.FC<GlobalStageConeCanvasProps> = ({
         );
       })}
 
-      <div data-testid="global-stage-mestre-anchor" style={{ left: '50%', top: '100%', transform: 'translate(-50%, -50%)' }} className="absolute px-3 py-1 pb-3 rounded-full border-2 border-[var(--cordel-wood)] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] text-[9px] font-cactus font-black uppercase tracking-widest pointer-events-none z-10 flex items-center gap-1.5 whitespace-nowrap">
-        {hasApito && <img src={`${ASSETS_BASE_URL}icones/apito.svg`} alt="" className="w-3.5 h-3.5 object-contain" />}
-        <span>{isFr ? (hasApito ? 'Mestre • Apito • Écoute' : 'Mestre • Écoute') : (hasApito ? 'Mestre • Apito • Escuta' : 'Mestre • Escuta')}</span>
+      <div data-testid="global-stage-mestre-anchor" style={{ left: '50%', top: '100%', transform: 'translate(-50%, -50%)' }} className="absolute px-3 py-1 pb-3 rounded-full border-2 border-[var(--cordel-wood)] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] text-[9px] font-cactus font-black uppercase tracking-widest pointer-events-none select-none z-10 flex items-center gap-1 whitespace-nowrap">
+        {hasApito && <img src={`${ASSETS_BASE_URL}icones/apito.svg`} alt="" className="w-3.5 h-3.5 object-contain mr-0.5" />}
+        <span>MESTRE</span>
+        {hasPuxador && <span data-testid="global-stage-puxador-suffix" className={isPuxadorAudible ? 'opacity-100' : 'opacity-40'}>· PUXADOR</span>}
       </div>
     </div>
   );

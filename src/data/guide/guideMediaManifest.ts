@@ -34,8 +34,8 @@ export const GUIDE_MEDIA_MANIFEST: Record<string, GuideCardMediaMeta> = {
   'p2-1': m(
     'p2-1',
     'loop',
-    'Éditeur Détail montrant la peinture glissée de pas, la gomme et la scission en double coup Ra au Ciseau',
-    'Editor Detalhado mostrando pintura arrastada de passos, borracha e divisão em toque duplo Rá com a Tesoura'
+    'Onglet Éditeur montrant la peinture glissée de pas, la gomme et la scission en double coup Ra au Ciseau',
+    'Aba Editor mostrando pintura arrastada de passos, borracha e divisão em toque duplo Rá com a Tesoura'
   ),
   'p2-2': m(
     'p2-2',
@@ -70,8 +70,8 @@ export const GUIDE_MEDIA_MANIFEST: Record<string, GuideCardMediaMeta> = {
   'p3-3': m(
     'p3-3',
     'image',
-    'Bus Toada dans l’Éditeur Détail réunissant Puxador et Coro, pré-roll d’anacrouse et paroles v2',
-    'Bus Toada no Editor Detalhado reunindo Puxador e Coro, pré-roll de anacruse e letras v2'
+    'Bus Toada dans l’onglet Éditeur réunissant Puxador et Coro, pré-roll d’anacrouse et paroles v2',
+    'Bus Toada na aba Editor reunindo Puxador e Coro, pré-roll de anacruse e letras v2'
   ),
   'p3-4': m(
     'p3-4',

@@ -30,8 +30,8 @@ export const GUIDE_MEDIA_MANIFEST_MIDI: Record<string, GuideCardMediaMeta> = {
   'p2-6': makeGuideMediaMeta(
     'p2-6',
     'loop',
-    'Enregistrement ARM et REC en boucle dans le Détail Instrument avec surimpression Overdub et gomme Live Erase',
-    'Gravação ARM e REC em loop no Detalhe do Instrumento com sobreposição Overdub e limpeza Live Erase'
+    'Enregistrement ARM et REC en boucle dans l’onglet Éditeur avec surimpression Overdub et gomme Live Erase',
+    'Gravação ARM e REC em loop na aba Editor com sobreposição Overdub e limpeza Live Erase'
   ),
   'p4-1': makeGuideMediaMeta(
     'p4-1',

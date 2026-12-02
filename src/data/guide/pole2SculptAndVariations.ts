@@ -16,13 +16,13 @@ export const POLE_2_SCULPT_CARDS: GuideActionCard[] = [
     contextFr: 'Dans Sequenciador, la vélocité nominale d’un pas est calibrée à 70 %, préservant +3,1 dB de réserve dynamique naturelle jusqu’à 100 % pour faire ressortir les appels sans jamais saturer le bus Master.',
     contextPt: 'No Sequenciador, a velocidade nominal de um passo é calibrada em 70 %, preservando +3,1 dB de margem dinâmica até 100 % para destacar chamadas sem saturar o Master.',
     stepsFr: [
-      'Sélectionnez un pas isolé (ou une plage de plusieurs pas) dans l’Éditeur Détail pour afficher ses paramètres dans l’inspecteur latéral droit.',
+      'Sélectionnez un pas isolé (ou une plage de plusieurs pas) dans l’onglet Éditeur pour afficher ses paramètres dans l’inspecteur latéral droit.',
       'Ajustez le Volume autour du nominal 70 % : abaissez les ghost-notes de soutien (35–55 %) et poussez les appels décisifs vers 90–100 %.',
       'Dosez le Decay (longueur de résonance de peau ou d’étouffement) et le Micro-timing individuel pour faire respirer l’articulation.',
       'Sur un pas scindé au Ciseau [a, b], cliquez sur le sous-pas gauche ou droit afin de sculpter séparément l’attaque d’amorce et le rebond.',
     ],
     stepsPt: [
-      'Selecione um passo isolado (ou um trecho de passos) no Editor Detalhado para abrir seus parâmetros no inspetor lateral direito.',
+      'Selecione um passo isolado (ou um trecho de passos) na aba Editor para abrir seus parâmetros no inspetor lateral direito.',
       'Ajuste o Volume em torno do nominal 70 % : suavize as notas fantasmas de apoio (35–55 %) e eleve as chamadas principais para 90–100 %.',
       'Regule o Decay (tempo de ressonância ou abafamento da pele) e o Micro-timing individual para refinar a articulação.',
       'Num passo dividido pela Tesoura [a, b], clique na metade esquerda ou direita para esculpir separadamente o ataque inicial e o rebote.',
@@ -43,13 +43,13 @@ export const POLE_2_SCULPT_CARDS: GuideActionCard[] = [
     contextFr: 'En situation réelle, un pupitre ne répète pas mécaniquement la même mesure : l’entrée d’un bloc possède souvent une attaque spécifique (1ª VEZ), et le Marcante entraîne Meião et Repique dans ses appels.',
     contextPt: 'Na rua, um naipe não repete mecanicamente o mesmo compasso: a entrada de um bloco costuma ter um ataque próprio (1ª VEZ), e o Marcante puxa Meião e Repique nas chamadas.',
     stepsFr: [
-      'Dans l’Éditeur Détail, ajoutez une ou plusieurs sous-variations au motif courant : ne modifiez que les pas qui changent par rapport à la phrase maîtresse.',
+      'Dans l’onglet Éditeur, ajoutez une ou plusieurs sous-variations au motif courant : ne modifiez que les pas qui changent par rapport à la phrase maîtresse.',
       'Activez le badge [ 1ª VEZ ] sur une variation d’amorce : elle sera jouée prioritairement sur la 1re mesure de chaque nouveau bloc contigu de ce motif dans la Timeline.',
       'Activez le dé et réglez les pourcentages (%) des autres sous-variations pour que le moteur les tire au sort sur les mesures suivantes du bloc.',
       'Liez vos pistes en groupe Maître [M] / Esclave [E] (ex. Meião/Repique liés à Marcante, ou Tarol lié à Caixa) : les pas hérités s’affichent à ~42 % d’opacité et les réponses propres à 100 %.',
     ],
     stepsPt: [
-      'No Editor Detalhado, crie subvariações para o padrão atual alterando apenas os passos que mudam em relação à base mestra.',
+      'No Editor, crie subvariações para o padrão atual alterando apenas os passos que mudam em relação à base mestra.',
       'Ative o selo [ 1ª VEZ ] numa variação de entrada: ela tocará prioritariamente no 1º compasso de cada novo bloco contínuo desse padrão na Linha do Tempo.',
       'Ative o dado e defina as probabilidades (%) das demais subvariações para sorteio orgânico nos compassos seguintes do bloco.',
       'Vincule faixas em grupo Mestre [M] / Escravo [E] (ex. Meião/Repique ao Marcante, ou Tarol à Caixa): passos herdados aparecem a ~42 % e respostas próprias a 100 %.',

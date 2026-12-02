@@ -9,6 +9,7 @@ import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { isNeutralDefaultSectionPlayers, isSectionEnsembleEligible } from '../../../constants/sectionEnsembleLimits';
 import type { TrackGroup } from '../../../types';
 import { SectionSquadMiniMixerModal } from './SectionSquadMiniMixerModal';
+import { isExcludedFromStagePawns } from './stageVocalStateHelper';
 
 interface SectionSquadTriggerBadgeProps {
   trackId: number;
@@ -25,7 +26,7 @@ export const SectionSquadTriggerBadge: React.FC<SectionSquadTriggerBadgeProps> =
     const track = s.tracks.find((t) => t.id === trackId);
     if (!track || track.isBusFolder || track.isLinkFolder) return '';
     const inst = instrumentsConfig[track.instrumentIdx];
-    if (!inst || (inst.id || '').toLowerCase() === 'apito' || !isSectionEnsembleEligible(inst.id, inst.type)) return '';
+    if (!inst || isExcludedFromStagePawns(track) || !isSectionEnsembleEligible(inst.id, inst.type)) return '';
     const count = track.sectionPlayers?.length || 1;
     const active = !isNeutralDefaultSectionPlayers(track.sectionPlayers) ? 1 : 0;
     return `${count}:${active}`;

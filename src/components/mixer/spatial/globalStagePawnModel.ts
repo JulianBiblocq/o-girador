@@ -11,6 +11,15 @@ import { hasActiveTrackAutomation } from '../../../utils/automationDetectHelper'
 import { faderPosToClampedStageDb, mixParamsToStagePointPx, STAGE_MAX_DB, STAGE_MIN_DB } from '../../../utils/stagePlaceBidirectionalMath';
 import { getLinkedGroupMembers, isSlaveTrack, resolveMasterTrack } from '../../../utils/trackMasterResolver';
 import { buildShortTrackMasterAbbr } from '../channels/useTrackLinkRoleBadge';
+import {
+  isApitoTrack,
+  isExcludedFromStagePawns,
+  isVocalStageTrack,
+  resolveStageVocalState,
+  type StageVocalState,
+} from './stageVocalStateHelper';
+
+export { isApitoTrack, isExcludedFromStagePawns, isVocalStageTrack, resolveStageVocalState, type StageVocalState };
 
 export type StagePawnRoleKind = 'master' | 'slave' | 'solo' | 'squad-leader' | 'squad-partner';
 
@@ -35,12 +44,6 @@ export interface GlobalStagePawnItem {
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
-export function isApitoTrack(track: TrackGroup | null | undefined): boolean {
-  if (!track || track.instrumentIdx === undefined) return false;
-  const inst = instrumentsConfig[track.instrumentIdx];
-  return Boolean(inst && (inst.id || '').toLowerCase() === 'apito');
-}
-
 function resolvePrimaryPawnIdForTrack(track: TrackGroup): string {
   const inst = instrumentsConfig[track.instrumentIdx];
   const hasSquad = Boolean(track.sectionPlayers && track.sectionPlayers.length > 1 && isSectionEnsembleEligible(inst?.id, inst?.type));
@@ -60,10 +63,10 @@ export function buildGlobalStagePawns(
   for (const t of tracks) {
     if (!t || t.isBusFolder || t.isLinkFolder || t.id === 999901) continue;
     const inst = instrumentsConfig[t.instrumentIdx];
-    if (!inst || (inst.id || '').toLowerCase() === 'apito') continue;
+    if (!inst || isExcludedFromStagePawns(t)) continue;
 
     const baseName = (t.customName || resolveLabel(inst.id) || inst.name || inst.id).trim();
-    const iconUrl = `${ASSETS_BASE_URL}icones/${inst.id === 'puxador' || inst.id === 'coro' || inst.id === 'toada' ? 'apito' : inst.id}.svg`;
+    const iconUrl = `${ASSETS_BASE_URL}icones/${inst.id}.svg`;
     const isMuted = getEffectiveMuteState(mutTracks, t.id);
     const lockVol = !isAutomationBypassed(t, 'volume', globalBypass) && hasActiveTrackAutomation(t, 'volume');
     const lockPan = !isAutomationBypassed(t, 'pan', globalBypass) && hasActiveTrackAutomation(t, 'pan');
@@ -72,8 +75,8 @@ export function buildGlobalStagePawns(
 
     const slave = isSlaveTrack(t, mutTracks);
     const masterTrack = slave ? resolveMasterTrack(t.id, mutTracks) : undefined;
-    const hasLinkedSlaves = !slave && getLinkedGroupMembers(t, mutTracks).some((m) => m.id !== t.id && !isApitoTrack(m) && isSlaveTrack(m, mutTracks));
-    const masterAnchorId = slave && masterTrack && masterTrack.id !== t.id && !isApitoTrack(masterTrack)
+    const hasLinkedSlaves = !slave && getLinkedGroupMembers(t, mutTracks).some((m) => m.id !== t.id && !isExcludedFromStagePawns(m) && isSlaveTrack(m, mutTracks));
+    const masterAnchorId = slave && masterTrack && masterTrack.id !== t.id && !isExcludedFromStagePawns(masterTrack)
       ? resolvePrimaryPawnIdForTrack(masterTrack)
       : null;
     const masterShortCode = slave && masterTrack && masterTrack.id !== t.id ? buildShortTrackMasterAbbr(masterTrack) : null;

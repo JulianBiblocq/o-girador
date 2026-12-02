@@ -7,8 +7,8 @@ export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
   num: '02',
   titleFr: 'Écrire ses Rythmes',
   titlePt: 'Escrever seus Ritmos',
-  subtitleFr: 'Composer dans l’Éditeur Détail : peinture glissée, plages de pas, dynamique, variations, MIDI Learn et enregistrement REC Overdub.',
-  subtitlePt: 'Compor no Editor Detalhado: pintura arrastada, seleção de trechos, dinâmica, variações, MIDI Learn e gravação REC Overdub.',
+  subtitleFr: 'Composer dans l’onglet Éditeur : peinture glissée, plages de pas, dynamique, variations, MIDI Learn et enregistrement REC Overdub.',
+  subtitlePt: 'Compor na aba Editor: pintura arrastada, seleção de trechos, dinâmica, variações, MIDI Learn e gravação REC Overdub.',
   cards: [
     {
       id: 'p2-1',
@@ -21,8 +21,8 @@ export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
       titlePt: 'Pintar, apagar em 1 Undo, dividir com Tesoura & Tela Cheia',
       goalFr: 'Saisir les frappes officielles de chaque instrument avec une ergonomie Studio rapide et précise.',
       goalPt: 'Escrever os toques oficiais de cada instrumento com rapidez e precisão de estúdio.',
-      contextFr: 'Toute l’écriture percussive est concentrée dans l’Éditeur Détail afin d’offrir une surface dédiée où chaque instrument expose uniquement ses vraies articulations acoustiques (sans lettre parasite).',
-      contextPt: 'Toda a escrita percussiva concentra-se no Editor Detalhado, oferecendo uma bancada dedicada onde cada instrumento exibe apenas suas articulações acústicas reais.',
+      contextFr: 'Toute l’écriture percussive est concentrée dans l’onglet Éditeur afin d’offrir une surface dédiée où chaque instrument expose uniquement ses vraies articulations acoustiques (sans lettre parasite).',
+      contextPt: 'Toda a escrita percussiva concentra-se na aba Editor, oferecendo uma bancada dedicada onde cada instrumento exibe apenas suas articulações acústicas reais.',
       stepsFr: [
         'Passez en Mode Studio (via MENU), cliquez sur l’onglet [ ÉDITEUR ] ou sur le badge d’une piste, puis cliquez sur l’icône [ Plein Écran ] en haut à droite pour déployer tout l’espace de travail.',
         'Sélectionnez un outil de frappe dans le Dock inférieur (ou tapez sa lettre clavier : d/e/g/a/p/t en faible, Shift+Lettre en fort ; au Timbal, MAJ = Droite et min = Gauche), puis maintenez le clic gauche glissé pour peindre plusieurs pas.',
