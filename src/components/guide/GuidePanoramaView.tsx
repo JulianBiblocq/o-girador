@@ -15,6 +15,7 @@ export const GuidePanoramaView: React.FC<GuidePanoramaViewProps> = ({
   onSelectPole,
 }) => {
   const actionPoles = poles.filter((p) => p.id !== 'panorama');
+  const totalCards = actionPoles.reduce((sum, p) => sum + p.cards.length, 0);
 
   return (
     <div className="flex flex-col gap-5">
@@ -85,10 +86,10 @@ export const GuidePanoramaView: React.FC<GuidePanoramaViewProps> = ({
         </div>
       </section>
 
-      {/* 3. Sommaire interactif des 5 Pôles (20 Fiches-Actions) */}
+      {/* 3. Sommaire interactif des 5 Pôles (24 Fiches-Actions) */}
       <section className="flex flex-col gap-2.5">
         <h4 className="font-cactus font-bold text-xs uppercase tracking-wider text-[var(--cordel-accent-readable)]">
-          {isFr ? 'Explorer les 5 Pôles du Mode d’Emploi (20 Fiches autonomes) :' : 'Explorar os 5 Polos do Manual (20 Fichas autônomas) :'}
+          {isFr ? `Explorer les 5 Pôles du Mode d’Emploi (${totalCards} Fiches autonomes) :` : `Explorar os 5 Polos do Manual (${totalCards} Fichas autônomas) :`}
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {actionPoles.map((pole) => (

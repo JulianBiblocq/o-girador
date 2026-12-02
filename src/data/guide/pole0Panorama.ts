@@ -26,16 +26,16 @@ export const PANORAMA_TRACKS: GuidePanoramaTrack[] = [
     titleFr: 'Composer, sculpter les peaux 48 kHz, arranger, scanner et publier sur 1 ou 2 écrans',
     titlePt: 'Compor, esculpir peles em 48 kHz, arranjar, digitalizar e publicar em 1 ou 2 telas',
     pointsFr: [
-      'Éditeur Détail Plein Écran : peinture clic gauche glissé, gomme clic droit glissé (1 Undo), Ciseau [a, b], plages Ctrl+C/X/V/D, MIDI Learn et REC.',
+      'Éditeur Détail Plein Écran : peinture clic gauche glissé, gomme clic droit glissé (1 Undo), Ciseau [a, b], plages Ctrl+C/X/V/D, Patchbay MIDI Learn et enregistrement ARM & REC Overdub (Live Erase).',
       'Architecture vivante : groupes liés Maître [M] / Esclave [E] à opacité différentielle, variations d’entrée de bloc 1ª VEZ, tirages (%) et Sections Globales bidirectionnelles (10 <-> 6 instruments).',
-      'Timeline DAW & Console Master : inversion de phase [ Ø ], Bus parallèles compressés (4 archétypes Maracatu + jauge GR), écoute Mono et Fenêtre Satellite [ 2 ÉCRANS ].',
-      'A Oficina [O] : Banc de Lutherie (referencePitchHz), Balanço, La Presse A4 Éco-Encre & Mini-Rodas, Atelier Papier & Scan optique, Galerie des Signes & Brouillons Cloud (isDraft).',
+      'Timeline DAW, Console Master & Contrôle MIDI MCU : inversion de phase [ Ø ], Bus parallèles compressés (jauge GR), mixage physique 8 + 1 faders (8 cartouches de numéros illuminés en terracotta) et Fenêtre Satellite [ 2 ÉCRANS ].',
+      'A Oficina [O] : Banc de Lutherie (referencePitchHz), Balanço, Contrôleurs MIDI, La Presse A4 Éco-Encre & Mini-Rodas, Atelier Papier & Scan optique, Galerie des Signes & Brouillons Cloud (isDraft).',
     ],
     pointsPt: [
-      'Editor Detalhado em Tela Cheia: pintura com arrasto esquerdo, borracha direita (1 Undo), Tesoura [a, b], trechos Ctrl+C/X/V/D, MIDI Learn e REC.',
+      'Editor Detalhado em Tela Cheia: pintura com arrasto esquerdo, borracha direita (1 Undo), Tesoura [a, b], trechos Ctrl+C/X/V/D, Patchbay MIDI Learn e gravação ARM & REC Overdub (Live Erase).',
       'Arquitetura viva: grupos Mestre [M] / Escravo [E] com opacidade diferencial, variações de entrada de bloco 1ª VEZ, sorteios (%) e Seções Globais bidirecionais (10 <-> 6 instrumentos).',
-      'Timeline DAW & Console Master: inversão de fase [ Ø ], Bus paralelos com compressor (4 arquétipos Maracatu + medidor GR), soma Mono e Janela Satélite [ 2 TELAS ].',
-      'A Oficina [O]: Bancada de Lutheria (referencePitchHz), Balanço, A Prensa A4 Eco-Tinta & Mini-Rodas, Atelier Papel & Scan óptico, Galeria de Sinais & Rascunhos em Nuvem (isDraft).',
+      'Timeline DAW, Console Master & Controle MIDI MCU: inversão de fase [ Ø ], Bus paralelos com compressor (medidor GR), mixagem física 8 + 1 faders (8 selos numéricos destacados em terracota) e Janela Satélite [ 2 TELAS ].',
+      'A Oficina [O]: Bancada de Lutheria (referencePitchHz), Balanço, Controladores MIDI, A Prensa A4 Eco-Tinta & Mini-Rodas, Atelier Papel & Scan óptico, Galeria de Sinais & Rascunhos em Nuvem (isDraft).',
     ],
   },
 ];

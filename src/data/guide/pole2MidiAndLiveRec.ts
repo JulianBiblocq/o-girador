@@ -1,0 +1,61 @@
+import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
+
+export const POLE_2_MIDI_AND_REC_CARDS: GuideActionCard[] = [
+  {
+    id: 'p2-5',
+    poleId: 'pole-2',
+    level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p2-5'],
+    shortcut: 'O -> Apprentissage MIDI',
+    shortcutPt: 'O -> Aprendizado MIDI',
+    titleFr: 'Assigner chaque frappe aux pads ou touches MIDI (MIDI Learn)',
+    titlePt: 'Associar cada toque aos pads ou teclas MIDI (MIDI Learn)',
+    goalFr: 'Configurer son kit sur mesure dans le Patchbay MIDI pour jouer les vraies articulations au pad ou au clavier.',
+    goalPt: 'Configurar seu kit sob medida no Patchbay MIDI para tocar as articulações reais nos pads ou no teclado.',
+    contextFr: 'Associer librement les frappes des instruments (D, d, e, A, G...) aux pads d\'un multipad ou aux touches d\'un clavier pour jouer sans latence par-dessus la Roda et préparer l\'enregistrement en direct.',
+    contextPt: 'Conecte livremente os toques dos instrumentos (D, d, e, A, G...) aos pads ou teclas do controlador para tocar ao vivo sobre a Roda e preparar a gravação em tempo real.',
+    stepsFr: [
+      'Ouvrez A Oficina [O] -> Contrôleurs MIDI (ou le raccourci MIDI de l\'inspecteur) et activez le bouton Apprentissage MIDI.',
+      'Cliquez à l\'écran sur la lettre de la frappe à associer (par exemple D ou e sur le tambour voulu), puis frappez le pad ou la touche choisie sur votre contrôleur : l\'assignation est mémorisée instantanément dans le navigateur.',
+      'Désactivez Apprentissage MIDI et jouez librement pendant que la Roda tourne : chaque coup déclenche le moteur audio sans latence et illumine la frappe correspondante à l\'écran.',
+      'Gérez votre configuration dans le tableau du Patchbay (Note MIDI -> Instrument + Frappe) : cliquez sur [ X ] pour effacer une ligne isolée ou sur Effacer toutes les assignations pour repartir à zéro.',
+    ],
+    stepsPt: [
+      'Abra A Oficina [O] -> Controladores MIDI (ou o atalho MIDI do inspetor) e ative o botão Aprendizado MIDI.',
+      'Clique na letra do toque desejado na tela (por exemplo D ou e) e bata no pad ou tecla correspondente do controlador : o vínculo é memorizado na hora no navegador.',
+      'Desative Aprendizado MIDI e toque livremente com a Roda girando : cada golpe aciona o motor de áudio sem latência e ilumina a letra correspondente na interface.',
+      'Revise seus vínculos na tabela do Patchbay (Nota MIDI -> Instrumento + Toque) : clique em [ X ] para remover uma linha específica ou em Limpar todas as associações antes de montar um novo kit.',
+    ],
+    tipFr: 'Pour saisir les notes mélodiques d\'une Toada dans le Détail Instrument, laissez l\'apprentissage de percussions désactivé : sélectionnez un pas vocal, jouez directement la hauteur au clavier maître et avancez avec les flèches Gauche et Droite.',
+    tipPt: 'Para escrever notas melódicas na Toada dentro do Detalhe do Instrumento, mantenha o aprendizado de percussão desligado : selecione um passo vocal, toque a altura no teclado e avance com as setas Esquerda e Direita.',
+  },
+  {
+    id: 'p2-6',
+    poleId: 'pole-2',
+    level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p2-6'],
+    shortcut: 'ARM · R (REC) · Suppr / Retour arr.',
+    shortcutPt: 'ARM · R (REC) · Del / Backspace',
+    titleFr: 'Enregistrer ses frappes en direct en boucle (ARM & REC Overdub)',
+    titlePt: 'Gravar toques ao vivo em loop (ARM & REC Overdub)',
+    goalFr: 'Construire un motif percussif couche après couche en temps réel et corriger à la volée sans couper le cycle.',
+    goalPt: 'Construir um padrão percussivo camada por camada em tempo real e limpar passos na hora sem interromper o ciclo.',
+    contextFr: 'Capturer le geste naturel aux pads ou au clavier dans le Détail Instrument pendant que le motif tourne en boucle, en superposant les passes avec quantification automatique.',
+    contextPt: 'Capture a levada natural nos pads ou no teclado dentro do Detalhe do Instrumento enquanto o padrão gira em loop, somando camadas a cada volta com quantização automática.',
+    stepsFr: [
+      'Ouvrez le Détail Instrument d\'un pupitre de percussion et cliquez sur ARM sur la carte du motif à enregistrer (un seul motif est armé à la fois et se désarme automatiquement à la fermeture de l\'éditeur).',
+      'Lancez Loop dans la barre supérieure pour faire tourner le motif en continu, puis enclenchez REC (R) à la souris, avec la touche R ou via le bouton Record du contrôleur MIDI (note MCU 95).',
+      'Jouez vos frappes assignées en temps réel : chaque coup est entendu instantanément et inscrit sur le pas le plus proche en surimpression (Loop Overdub) sans écraser les passes précédentes.',
+      'Maintenez Suppr ou Backspace pendant la lecture (Live Erase) pour gommer à la volée tous les pas traversés par la tête de lecture sans interrompre la boucle.',
+    ],
+    stepsPt: [
+      'Abra o Detalhe do Instrumento de uma percussão e clique em ARM no cartão do padrão que deseja gravar (apenas um padrão fica armado por vez, desarmando automaticamente ao fechar o editor).',
+      'Acione Loop na barra superior para girar o motivo continuamente e ative REC (R) pelo botão na tela, pela tecla R ou pelo botão Record do controlador MIDI (nota MCU 95).',
+      'Toque seus pads ou teclas em tempo real : cada golpe é ouvido na hora e gravado no passo mais próximo em modo sobreposição (Loop Overdub), somando novas camadas sem apagar as notas anteriores.',
+      'Segure Del ou Backspace durante a reprodução (Live Erase) para limpar em tempo real os passos atravessados pela agulha sem parar o loop.',
+    ],
+    tipFr: 'Sur les pistes vocales (Puxador et Coro du bus Toada), l\'enregistrement bascule sur une prise micro en boucle fermée : 1 mesure de décompte capturant l\'anacrouse, coupe nette en fin de motif et calage visuel sur la ligne rouge du Temps 1.',
+    tipPt: 'Nas pistas vocais (Puxador e Coro do bus Toada), a gravação opera como tomada de microfone em ciclo fechado : 1 compasso de contagem capturando a anacruse, corte exato no fim do padrão e alinhamento na linha vermelha do Tempo 1.',
+  },
+];

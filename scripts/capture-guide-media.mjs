@@ -28,17 +28,22 @@ import {
   buildThemeAndLangInitScript,
   polishDemoSongInRam,
 } from './capture/guideDemoSongSeeder.mjs';
+import {
+  VIRTUAL_MIDI_INIT_SCRIPT,
+  captureP4_5StaticMidiPanel,
+  captureMidiAnimatedLoops,
+} from './captureGuideMidiScenes.mjs';
 
 const REPO_ROOT = process.cwd();
 const BASE_URL = 'http://127.0.0.1:5174';
 const OUT_DIR = path.join(REPO_ROOT, 'public', 'guide');
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'og-guide-studio-'));
 
-const LOOP_IDS = ['p1-1', 'p1-4', 'p2-1', 'p2-2', 'p3-1', 'p4-3'];
+const LOOP_IDS = ['p1-1', 'p1-4', 'p2-1', 'p2-2', 'p2-5', 'p2-6', 'p3-1', 'p4-3', 'p4-6'];
 const IMAGE_IDS = [
   'p1-2', 'p1-3', 'p2-3', 'p2-4',
   'p3-2', 'p3-3', 'p3-4',
-  'p4-1', 'p4-2', 'p4-4',
+  'p4-1', 'p4-2', 'p4-4', 'p4-5',
   'p5-1', 'p5-2', 'p5-3', 'p5-4',
 ];
 const ALL_IDS = [...LOOP_IDS, ...IMAGE_IDS].sort();
@@ -159,6 +164,7 @@ async function bootCleanDemoPage(browser, netStats, demoPresetJson, theme, opts 
   const context = await browser.newContext(contextOptions);
   // COUPE-CIRCUIT RÉSEAU OBLIGATOIRE AVANT TOUTE NAVIGATION
   await installStrictLocalhostFirewall(context, netStats, demoPresetJson);
+  await context.addInitScript(VIRTUAL_MIDI_INIT_SCRIPT);
   await context.addInitScript(buildThemeAndLangInitScript(theme));
   await context.addInitScript(GUIDE_CURSOR_INIT_SCRIPT);
 
@@ -424,12 +430,17 @@ async function captureStaticImagesForTheme(browser, ffmpegBin, netStats, demoPre
       await page.keyboard.press('Escape');
       await page.waitForTimeout(200);
     }
+
+    // p4-5 : A Oficina -> Contrôleurs MIDI (pastille verte active, Patchbay & Transports MCU)
+    if (wanted.includes('p4-5')) {
+      await captureP4_5StaticMidiPanel(page, cursor, ffmpegBin, theme, snapWebp);
+    }
   } finally {
     await context.close();
   }
 }
 
-async function recordSingleLoop(browser, ffmpegBin, netStats, demoPresetJson, cardId, theme, setupFn, actionFn) {
+async function recordSingleLoop(browser, ffmpegBin, netStats, demoPresetJson, cardId, theme, setupFn, actionFn, durationMs = 4300) {
   const framesTmpDir = fs.mkdtempSync(path.join(TMP_DIR, `vid-${cardId}-${theme}-`));
   const { context, page, cursor } = await bootCleanDemoPage(
     browser,
@@ -439,7 +450,6 @@ async function recordSingleLoop(browser, ffmpegBin, netStats, demoPresetJson, ca
     { deviceScaleFactor: 1 }
   );
 
-  const durationMs = 4300;
   const fps = 30;
   const totalOutFrames = Math.round((durationMs / 1000) * fps);
   const captured = [];
@@ -495,7 +505,7 @@ async function recordSingleLoop(browser, ffmpegBin, netStats, demoPresetJson, ca
   const outWebm = path.join(OUT_DIR, `${cardId}-${theme}.webm`);
   encodeWebmFromFrameDir(ffmpegBin, framesTmpDir, fps, outWebm);
   fs.rmSync(framesTmpDir, { recursive: true, force: true });
-  console.log(`  [WEBM] ${cardId}-${theme}.webm (${(fs.statSync(outWebm).size / 1024).toFixed(1)} Ko · ${captured.length} trames -> 4.0s @ 30fps)`);
+  console.log(`  [WEBM] ${cardId}-${theme}.webm (${(fs.statSync(outWebm).size / 1024).toFixed(1)} Ko · ${captured.length} trames -> ${(durationMs / 1000).toFixed(1)}s @ 30fps)`);
 }
 
 async function captureAnimatedLoopsForTheme(browser, ffmpegBin, netStats, demoPresetJson, theme, onlySet) {
@@ -766,13 +776,17 @@ async function captureAnimatedLoopsForTheme(browser, ffmpegBin, netStats, demoPr
       }
     );
   }
+
+  // 7–9. Scènes MIDI & Live REC (p2-5, p2-6, p4-6)
+  await captureMidiAnimatedLoops(wanted, browser, ffmpegBin, netStats, demoPresetJson, theme, recordSingleLoop);
 }
 
-function verifyGeneratedFilesAndPrintTable(ffmpegBin) {
+function verifyGeneratedFilesAndPrintTable(ffmpegBin, onlySet = null) {
   const rows = [];
   const errors = [];
+  const targetIds = onlySet ? ALL_IDS.filter((id) => onlySet.has(id)) : ALL_IDS;
 
-  for (const id of ALL_IDS) {
+  for (const id of targetIds) {
     const isLoop = LOOP_IDS.includes(id);
     const ext = isLoop ? 'webm' : 'webp';
     for (const theme of ['light', 'dark']) {
@@ -883,9 +897,7 @@ async function main() {
       throw new Error(`ALERTE SÉCURITÉ : ${netStats.passedExternal} requête(s) externe(s) non bloquée(s) !`);
     }
 
-    if (!onlySet) {
-      verifyGeneratedFilesAndPrintTable(ffmpegBin);
-    }
+    verifyGeneratedFilesAndPrintTable(ffmpegBin, onlySet);
   } finally {
     if (browser) await browser.close();
     if (spawnedVite) {

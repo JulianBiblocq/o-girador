@@ -98,6 +98,9 @@ export const useMidiController = () => {
         state.addMidiMapping(note, target);
         state.setWaitingForMidiStroke(null);
         if (audioEngine) audioEngine.playNote(target.trackId, target.symbol, Tone.now(), 1.0, 1.0);
+        document.querySelectorAll<HTMLElement>(`[data-midi-target="${target.instrumentId}-${target.symbol}"]`).forEach((el) => {
+          el.animate([{ opacity: 1, transform: 'scale(1.22)' }, { opacity: 0.45, transform: 'scale(0.88)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 150, easing: 'ease-out' });
+        });
         return;
       }
 

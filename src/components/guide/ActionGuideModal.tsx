@@ -45,7 +45,7 @@ export const ActionGuideModal: React.FC<ActionGuideModalProps> = ({
     if (!q) return activePole.cards;
     return GUIDE_POLES.flatMap((pole) =>
       pole.cards.filter((c) => {
-        const hay = `${c.id} ${c.titleFr} ${c.titlePt} ${c.goalFr} ${c.goalPt} ${c.contextFr} ${c.contextPt} ${c.stepsFr.join(' ')} ${c.stepsPt.join(' ')} ${c.tipFr} ${c.tipPt} ${c.shortcut || ''}`.toLowerCase();
+        const hay = `${c.id} ${c.titleFr} ${c.titlePt} ${c.goalFr} ${c.goalPt} ${c.contextFr} ${c.contextPt} ${c.stepsFr.join(' ')} ${c.stepsPt.join(' ')} ${c.tipFr} ${c.tipPt} ${c.shortcut || ''} ${c.shortcutPt || ''}`.toLowerCase();
         return hay.includes(q);
       })
     );

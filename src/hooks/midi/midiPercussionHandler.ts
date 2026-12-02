@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { audioEngine } from '../useAudioSync';
+import { getLastAudibleTick } from '../../audio/visualTickBuffer';
 import { instrumentsConfig } from '../../data';
 import { getStrokesForInstrument } from '../../utils/instrumentStrokes';
 import { writePercussionStepAndAdvance } from './midiPercussionStepWriter';
@@ -54,10 +55,17 @@ export function handleMidiPercussionNote(
     if (!armedTrack || !armedPattern) return;
 
     const stepsCount = armedPattern.steps || 16;
-    const ppq = Tone.Transport.PPQ || 192;
-    const patternTicks = stepsCount * (ppq / 4);
-    const currentTick = Math.max(0, Tone.Transport.ticks) % patternTicks;
-    const targetStep = (Math.round(currentTick / (patternTicks / stepsCount)) % stepsCount + stepsCount) % stepsCount;
+    const liveTick = getLastAudibleTick();
+    let targetStep: number;
+    if (liveTick && liveTick.maxTicks > 0) {
+      const ratio = liveTick.ratio ?? liveTick.step / liveTick.maxTicks;
+      targetStep = ((Math.round(ratio * stepsCount) % stepsCount) + stepsCount) % stepsCount;
+    } else {
+      const ppq = Tone.Transport.PPQ || 192;
+      const patternTicks = stepsCount * (ppq / 4);
+      const currentTick = Math.max(0, Tone.Transport.ticks) % patternTicks;
+      targetStep = ((Math.round(currentTick / (patternTicks / stepsCount)) % stepsCount) + stepsCount) % stepsCount;
+    }
 
     const currentVal = armedPattern.activeSteps?.[targetStep];
     let finalVal: string | number | [string, string] = strokeChar;

@@ -1,0 +1,61 @@
+import { GuideActionCard } from './guideTypes';
+import { GUIDE_MEDIA_MANIFEST } from './guideMediaManifest';
+
+export const POLE_4_MIDI_CONTROL_AND_MIX_CARDS: GuideActionCard[] = [
+  {
+    id: 'p4-5',
+    poleId: 'pole-4',
+    level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p4-5'],
+    shortcut: 'O -> Contrôleurs MIDI (MCU)',
+    shortcutPt: 'O -> Controladores MIDI (MCU)',
+    titleFr: 'Piloter le transport et les commandes Studio depuis un contrôleur MIDI',
+    titlePt: 'Controlar o transporte e os comandos Studio por controlador MIDI',
+    goalFr: 'Commander Play, Stop, REC, Boucle, Undo et Sauvegarde en protocole universel MCU ou par apprentissage dédié.',
+    goalPt: 'Comandar Play, Stop, REC, Loop, Undo e Salvamento pelo protocolo universal MCU ou por aprendizado dedicado.',
+    contextFr: 'Déclencher la lecture, l\'enregistrement, le métronome ou la sauvegarde directement depuis un clavier maître ou une surface USB, sans lâcher ses baguettes.',
+    contextPt: 'Acione reprodução, gravação, metrônomo e salvamento direto de um teclado controlador USB, sem soltar as baquetas nem voltar ao mouse.',
+    stepsFr: [
+      'Branchez votre contrôleur MIDI en USB : Sequenciador écoute automatiquement tous les ports et les 16 canaux (vérifiez la pastille verte de connexion dans A Oficina [O] -> Contrôleurs MIDI).',
+      'Basculez votre clavier en mode DAW (protocole Mackie Control Universal / MCU) pour activer Play (note 94), Stop (93), Record (95), Retour / Avance rapide (91 / 92) et Boucle (86) sans déclencher aucun son parasite.',
+      'Sur un contrôleur compatible MCU (ex. KeyLab Essential), pilotez aussi directement Save (80, ouvre la sauvegarde), Undo (81, annuler), Punch (88, pré-roll) et Metronome (89).',
+      'Pour un contrôleur hors standard MCU, cliquez sur Apprendre en face des 5 commandes de transport dans le panneau Contrôleurs MIDI puis pressez le bouton physique souhaité.',
+    ],
+    stepsPt: [
+      'Conecte o controlador MIDI via USB : o Sequenciador escuta todas as portas e os 16 canais automaticamente (confira o indicador verde em A Oficina [O] -> Controladores MIDI).',
+      'Ative o modo DAW (padrão Mackie Control Universal / MCU) no controlador para usar imediatamente Play (nota 94), Stop (93), Record (95), Retroceder / Avançar (91 / 92) e Loop (86) sem disparar sons acidentais.',
+      'Em controladores compatíveis com MCU (ex. KeyLab Essential), acione também Save (80, abre o modal de salvamento), Undo (81, desfazer), Punch (88, pré-contagem) e Metronome (89).',
+      'Caso seu aparelho não siga o padrão MCU, clique em Aprender ao lado dos 5 comandos de transporte no painel Controladores MIDI e pressione o botão físico desejado.',
+    ],
+    tipFr: 'Repassez le clavier maître du mode DAW vers un programme User / Analog Lab lorsque vous jouez chromatiquement sur le synthétiseur de la Toada, afin que les octaves graves ne déclenchent pas le transport.',
+    tipPt: 'Alterne o teclado do modo DAW para um programa User / Analog Lab quando quiser tocar notas melódicas no sintetizador da Toada, evitando que teclas graves acionem atalhos de transporte.',
+  },
+  {
+    id: 'p4-6',
+    poleId: 'pole-4',
+    level: 'studio',
+    ...GUIDE_MEDIA_MANIFEST['p4-6'],
+    shortcut: 'Faders 1-9 · Part 1/2 · Bank',
+    shortcutPt: 'Faders 1-9 · Part 1/2 · Bank',
+    titleFr: 'Mixer au fader physique et naviguer par banques de pistes',
+    titlePt: 'Mixar com faders físicos e navegar por bancos de canais',
+    goalFr: 'Piloter volumes, panoramiques et groupes pliables sans latence sur toute la console.',
+    goalPt: 'Controlar volumes, panoramas e barramentos retráteis sem latência em toda a mesa.',
+    contextFr: 'Équilibrer volumes, panoramiques et bus à l\'oreille avec 8 + 1 faders physiques à 60 FPS, même sur une Roda complète dépassant 8 pupitres.',
+    contextPt: 'Equilibre volumes, panoramas e barramentos de ouvido com 8 + 1 faders físicos a 60 FPS, mesmo em projetos com mais de 8 pistas.',
+    stepsFr: [
+      'Ouvrez l\'onglet Mixeur : chaque tranche garde son numéro fixe dans le projet (01, 02, BUS 03, 06), tandis que les 8 cartouches de numéros illuminés en terracotta signalent les 8 tranches visibles pilotées par vos faders.',
+      'Déplacez les faders 1 à 8 pour ajuster le volume des pistes actives, le fader 9 pour le Master permanent, et tournez les potentiomètres 1 à 8 pour ouvrir le panoramique stéréo (-100 % à +100 %).',
+      'Au-delà de 8 pistes visibles, décalez la fenêtre tranche par tranche avec Part 2 / Prev (-1, note MCU 48) et Part 1 / Next (+1, note 49), ou sautez par page de 8 tranches avec Live / Bank (+8, notes 46 / 47).',
+      'Repliez un dossier de Bus pour exclure ses pistes enfants masquées du routage MIDI et concentrer immédiatement vos 8 faders physiques sur les groupes et pupitres visibles.',
+    ],
+    stepsPt: [
+      'Abra a aba Mixer : cada canal mantém sua numeração fixa no projeto (01, 02, BUS 03, 06), enquanto os 8 selos numéricos destacados em terracota indicam os 8 canais visíveis controlados pelos faders.',
+      'Mova os faders 1 a 8 para ajustar o volume dos canais ativos, o fader 9 para o Master fixo, e gire os knobs 1 a 8 para posicionar o panorama estéreo (-100 % a +100 %).',
+      'Acima de 8 canais visíveis, desloque a janela canal por canal com Part 2 / Prev (-1, nota MCU 48) e Part 1 / Next (+1, nota 49), ou salte de 8 em 8 canais com Live / Bank (+8, notas 46 / 47).',
+      'Recolha uma pasta de Bus para excluir suas pistas-filhas ocultas do roteamento MIDI e concentrar os 8 faders físicos diretamente nos grupos e instrumentos visíveis.',
+    ],
+    tipFr: 'En fin d\'arrangement, repliez vos bus de pupitres (Alfaias, Caixas, Toada) : vos 8 premiers faders contrôlent alors tout l\'équilibre du groupe d\'un seul geste sans changer de banque.',
+    tipPt: 'Na mixagem final, recolha todos os barramentos de naipe (Alfaias, Caixas, Toada) : seus 8 primeiros faders controlarão o equilíbrio inteiro do grupo sem precisar trocar de banco.',
+  },
+];

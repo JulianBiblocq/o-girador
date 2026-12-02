@@ -7,8 +7,8 @@ export const POLE_2_WRITE_RHYTHMS: GuidePoleDef = {
   num: '02',
   titleFr: 'Écrire ses Rythmes',
   titlePt: 'Escrever seus Ritmos',
-  subtitleFr: 'Composer dans l’Éditeur Détail : peinture glissée, gomme en 1 Undo, plages de pas, dynamique et variations.',
-  subtitlePt: 'Compor no Editor Detalhado: pintura arrastada, borracha em 1 Undo, seleção de trechos, dinâmica e variações.',
+  subtitleFr: 'Composer dans l’Éditeur Détail : peinture glissée, plages de pas, dynamique, variations, MIDI Learn et enregistrement REC Overdub.',
+  subtitlePt: 'Compor no Editor Detalhado: pintura arrastada, seleção de trechos, dinâmica, variações, MIDI Learn e gravação REC Overdub.',
   cards: [
     {
       id: 'p2-1',

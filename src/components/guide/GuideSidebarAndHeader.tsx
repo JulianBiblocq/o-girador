@@ -30,7 +30,7 @@ export const GuideHeaderBar: React.FC<GuideHeaderBarProps> = ({
           O Girador — {isFr ? "Mode d'Emploi Complet" : 'Manual Completo de Uso'}
         </h2>
         <p className="text-[11px] text-[var(--cordel-text-muted)] truncate">
-          {isFr ? 'Sequenciador · Panorama Général & 5 Pôles (20 Fiches)' : 'Sequenciador · Panorama Geral & 5 Polos (20 Fichas)'}
+          {isFr ? 'Sequenciador · Panorama Général & 5 Pôles (24 Fiches)' : 'Sequenciador · Panorama Geral & 5 Polos (24 Fichas)'}
         </p>
       </div>
     </div>

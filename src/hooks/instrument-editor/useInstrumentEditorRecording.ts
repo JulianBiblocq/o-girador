@@ -72,7 +72,8 @@ export function useInstrumentEditorRecording({ trackId }: UseInstrumentEditorRec
         const armedPtn = armedTrack?.patterns.find((p) => p.id === aPtnId);
         if (armedPtn) {
           const stepsCount = armedPtn.steps || 16;
-          const currentStep = ((detail.step % stepsCount) + stepsCount) % stepsCount;
+          const ratio = detail.ratio ?? (detail.maxTicks > 0 ? detail.step / detail.maxTicks : 0);
+          const currentStep = Math.min(stepsCount - 1, Math.max(0, Math.floor(ratio * stepsCount)));
           const currentVal = armedPtn.activeSteps?.[currentStep];
           if (currentVal !== 0 && currentVal !== '0' && currentVal !== undefined) {
             updatePatternStep(armedTrackId, aPtnId, currentStep, 0);

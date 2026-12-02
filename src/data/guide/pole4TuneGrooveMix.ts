@@ -7,8 +7,8 @@ export const POLE_4_TUNE_GROOVE_MIX: GuidePoleDef = {
   num: '04',
   titleFr: 'Accorder, Balanço & Mixer',
   titlePt: 'Afinar, Balanço & Mixar',
-  subtitleFr: 'Régler la lutherie des peaux 48 kHz, sculpter le Balanço micro-temporel, mixer en Bus et calibrer le Bluetooth.',
-  subtitlePt: 'Ajustar a lutheria das peles em 48 kHz, moldar o Balanço microtemporal, mixar em Bus e calibrar o Bluetooth.',
+  subtitleFr: 'Régler la lutherie des peaux 48 kHz, sculpter le Balanço, mixer en Bus ou aux faders MIDI et calibrer le Bluetooth.',
+  subtitlePt: 'Ajustar a lutheria das peles em 48 kHz, moldar o Balanço, mixar em Bus ou com faders MIDI e calibrar o Bluetooth.',
   cards: [
     {
       id: 'p4-1',
