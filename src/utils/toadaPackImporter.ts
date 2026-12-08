@@ -10,7 +10,13 @@ import { useAudioStore } from '../stores/useAudioStore';
 import { saveVocalRecording } from '../db';
 import { buildToadaConductorSlots, deployToadaCycle } from './toadaArrangement';
 import { convertToadaPattern, isStepActive } from './toadaPatternConverter';
-import { isBlankPattern, getOrCreateTrack, resolveImportedT1OffsetSec } from './vocal/toadaImportHelpers';
+import {
+  isBlankPattern,
+  getOrCreateTrack,
+  resolveImportedT1OffsetSec,
+  resolveToadaPackHeaderMeta,
+  buildImportedToadaMetadata,
+} from './vocal/toadaImportHelpers';
 import { base64ToBlob, fetchAndDecodeAudioUrl, type DecodedUrlAudio } from './vocal/toadaVariantImporter';
 import { prewarmProjectVocalDspBuffers } from '../audio/vocalDsp/vocalDspPrewarmer';
 import type { Pattern, VocalClipMeta } from '../types/store.types';
@@ -39,11 +45,8 @@ export async function importToadaPackIntoSequencer(
   const patIdMap = new Map<string, number>(), convertedPats: Array<{ pat: Pattern; role: 'puxador' | 'coro'; origId: string }> = [];
   const urlCache = new Map<string, DecodedUrlAudio>(), baseId = Date.now() + 10000;
 
-  const packBpm = Number(pack.project?.bpm || pack.bpm || store.bpm || 88);
-  const packIgnoreMelodyPitch = Boolean(pack.ignoreMelodyPitch ?? pack.project?.ignoreMelodyPitch ?? (pack.sequenciadorExportMode === 'rhythm_only'));
-  const packTranspositionSt = Number(pack.transpositionSemitones ?? pack.project?.transpositionSemitones ?? 0);
-  const sungKey = pack.sungKey || pack.project?.sungKey || pack.toadaMeta?.tonaliteChanteeOrigine;
-  const troupeKey = pack.troupeKey || pack.project?.troupeKey || pack.toadaMeta?.tonaliteDefaut;
+  const header = resolveToadaPackHeaderMeta(pack, store.bpm);
+  const { packBpm, packIgnoreMelodyPitch, packTranspositionSt, totalTranspositionSt, sungKey, troupeKey } = header;
 
   for (let i = 0; i < pack.patterns.length; i++) {
     const p = pack.patterns[i], role: 'puxador' | 'coro' = p.role === 'coro' ? 'coro' : 'puxador', numId = baseId + i * 1000;
@@ -113,14 +116,9 @@ export async function importToadaPackIntoSequencer(
 
   store.setTracks(nextTracks);
   if (packBpm && !options.preserveMasterBpm) { store.setGlobalBpm(packBpm); store.setBpm(packBpm); }
-  store.setVocalTransposeSteps(packTranspositionSt);
-  prewarmProjectVocalDspBuffers(packBpm, packTranspositionSt, true);
-  store.setMetadata({
-    ...store.metadata, toada: pack.project?.title || pack.title || store.metadata.toada, toadaPackId: pack.id || pack.project?.id,
-    ignoreMelodyPitch: packIgnoreMelodyPitch, sequenciadorExportMode: packIgnoreMelodyPitch ? 'rhythm_only' : 'with_notes',
-    sungKey, troupeKey, sungScaleMode: pack.sungScaleMode,
-    packTranspositionSemitones: packTranspositionSt, transpositionSemitones: packTranspositionSt,
-  });
+  store.setMetadata(buildImportedToadaMetadata(store.metadata, pack, header));
+  store.setVocalTransposeSteps(totalTranspositionSt, { silentRestore: true });
+  prewarmProjectVocalDspBuffers(packBpm, totalTranspositionSt, true);
   useAudioStore.getState().setVocalMode('voice');
 
   const deployed = options.deployStartMeasureIdx !== null && options.deployStartMeasureIdx !== undefined;

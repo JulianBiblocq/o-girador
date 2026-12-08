@@ -4,6 +4,7 @@ import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { storage, db } from '../../firebase/config';
 import { telemetryService } from '../../services/telemetryService';
 import { normalizeAudioBuffer, audioBufferToWav } from '../../utils/audioBufferUtils';
+import { resolveOfficialPresetBpm } from '../../utils/resolveOfficialPresetBpm';
 import { PresetTimingCalculation } from './cloudPresetTimingCalculator';
 
 export async function normalizeAndUploadPresetAudio(
@@ -73,7 +74,7 @@ export async function normalizeAndUploadPresetAudio(
       const documentId = `${timing.safeTenantId}_${cleanPresetId}`;
       const audioMasterRef = doc(db, 'audio_masters', documentId);
       const titre = presetData.metadata?.toada || presetData.name || 'Morceau sans titre';
-      const bpmPrincipal = timing.measureBpmsAbsolus.length > 0 ? timing.measureBpmsAbsolus[0] : (presetData.bpm || baseBpm || 120);
+      const bpmPrincipal = resolveOfficialPresetBpm(presetData, timing.measureBpmsAbsolus[0] || baseBpm || 120);
 
       const payloadDanse: any = {
         id: presetId,

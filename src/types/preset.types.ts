@@ -47,6 +47,8 @@ export interface PresetMetadata {
   vocalPreset?: string;
   morceauId?: string;
   toadaPackId?: string;
+  toadaDocId?: string;
+  officialBpm?: number;
   ignoreMelodyPitch?: boolean;
   sequenciadorExportMode?: 'rhythm_only' | 'with_notes';
   sungKey?: string;

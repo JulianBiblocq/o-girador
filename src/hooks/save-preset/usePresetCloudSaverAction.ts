@@ -10,6 +10,8 @@ import { isMestreOrAdminProfile } from '../../utils/presetPermissions';
 import { evaluateCloudPresetSave, resolveUserAccessPolicy } from '../../utils/userAccessPolicy';
 import { applyGateDecisionToModals } from '../../utils/cloudWriteGuard';
 import { collectPendingVocalUploads } from '../../services/cloud-presets/vocalRecordingsUploader';
+import { syncPresetMasterToToadaCloud } from '../../services/cloud-presets/presetToadaMasterSync';
+import { resolveOfficialPresetBpm } from '../../utils/resolveOfficialPresetBpm';
 import { resolveSavePresetTarget } from './resolveSavePresetTarget';
 import type { ExecuteSaveParams } from './usePresetCloudSaverTypes';
 
@@ -103,9 +105,32 @@ export async function executeSavePresetToCloud({
     } catch (e) { console.warn('Audio cloud bounce non-bloquant:', e); }
   }
 
+  const officialBpm = resolveOfficialPresetBpm(finalPresetData);
+  const canPropagateMaster = Boolean(
+    requestedVisibility !== 'private' &&
+    (policy.isSuperAdmin || isMestreOrAdminProfile(userProfile, isAdmin) || canWrite)
+  );
+  const masterSync = await syncPresetMasterToToadaCloud({
+    presetId,
+    presetData: finalPresetData,
+    isDraft: finalDraft,
+    canPropagateMaster,
+  });
+
   setStage?.(100, 'Terminé !', 'Concluído!');
   setActiveCloudPresetId(presetId);
-  const newMeta = { nacao: '', compositor: '', ritmo: '', rhythmSignals: [], ...finalPresetData.metadata, toada: presetName, morceauId: presetId };
+  const newMeta = {
+    nacao: '',
+    compositor: '',
+    ritmo: '',
+    rhythmSignals: [],
+    ...finalPresetData.metadata,
+    toada: presetName,
+    morceauId: presetId,
+    officialBpm: masterSync.officialBpm ?? officialBpm,
+    ...(masterSync.resolvedDocId ? { toadaDocId: masterSync.resolvedDocId } : {}),
+    ...(masterSync.troupeKey ? { troupeKey: masterSync.troupeKey } : {}),
+  };
   useSequencerStore.getState().setMetadata(newMeta);
   if (sequencer.setMetadata) sequencer.setMetadata(newMeta);
   queryClient.invalidateQueries({ queryKey: ['cloudPresets'] });

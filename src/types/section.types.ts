@@ -112,4 +112,10 @@ export interface CloudPreset {
   isShowcase?: boolean;
   updatedAt?: number | null;
   alfaiaEquipment?: AlfaiaEquipmentMetadata | null;
+  bpm?: number;
+  toadaPackId?: string;
+  toadaDocId?: string;
+  sungKey?: string;
+  troupeKey?: string;
+  transpositionSemitones?: number;
 }

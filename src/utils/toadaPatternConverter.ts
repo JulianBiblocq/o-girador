@@ -124,7 +124,7 @@ export function convertToadaPattern(
     tailLyrics: fullMain.lyrics.slice(stepsCount, stepsCount + 4),
     measureAssignments: Array(totalMeasures).fill(false), vocalMode: hasAudio ? 'micro' : 'synth',
     vocalClip: clipMeta, vocalBpmSync: true, vocalBaseBpm: effectiveBpm, hasVocalAudio: hasAudio,
-    ignoreMelodyPitch, hasTailBeat, packTranspositionSemitones: Number(p.transpositionSemitones ?? 0),
+    ignoreMelodyPitch, hasTailBeat, packTranspositionSemitones: Number(p.transpositionSemitones ?? clipMeta?.packTranspositionSemitones ?? 0),
     preRollActiveSteps: pre.activeSteps, preRollNotes: pre.notes, preRollLyrics: pre.lyrics,
     preRollVolumes: pre.volumes, preRollDecays: pre.decays, hasAnacrusis,
   };

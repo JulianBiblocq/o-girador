@@ -34,6 +34,55 @@ export function getOrCreateTrack(tracks: TrackGroup[], role: 'puxador' | 'coro')
   };
 }
 
+export function resolveToadaPackHeaderMeta(pack: any, fallbackBpm: number) {
+  const packBpm = Number(pack.project?.bpm || pack.bpm || fallbackBpm || 88);
+  const packIgnoreMelodyPitch = Boolean(
+    pack.ignoreMelodyPitch ?? pack.project?.ignoreMelodyPitch ?? (pack.sequenciadorExportMode === 'rhythm_only')
+  );
+  const bakedPatternSt = pack.patterns?.find((p: any) => p?.transpositionSemitones !== undefined)?.transpositionSemitones;
+  const packTranspositionSt = Number(
+    pack.packTranspositionSemitones ??
+      pack.project?.packTranspositionSemitones ??
+      bakedPatternSt ??
+      pack.transpositionSemitones ??
+      pack.project?.transpositionSemitones ??
+      0
+  );
+  const totalTranspositionSt = Number(
+    pack.transpositionSemitones ?? pack.project?.transpositionSemitones ?? packTranspositionSt
+  );
+  return {
+    packBpm,
+    packIgnoreMelodyPitch,
+    packTranspositionSt,
+    totalTranspositionSt,
+    toadaDocId: pack.documentId || pack.toadaMeta?.id || undefined,
+    sungKey: pack.sungKey || pack.project?.sungKey || pack.toadaMeta?.tonaliteChanteeOrigine,
+    troupeKey: pack.troupeKey || pack.project?.troupeKey || pack.toadaMeta?.tonaliteDefaut,
+  };
+}
+
+export function buildImportedToadaMetadata(
+  currentMeta: any,
+  pack: any,
+  header: ReturnType<typeof resolveToadaPackHeaderMeta>
+) {
+  return {
+    ...currentMeta,
+    toada: pack.project?.title || pack.title || currentMeta.toada,
+    toadaPackId: pack.id || pack.project?.id,
+    toadaDocId: header.toadaDocId,
+    ignoreMelodyPitch: header.packIgnoreMelodyPitch,
+    sequenciadorExportMode: header.packIgnoreMelodyPitch ? 'rhythm_only' : 'with_notes',
+    sungKey: header.sungKey,
+    troupeKey: header.troupeKey,
+    sungScaleMode: pack.sungScaleMode,
+    packTranspositionSemitones: header.packTranspositionSt,
+    transpositionSemitones: header.totalTranspositionSt,
+    vocalTransposeSteps: header.totalTranspositionSt,
+  };
+}
+
 export function resolveImportedT1OffsetSec(
   p: any,
   variant: any,

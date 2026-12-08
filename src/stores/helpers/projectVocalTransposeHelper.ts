@@ -1,7 +1,7 @@
 import * as Tone from 'tone';
 import type { SequencerStore } from '../types/sequencerStoreTypes';
 import { transposePatternNotesState } from './patternTransposeHelper';
-import { computeTransposedTroupeKey, syncCloudToadaTransposition } from '../../services/cloudToadas';
+import { computeTransposedTroupeKey } from '../../services/cloudToadas';
 import { prewarmProjectVocalDspBuffers } from '../../audio/vocalDsp/vocalDspPrewarmer';
 
 type SetFn = (partial: Partial<SequencerStore> | ((state: SequencerStore) => Partial<SequencerStore>)) => void;
@@ -22,7 +22,6 @@ export function applyVocalTransposeStepsState(
   });
   if (options?.silentRestore) return;
   prewarmProjectVocalDspBuffers(undefined, nextSteps);
-  if (meta?.toadaPackId) void syncCloudToadaTransposition(meta.toadaPackId, nextSteps, meta.sungKey);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('force-autosave'));
 }
 
@@ -52,7 +51,6 @@ export function applyTransposePatternNotesState(
     metadata: meta ? { ...meta, vocalTransposeSteps: nextSteps, transpositionSemitones: nextSteps, troupeKey } : meta,
   });
   prewarmProjectVocalDspBuffers(undefined, nextSteps);
-  if (meta?.toadaPackId) void syncCloudToadaTransposition(meta.toadaPackId, nextSteps, meta.sungKey);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('force-autosave'));
     if (noteToPreview) window.dispatchEvent(new CustomEvent('audio-preview-voice-note', { detail: noteToPreview }));

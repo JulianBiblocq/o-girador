@@ -9,12 +9,10 @@ import { useSequencerStore } from '../../stores/useSequencerStore';
 import { uploadPendingVocalRecordings } from './vocalRecordingsUploader';
 import { findExistingPresetId } from './existingPresetMatcher';
 import { setActiveCloudPresetId } from '../../utils/cloudPresetState';
-import { VOCAL_GRAMMAR_VERSION } from '../../utils/vocalGrammarV2';
-import { resolvePresetAlfaiaEquipment } from '../../utils/alfaiaEquipmentResolver';
-import { sanitizeVocalTransposeSteps } from '../../contexts/audio/presetSerializationHelpers';
 import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayloadBuilder';
 import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../../utils/presetPermissions';
 import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { buildPresetTopLevelFields, preparePresetForCloudSave } from './presetTopLevelFieldsBuilder';
 
 export interface SavePresetCloudOptions {
   isShowcase?: boolean;
@@ -38,17 +36,7 @@ export async function savePresetToCloud(
   );
   const effectiveOwnerId = (!isMestre && currentAuthUid) ? currentAuthUid : (ownerId || currentAuthUid || '');
 
-  const presetToSave = JSON.parse(JSON.stringify(presetData));
-  const alfaiaEquipment = resolvePresetAlfaiaEquipment(presetToSave) ?? null;
-  if (wasForeignTargetReset && presetToSave.metadata) delete presetToSave.metadata.morceauId;
-  const safeTranspose = sanitizeVocalTransposeSteps(
-    presetToSave.vocalTransposeSteps ?? presetToSave.metadata?.vocalTransposeSteps ?? presetToSave.metadata?.transpositionSemitones, 0
-  );
-  presetToSave.vocalTransposeSteps = safeTranspose;
-  presetToSave.metadata = {
-    ...(presetToSave.metadata || {}), vocalGrammarVersion: VOCAL_GRAMMAR_VERSION, alfaiaEquipment,
-    vocalTransposeSteps: safeTranspose, transpositionSemitones: safeTranspose,
-  };
+  const { presetToSave, alfaiaEquipment } = preparePresetForCloudSave(presetData, wasForeignTargetReset);
   markAutosaveBaselineClean();
   const updatedMap = options?.skipVocalUpload
     ? new Map()
@@ -91,6 +79,9 @@ export async function savePresetToCloud(
 
   const defaultVis = effectiveGroupId && (isMestre || canWriteSequenciador) ? 'mestre_group' : 'private';
   const effectiveVisibility = isShowcase ? 'admin_global' : (visibility || defaultVis);
+  const finalPresetId = wasForeignTargetReset
+    ? null
+    : (resolvedTargetId || (effectiveOwnerId ? await findExistingPresetId(name, effectiveOwnerId, effectiveGroupId) : null));
   const docData: any = {
     name: name || 'Preset Sans Nom',
     data: dataString,
@@ -101,6 +92,7 @@ export async function savePresetToCloud(
     groupId: effectiveGroupId || null,
     alfaiaEquipment,
     updatedAt: Date.now(),
+    ...buildPresetTopLevelFields(presetToSave, { isMergeUpdate: Boolean(finalPresetId) }),
   };
   if (audioUrl !== undefined) docData.audioUrl = audioUrl;
   if (isShowcase) {
@@ -110,10 +102,6 @@ export async function savePresetToCloud(
     if (options?.isShowcase === false) docData.isShowcase = false;
     if (isDraft !== undefined) docData.isDraft = isDraft;
   }
-
-  const finalPresetId = wasForeignTargetReset
-    ? null
-    : (resolvedTargetId || (effectiveOwnerId ? await findExistingPresetId(name, effectiveOwnerId, effectiveGroupId) : null));
 
   if (finalPresetId) {
     await setDoc(doc(db, CLOUD_PRESETS_COLLECTION, finalPresetId), docData, { merge: true });
