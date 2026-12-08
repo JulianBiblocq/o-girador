@@ -5,6 +5,8 @@ import { instrumentsConfig } from '../data';
 import { getPasteDisabledReason } from '../utils/patternPasteNormalizer';
 import { TimelinePatternMiniCard } from './timeline/TimelinePatternMiniCard';
 import { resolveActivePatternForCell, cloneAndIsolatePatternOnMeasure } from '../utils/timelinePatternResolver';
+import { resolveToadaCandidatesForPlacement } from '../utils/toadaArrangement';
+import { evaluateVocalTempoCompatibility, formatVocalTempoMismatchTooltip, resolveEffectiveMeasureBpm } from '../utils/vocal/vocalTempoCompatibility';
 import { TimelineContextMenuHeader } from './timeline/TimelineContextMenuHeader';
 import { TimelineContextMenuItems } from './timeline/TimelineContextMenuItems';
 
@@ -27,6 +29,9 @@ export const TimelineContextMenu: React.FC = () => {
   const clipboard = useSequencerStore((s) => s.timelineClipboard);
   const toadaSlots = useSequencerStore((s) => s.toadaConductorSlots);
   const deployToada = useSequencerStore((s) => s.deployToadaCycleAtMeasure);
+  const bpm = useSequencerStore((s) => s.bpm);
+  const measureBpms = useSequencerStore((s) => s.measureBpms);
+  const officialBpm = useSequencerStore((s) => s.metadata?.officialBpm);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const [coords, setCoords] = useState<{ x: number; y: number } | null>(null);
@@ -59,9 +64,60 @@ export const TimelineContextMenu: React.FC = () => {
   const canPaste = canPasteTimelineClipboard(tracks, clipboard, menuData.trackId);
   const pasteDisabledReason = getPasteDisabledReason(hasClipEntries, canPaste, lang, clipboard?.entries?.[0]?.sourceInstId, inst?.id);
 
+  const notifyToadaDeploy = (res: ReturnType<typeof deployToada>, isPartial: boolean) => {
+    const mNum = menuData.measureIdx + 1;
+    let msg: string;
+    if (res.deployedSlotsCount === 0 && res.stoppedAtTempoBoundary && res.stoppedMeasureIdx !== null) {
+      msg = lang === 'fr'
+        ? `Insertion bloquée en M${res.stoppedMeasureIdx + 1} (écart de tempo > 30 %)`
+        : `Inserção bloqueada em M${res.stoppedMeasureIdx + 1} (diferença de tempo > 30 %)`;
+    } else if (res.stoppedAtTempoBoundary && res.stoppedMeasureIdx !== null) {
+      msg = lang === 'fr'
+        ? `Toada insérée dès M${mNum} — arrêt avant M${res.stoppedMeasureIdx + 1} (tempo > 30 %)`
+        : `Toada inserida a partir de M${mNum} — parada antes de M${res.stoppedMeasureIdx + 1} (tempo > 30 %)`;
+    } else if (isPartial) {
+      msg = lang === 'fr'
+        ? `Suite de la Toada insérée dès M${mNum}`
+        : `Restante da Toada inserido a partir de M${mNum}`;
+    } else {
+      msg = lang === 'fr'
+        ? `Tour complet de Toada inséré dès M${mNum}`
+        : `Volta completa da Toada inserida a partir de M${mNum}`;
+    }
+    window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: res.deployedSlotsCount > 0 ? 'success' : 'error', message: msg } }));
+  };
+
+  const storeSnap = useSequencerStore.getState();
+  let continuationCandidate = !hasMulti && isToada && activePattern && toadaSlots?.length
+    ? resolveToadaCandidatesForPlacement(storeSnap, menuData.trackId, activePattern.id, menuData.measureIdx)
+    : null;
+  if (!continuationCandidate && !hasMulti && targetTrack && isToadaBus(targetTrack) && toadaSlots?.length) {
+    const coroTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
+    const coroPat = coroTrack?.patterns?.find((p) => Boolean(p.measureAssignments?.[menuData.measureIdx]));
+    if (coroPat) {
+      continuationCandidate = resolveToadaCandidatesForPlacement(storeSnap, menuData.trackId, coroPat.id, menuData.measureIdx);
+    }
+  }
+
+  const effMeasureBpm = resolveEffectiveMeasureBpm(menuData.measureIdx, measureBpms, bpm);
+  const activeTempoCompat = isToada && activePattern
+    ? evaluateVocalTempoCompatibility(activePattern, effMeasureBpm, officialBpm)
+    : null;
+  const tempoWarningText = activeTempoCompat?.isIncompatible && activeTempoCompat.patternRefBpm !== null
+    ? formatVocalTempoMismatchTooltip(activeTempoCompat.patternRefBpm, activeTempoCompat.effectiveMeasureBpm, lang)
+    : null;
+
   const handleDeployToada = () => {
-    deployToada(menuData.measureIdx); closeMenu();
-    window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'success', message: lang === 'fr' ? `Tour de Toada déroulé dès M${menuData.measureIdx + 1}` : `Toada desenrolada a partir de M${menuData.measureIdx + 1}` } }));
+    const res = deployToada(menuData.measureIdx, 0);
+    closeMenu();
+    notifyToadaDeploy(res, false);
+  };
+
+  const handleDeployToadaContinuation = () => {
+    if (!continuationCandidate) return;
+    const res = deployToada(menuData.measureIdx, continuationCandidate.selectedSlotIdx);
+    closeMenu();
+    notifyToadaDeploy(res, true);
   };
 
   const handleMakeUniqueAndEdit = () => {
@@ -87,17 +143,31 @@ export const TimelineContextMenu: React.FC = () => {
           <div className="my-1 border-b border-[var(--cordel-ink-dark)]/30" />
         </>
       )}
+      {tempoWarningText && (
+        <div className="mb-1 px-2 py-1 border border-[var(--cordel-ink-dark)] bg-[var(--vu-level-warn)]/20 text-[10px] font-sans font-bold flex items-center gap-1.5 text-[var(--cordel-ink-dark)]">
+          <svg viewBox="0 0 16 16" className="w-3.5 h-3.5 shrink-0 text-[var(--vu-level-warn)]" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M8 2L14.5 13.5H1.5L8 2Z" />
+            <line x1="8" y1="6.2" x2="8" y2="9.8" />
+            <circle cx="8" cy="11.7" r="0.6" fill="currentColor" />
+          </svg>
+          <span className="leading-tight">{tempoWarningText}</span>
+        </div>
+      )}
       <TimelineContextMenuItems
         hasMultiSelect={hasMulti} selectedCellsCount={selectedCells.length} timelineClipboard={clipboard}
         canPaste={canPaste} pasteDisabledReason={pasteDisabledReason}
-        showToadaDeploy={!hasMulti && isToada && Boolean(toadaSlots?.length)} measureIdx={menuData.measureIdx}
+        showToadaDeploy={!hasMulti && isToada && Boolean(toadaSlots?.length)}
+        showToadaContinuation={Boolean(continuationCandidate)}
+        measureIdx={menuData.measureIdx}
         isOverridden={isOverridden} lang={lang}
         onCopy={() => { if (!hasMulti) useSequencerStore.getState().setActiveTimelineCell({ trackId: menuData.trackId, measureIdx: menuData.measureIdx }); copyTimelineSelection(); closeMenu(); }}
         onCut={() => { if (!hasMulti) useSequencerStore.getState().setActiveTimelineCell({ trackId: menuData.trackId, measureIdx: menuData.measureIdx }); cutTimelineSelection(); closeMenu(); }}
         onPaste={() => { if (!canPaste) return; useSequencerStore.getState().setActiveTimelineCell({ trackId: menuData.trackId, measureIdx: menuData.measureIdx }); pasteTimelineClipboard(); closeMenu(); }}
         onDuplicate={() => { if (hasMulti) duplicateSelectedCells(); else { duplicate(menuData.trackId, menuData.measureIdx, menuData.measureIdx + 1); useSequencerStore.getState().setActiveTimelineCell({ trackId: menuData.trackId, measureIdx: menuData.measureIdx + 1 }); } closeMenu(); }}
         onRepeat={(count) => { repeat(menuData.trackId, menuData.measureIdx, count); closeMenu(); }}
-        onDeployToada={handleDeployToada} onResetToMaster={() => { assign(menuData.trackId, undefined, menuData.measureIdx); closeMenu(); }}
+        onDeployToada={handleDeployToada}
+        onDeployToadaContinuation={handleDeployToadaContinuation}
+        onResetToMaster={() => { assign(menuData.trackId, undefined, menuData.measureIdx); closeMenu(); }}
         onClear={() => { deleteSelected(); closeMenu(); }}
       />
     </div>,

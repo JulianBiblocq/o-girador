@@ -8,6 +8,7 @@ import { getCloudSectionData } from '../cloudSections';
 import { getCloudPattern } from '../cloudPatterns';
 import { fetchCloudToadaById } from '../services/cloudToadas';
 import { importToadaPackIntoSequencer } from '../utils/toadaPackImporter';
+import { hasWrittenMusicalContent } from '../utils/vocal/toadaImportHelpers';
 import { getAutosave } from '../db';
 import { wasUnsavedSessionRestored } from './app-audio/autosavePayloadBuilder';
 
@@ -44,10 +45,25 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
         if (loadToadaId) {
           const toadaPack = await fetchCloudToadaById(loadToadaId);
           if (toadaPack) {
-            await importToadaPackIntoSequencer(null, { pack: toadaPack, deployStartMeasureIdx: 0 });
+            const storeSnap = useSequencerStore.getState();
+            const hasContent = hasWrittenMusicalContent(storeSnap.tracks);
+            const lang = storeSnap.lang || 'fr';
+            await importToadaPackIntoSequencer(null, {
+              pack: toadaPack,
+              deployStartMeasureIdx: hasContent ? null : 0,
+              preserveMasterBpm: hasContent,
+              suppressToast: true,
+            });
             cleanUrlParams(['loadToadaId']);
             const name = toadaPack.project?.title || toadaPack.metadata?.title || 'Toada';
-            notifyToast('success', `Toada ${name} importée et déroulée dès M1`);
+            const toastMsg = hasContent
+              ? (lang === 'fr'
+                ? `Toada ${name} importée dans la banque Toada (grille et BPM préservés)`
+                : `Toada ${name} importada no banco Toada (grade e BPM preservados)`)
+              : (lang === 'fr'
+                ? `Toada ${name} importée et déroulée dès M1`
+                : `Toada ${name} importada e posicionada a partir de M1`);
+            notifyToast('success', toastMsg);
           } else {
             cleanUrlParams(['loadToadaId']);
             notifyToast('error', 'Toada Cloud introuvable');

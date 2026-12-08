@@ -4,12 +4,58 @@
  */
 import { instrumentsConfig } from '../../data';
 import type { TrackGroup, Pattern } from '../../types/store.types';
+import { ensureToadaBusAndVocalTracks } from './ensureToadaBusHelper';
+
+export { ensureToadaBusAndVocalTracks };
+
+function isWrittenStepValue(step: unknown): boolean {
+  if (Array.isArray(step)) {
+    return step.some((sub) => isWrittenStepValue(sub));
+  }
+  if (step === 0 || step === '0' || step === '𝄽' || step === '' || step === null || step === undefined) {
+    return false;
+  }
+  return Boolean(step);
+}
+
+function hasAssignedMeasure(measureAssignments: unknown): boolean {
+  if (Array.isArray(measureAssignments)) {
+    return measureAssignments.some(Boolean);
+  }
+  if (measureAssignments && typeof measureAssignments === 'object') {
+    return Object.values(measureAssignments as Record<string, unknown>).some(Boolean);
+  }
+  return false;
+}
 
 export function isBlankPattern(p?: Pattern): boolean {
   if (!p) return true;
-  const hasNotes = p.notes?.some((n) => n && n !== '' && n !== '───');
-  const hasActive = p.activeSteps?.some((s) => s && s !== 0 && s !== '───');
-  return !hasNotes && !hasActive && !p.vocalClip && p.vocalMode !== 'micro';
+  const hasNotes = p.notes?.some((n) => n && n !== '' && n !== '───' && n !== '0' && n !== '𝄽');
+  const hasActive = p.activeSteps?.some(isWrittenStepValue);
+  const hasPreRoll = p.preRollActiveSteps?.some(isWrittenStepValue);
+  const hasAudio = Boolean(
+    p.hasVocalAudio ||
+      p.vocalAudioUrl ||
+      p.vocalClip ||
+      p.vocalMode === 'micro' ||
+      p.vocalMode === 'recorded' ||
+      p.vocalMode === 'audio'
+  );
+  return !hasNotes && !hasActive && !hasPreRoll && !hasAudio;
+}
+
+/**
+ * Indique si le morceau actif comporte déjà du contenu musical écrit
+ * (assignations de mesures actives avec pas ou audio vocal sur au moins une piste).
+ */
+export function hasWrittenMusicalContent(tracks: readonly TrackGroup[]): boolean {
+  if (!Array.isArray(tracks) || tracks.length === 0) return false;
+  return tracks.some((track) => {
+    if (!track || track.isBusFolder || track.isLinkFolder) return false;
+    return (track.patterns || []).some(
+      (pat) => hasAssignedMeasure(pat?.measureAssignments) && !isBlankPattern(pat)
+    );
+  });
 }
 
 export function getOrCreateTrack(tracks: TrackGroup[], role: 'puxador' | 'coro'): TrackGroup {

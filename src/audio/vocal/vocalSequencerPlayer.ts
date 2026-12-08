@@ -13,7 +13,7 @@ import { faderPositionToGain } from '../../utils/audioMath';
 import { resolveVocalPlaybackBuffer } from '../../utils/vocal/vocalPlaybackHelper';
 import { resolveVocalOutputNode } from './vocalOutputNode';
 import { VocalPlayerPool } from './vocalPlayerPool';
-import { VocalTimingCalculator } from './vocalTimingCalculator';
+import { computeLateStartCompensatedSchedule, VocalTimingCalculator } from './vocalTimingCalculator';
 
 export class VocalSequencerPlayer {
   public static async playPreview(
@@ -101,19 +101,28 @@ export class VocalSequencerPlayer {
     const baseGainLinear = faderPositionToGain(trackVolPct);
     const trimStart = Math.max(0, effectiveTrimStart);
     const trimEnd = effectiveTrimEnd > trimStart && effectiveTrimEnd <= activeAudioBuffer.duration ? effectiveTrimEnd : activeAudioBuffer.duration;
-    const playDuration = Math.max(0.05, trimEnd - trimStart);
+    const effectiveT1 = clip?.t1OffsetSec !== undefined ? effectiveT1Offset : (trimStart - timing.triggerOffsetSec);
 
-    if (when >= 0) {
-      mainGain.gain.setValueAtTime(baseGainLinear, when);
-      mainPlayer.start(when, trimStart, playDuration);
-    } else {
-      const skipSec = Math.abs(when);
-      const internalOffset = Math.min(trimStart + skipSec, Math.max(trimStart, trimEnd - 0.05));
-      const remainingDuration = Math.max(0, trimEnd - internalOffset);
-      if (remainingDuration <= 0) return null;
-      mainGain.gain.setValueAtTime(baseGainLinear, 0);
-      mainPlayer.start(0, internalOffset, remainingDuration);
-    }
+    let minScheduleTime = 0;
+    try {
+      const now = Tone.now();
+      if (typeof now === 'number' && Number.isFinite(now) && now > 0) minScheduleTime = now;
+    } catch (_) {}
+
+    const compensated = computeLateStartCompensatedSchedule({
+      targetMeasureT1Time: slotMeasureT1Time,
+      trimStartSec: trimStart,
+      trimEndSec: trimEnd,
+      t1OffsetSec: effectiveT1,
+      playbackRate: 1.0,
+      nudgeMs: timing.nudgeMs,
+      balancoOffsetSec: timing.balancoOffset,
+      minScheduleTime,
+    });
+    if (!compensated.playable) return null;
+
+    mainGain.gain.setValueAtTime(baseGainLinear, compensated.when);
+    mainPlayer.start(compensated.when, compensated.internalTrimStart, compensated.playDuration);
 
     mainPlayer.onstop = typeof onStop === 'function' ? () => { try { onStop(); } catch (_) {} } : () => {};
 

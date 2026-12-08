@@ -2,13 +2,13 @@ import { SlaveFocusContext } from '../../../utils/slaveStepOpacityResolver';
 import { TimelineCanvasTheme, withHexAlpha } from './timelineCanvasThemeCache';
 import { TimelineMeasureHeaderBadgeBounds, computeMeasureHeaderBadgeBounds, resolveMeasureBeatSteps } from './timelineCanvasTypes';
 import { drawDetailedPercussionSteps, drawSilentHatchBlock } from './timelineCanvasStepDrawer';
-import { drawDetailedVoiceSteps, drawToadaCellBlock } from './timelineCanvasVoiceDrawer';
+import { drawDetailedVoiceSteps, drawToadaCellBlock, drawVocalTempoMismatchBadge } from './timelineCanvasVoiceDrawer';
 
 export { computeMeasureHeaderBadgeBounds };
 
 function drawHeaderBadgeAndVarBtn(
   ctx: CanvasRenderingContext2D, bounds: TimelineMeasureHeaderBadgeBounds,
-  toadaVocalBadges: { pPtnName?: string; cPtnName?: string } | undefined,
+  isToada: boolean, toadaVocalBadges: { pPtnName?: string; cPtnName?: string } | undefined,
   relativeIdx: number, spanMeasures: number, activePatternName: string | null,
   isSelectedCell: boolean, hasChildOverrides: boolean, measureAllowVariations: boolean,
   lang: string, theme: TimelineCanvasTheme
@@ -31,6 +31,22 @@ function drawHeaderBadgeAndVarBtn(
     };
     if (toadaVocalBadges.pPtnName) drawPill('P', toadaVocalBadges.pPtnName, theme.accentCrimson, theme.puxText);
     if (toadaVocalBadges.cPtnName && cx < badgeX + badgeW) drawPill('C', toadaVocalBadges.cPtnName, theme.coroTeal, theme.coroText);
+  } else if (isToada) {
+    ctx.fillStyle = withHexAlpha(theme.cordelBg, isSelectedCell ? 'ff' : 'cc');
+    ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+    ctx.strokeStyle = isSelectedCell ? theme.accentCrimson : withHexAlpha(theme.cordelBorder, '4d');
+    ctx.lineWidth = isSelectedCell ? 1.5 : 1;
+    ctx.strokeRect(badgeX + 0.5, badgeY + 0.5, badgeW - 1, badgeH - 1);
+    const cx = badgeX + badgeW / 2;
+    const cy = badgeY + badgeH / 2;
+    ctx.strokeStyle = theme.cordelText;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy);
+    ctx.lineTo(cx + 4, cy);
+    ctx.moveTo(cx, cy - 4);
+    ctx.lineTo(cx, cy + 4);
+    ctx.stroke();
   } else {
     ctx.fillStyle = withHexAlpha(theme.cordelBg, isSelectedCell ? 'ff' : 'd9'); ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
     ctx.strokeStyle = isSelectedCell ? theme.accentCrimson : withHexAlpha(theme.cordelBorder, relativeIdx > 0 ? '66' : '38');
@@ -67,6 +83,7 @@ export function drawTimelineTrackMeasureCell(params: {
   parentBusTrackId?: number; masterTrackId?: number; slaveTrackIds?: number[]; hasChildOverrides: boolean;
   instId: string; instType: string; instMixerBg: string; instColors: Record<string, string>;
   activePatternName: string | null; sliceSteps?: any[]; variationsCount: number; measureAllowVariations: boolean;
+  hasTempoMismatch?: boolean;
   currentTrack: any; tracks: any[]; isLeftHanded: boolean; isEcoMode: boolean; lang: string;
   measureTimeSigs?: Record<number, string>; timeSig?: string; focusCtx?: SlaveFocusContext;
   theme: TimelineCanvasTheme;
@@ -124,7 +141,10 @@ export function drawTimelineTrackMeasureCell(params: {
       else drawDetailedPercussionSteps({ ...params, defaultBeats, beatRes, stepsInMeasure });
     }
     const badgeBounds = computeMeasureHeaderBadgeBounds({ cellX, cellY, cellW, isMacro: false, isToada: params.isToada, patternId, activePatternName: params.activePatternName, relativeIdx, spanMeasures, toadaVocalBadges: params.toadaVocalBadges, instType: params.instType, instId: params.instId, variationsCount: params.variationsCount, lang: params.lang });
-    drawHeaderBadgeAndVarBtn(ctx, badgeBounds, params.toadaVocalBadges, relativeIdx, spanMeasures, params.activePatternName, params.isSelectedCell, params.hasChildOverrides, params.measureAllowVariations, params.lang, theme);
+    drawHeaderBadgeAndVarBtn(ctx, badgeBounds, params.isToada, params.toadaVocalBadges, relativeIdx, spanMeasures, params.activePatternName, params.isSelectedCell, params.hasChildOverrides, params.measureAllowVariations, params.lang, theme);
+  }
+  if (params.hasTempoMismatch) {
+    drawVocalTempoMismatchBadge(ctx, cellX, cellY, cellW, params.isMacro, theme);
   }
   const is4th = (mIdx + 1) % 4 === 0;
   ctx.fillStyle = is4th ? 'rgba(59, 130, 246, 0.4)' : withHexAlpha(theme.cordelBorder, '33');

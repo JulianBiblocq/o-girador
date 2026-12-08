@@ -116,6 +116,9 @@ export function buildCurrentPresetData(
     globalAutomationBypass: storeState.globalAutomationBypass || { all: false, volume: false, pan: false, reverb: false },
     skinChorusAmount: storeState.skinChorusAmount ?? 0.75,
     rodaBreathingAmount: storeState.rodaBreathingAmount ?? 0.75,
+    ...(Array.isArray(storeState.toadaConductorSlots) && storeState.toadaConductorSlots.length > 0
+      ? { toadaConductorSlots: JSON.parse(JSON.stringify(storeState.toadaConductorSlots)) }
+      : {}),
     audioScaleVersion: CURRENT_AUDIO_SCALE_VERSION,
     lutherieVersion: CURRENT_LUTHERIE_VERSION
   } as Preset;

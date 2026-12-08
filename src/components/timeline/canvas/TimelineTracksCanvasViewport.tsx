@@ -63,6 +63,7 @@ export const TimelineTracksCanvasViewport = React.memo<TimelineTracksCanvasViewp
       totalMeasures: p.totalMeasures, measureWidths: p.measureWidths, measureLeftPositions: p.measureLeftPositions,
       rowLayouts: p.rowLayouts, tracks: st.tracks, tracksMeta: selectTracksMeta(st),
       timeSig: st.timeSig || '4/4', measureTimeSigs: st.measureTimeSigs, songSections: st.songSections,
+      bpm: st.bpm || 88, measureBpms: st.measureBpms, packFallbackBpm: st.metadata?.officialBpm,
       loopStartMeasure: st.loopStartMeasure, loopEndMeasure: st.loopEndMeasure, isLoopRegionActive: st.isLoopRegionActive,
       selectedTimelineCells: st.selectedTimelineCells, activeTimelineCell: st.activeTimelineCell,
       lassoRect: interactions.lassoRectRef.current, isLeftHanded, isEcoMode: st.isEcoMode, isPanningActive: p.isPanningActive, lang: p.lang,

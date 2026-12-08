@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useSequencerStore } from '../stores/useSequencerStore';
+import { useSequencerStore, isToadaBus } from '../stores/useSequencerStore';
 import { instrumentsConfig } from '../data';
 import { checkAndTriggerToadaQuickPrompt } from '../utils/toadaArrangement';
+import { evaluateVocalTempoCompatibility, formatVocalTempoMismatchTooltip, resolveEffectiveMeasureBpm } from '../utils/vocal/vocalTempoCompatibility';
 import { TimelinePatternPickerList } from './timeline/TimelinePatternPickerList';
 import { resolvePatternsListForTrack, resolveActivePatternForCell } from '../utils/timelinePatternResolver';
-import { isSlaveTrack } from '../utils/trackMasterResolver';
 
 export interface TimelinePatternPickerPopoverProps {
   trackId: number; measureIdx: number; anchorRect: DOMRect; triggerRef?: React.RefObject<HTMLElement | null>; onClose: () => void;
@@ -20,10 +20,16 @@ export const TimelinePatternPickerPopover: React.FC<TimelinePatternPickerPopover
   const tracks = useSequencerStore((s) => s.tracks);
   const assign = useSequencerStore((s) => s.handleTimelinePatternAssign);
   const lang = useSequencerStore((s) => s.lang);
+  const bpm = useSequencerStore((s) => s.bpm);
+  const measureBpms = useSequencerStore((s) => s.measureBpms);
+  const officialBpm = useSequencerStore((s) => s.metadata?.officialBpm);
 
   const targetTrack = tracks.find((t) => t.id === trackId);
   const inst = targetTrack ? instrumentsConfig[targetTrack.instrumentIdx] : null;
-  const trackTitle = targetTrack?.customName || inst?.name || (lang === 'fr' ? 'Piste' : 'Faixa');
+  const isToadaMode = Boolean(targetTrack && isToadaBus(targetTrack));
+  const trackTitle = isToadaMode
+    ? 'Toada'
+    : (targetTrack?.customName || inst?.name || (lang === 'fr' ? 'Piste' : 'Faixa'));
   const instColor = inst?.colors?.['D'] || inst?.color || inst?.mixerBg || '#e67e22';
 
   const isSlave = false;
@@ -31,6 +37,39 @@ export const TimelinePatternPickerPopover: React.FC<TimelinePatternPickerPopover
   const resolved = resolveActivePatternForCell(trackId, measureIdx, null, tracks);
   const activePatternId = resolved.activePattern?.id ?? null;
   const isFollowingMaster = false;
+
+  const puxTrack = isToadaMode ? tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador') : null;
+  const coroTrack = isToadaMode ? tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro') : null;
+  const roleByPatternId: Record<string, 'puxador' | 'coro'> = {};
+  const activePatternIds = new Set<string>();
+  if (isToadaMode) {
+    puxTrack?.patterns?.forEach((p) => {
+      roleByPatternId[String(p.id)] = 'puxador';
+      if (p.measureAssignments?.[measureIdx]) activePatternIds.add(String(p.id));
+    });
+    coroTrack?.patterns?.forEach((p) => {
+      roleByPatternId[String(p.id)] = 'coro';
+      if (p.measureAssignments?.[measureIdx]) activePatternIds.add(String(p.id));
+    });
+  } else if (activePatternId !== null) {
+    activePatternIds.add(String(activePatternId));
+  }
+
+  const isVocalContext = isToadaMode || inst?.type === 'voice' || inst?.id === 'puxador' || inst?.id === 'coro';
+  const tempoMismatchByPatternId: Record<string, string> = {};
+  if (isVocalContext) {
+    const effBpm = resolveEffectiveMeasureBpm(measureIdx, measureBpms, bpm);
+    patternsList.forEach((p) => {
+      const compat = evaluateVocalTempoCompatibility(p, effBpm, officialBpm);
+      if (compat.isIncompatible && compat.patternRefBpm !== null) {
+        tempoMismatchByPatternId[String(p.id)] = formatVocalTempoMismatchTooltip(
+          compat.patternRefBpm,
+          compat.effectiveMeasureBpm,
+          lang
+        );
+      }
+    });
+  }
 
   useLayoutEffect(() => {
     if (!popoverRef.current) return;
@@ -97,7 +136,7 @@ export const TimelinePatternPickerPopover: React.FC<TimelinePatternPickerPopover
       ref={popoverRef}
       role="dialog"
       aria-label={trackTitle}
-      className="fixed z-[100] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] border-2 border-[var(--cordel-ink-dark)] shadow-[4px_4px_0px_var(--cordel-ink-dark)] p-1 w-[200px] select-none font-cactus animate-in fade-in zoom-in-95 duration-75"
+      className={`fixed z-[100] bg-[var(--cordel-paper-surface)] text-[var(--cordel-paper-ink)] border-2 border-[var(--cordel-ink-dark)] shadow-[4px_4px_0px_var(--cordel-ink-dark)] p-1 ${isToadaMode ? 'w-[240px]' : 'w-[208px]'} select-none font-cactus animate-in fade-in zoom-in-95 duration-75`}
       style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -116,7 +155,19 @@ export const TimelinePatternPickerPopover: React.FC<TimelinePatternPickerPopover
           ✕
         </button>
       </div>
-      <TimelinePatternPickerList patternsList={patternsList} activePatternId={activePatternId} isSlave={isSlave} isFollowingMaster={isFollowingMaster} instColor={instColor} lang={lang} onSelect={handleSelect} />
+      <TimelinePatternPickerList
+        patternsList={patternsList}
+        activePatternId={activePatternId}
+        activePatternIds={activePatternIds}
+        isToadaMode={isToadaMode}
+        roleByPatternId={roleByPatternId}
+        tempoMismatchByPatternId={tempoMismatchByPatternId}
+        isSlave={isSlave}
+        isFollowingMaster={isFollowingMaster}
+        instColor={instColor}
+        lang={lang}
+        onSelect={handleSelect}
+      />
     </div>,
     document.body
   );

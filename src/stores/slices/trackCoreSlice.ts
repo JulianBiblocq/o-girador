@@ -8,7 +8,7 @@ import {
 } from '../helpers/trackLifecycleHelpers';
 import { toggleArmPatternState, updatePatternStepState, setSelectedPatternIdState } from '../helpers/trackRecordArmHelper';
 import { toggleRodaTrackMuteWithHiddenSlaves, toggleRodaTrackSoloWithHiddenSlaves } from '../helpers/rodaMasterSlaveMuteSoloHelper';
-import { deployToadaCycle } from '../../utils/toadaArrangement';
+import { deployToadaCycleFromSlot } from '../../utils/toadaArrangement';
 import { applyRadii } from '../helpers/trackRodaGeometryHelpers';
 import { isSlaveTrack } from '../../utils/trackMasterResolver';
 import { setAoVivoLabPreviewFamily } from '../../audio/animations/aoVivoConfigStorage';
@@ -28,9 +28,13 @@ export const createTrackCoreSlice: StateCreator<SequencerStore, [], [], TrackCor
 
   setToadaConductorSlots: (slots) => set({ toadaConductorSlots: slots }),
   setPendingToadaQuickDeploy: (val) => set({ pendingToadaQuickDeploy: val }),
-  deployToadaCycleAtMeasure: (startMeasureIdx) => {
-    get().pushUndoState();
-    set((state) => deployToadaCycle(state, startMeasureIdx));
+  deployToadaCycleAtMeasure: (startMeasureIdx, startSlotIdx = 0) => {
+    const res = deployToadaCycleFromSlot(get(), startSlotIdx, startMeasureIdx);
+    if (res.deployedSlotsCount > 0) {
+      get().pushUndoState();
+      set(() => res.statePatch);
+    }
+    return res;
   },
 
   toggleArmPattern: (trackId, patternId) => set((state) => toggleArmPatternState(state, trackId, patternId)),

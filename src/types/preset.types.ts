@@ -1,6 +1,6 @@
 
 import type { TimeSignature, AlfaiaEquipmentMetadata } from './common.types';
-import type { TrackGroup, SongSection, SongMarker, MasterFX } from './store.types';
+import type { TrackGroup, SongSection, SongMarker, MasterFX, ToadaConductorSlot } from './store.types';
 import type { CordelOptions } from '../utils/cordelEffect';
 import type { GlobalAutomationBypass } from '../utils/automationBypassHelper';
 
@@ -61,6 +61,7 @@ export interface PresetMetadata {
   alfaiaEquipment?: AlfaiaEquipmentMetadata | null;
   skinChorusAmount?: number;
   rodaBreathingAmount?: number;
+  toadaConductorSlots?: ToadaConductorSlot[];
 }
 
 export interface Circle {
@@ -125,6 +126,7 @@ export interface Preset {
   bypassedAutomationTracks?: number[];
   skinChorusAmount?: number;
   rodaBreathingAmount?: number;
+  toadaConductorSlots?: ToadaConductorSlot[];
 }
 
 export interface CloudRhythmSignal extends RhythmSignal {

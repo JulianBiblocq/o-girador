@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useAudioStore } from '../../../stores/useAudioStore';
 import { selectTracksMeta, useSequencerStore } from '../../../stores/useSequencerStore';
+import { formatVocalTempoMismatchTooltip } from '../../../utils/vocal/vocalTempoCompatibility';
 import { resolveTimelineCanvasHit } from './timelineCanvasHitTester';
 import { TimelineHitResult, TimelineRowLayout } from './timelineCanvasTypes';
 import { useTimelineCanvasLassoAndTouch } from './useTimelineCanvasLassoAndTouch';
@@ -57,6 +58,7 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
       totalMeasures: params.totalMeasures, measureWidths: params.measureWidths, measureLeftPositions: params.measureLeftPositions,
       rowLayouts: params.rowLayouts, tracks: st.tracks, tracksMeta: selectTracksMeta(st),
       timeSig: st.timeSig || '4/4', measureTimeSigs: st.measureTimeSigs, lang: st.lang || 'fr',
+      bpm: st.bpm || 88, measureBpms: st.measureBpms, packFallbackBpm: st.metadata?.officialBpm,
     });
   };
 
@@ -85,7 +87,14 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
     }
     if (lasso.moveLassoPointer(e) || params.isPanningActive || typeof window === 'undefined') return;
     const hit = hitAt(e.clientX, e.clientY), el = params.canvasRef.current;
-    if (el) el.style.cursor = hit && (hit.zone === 'pattern-badge' || hit.zone === 'variation-toggle') ? 'pointer' : 'default';
+    if (el) {
+      el.style.cursor = hit && (hit.zone === 'pattern-badge' || hit.zone === 'variation-toggle') ? 'pointer' : 'default';
+      const lang = useSequencerStore.getState().lang || 'fr';
+      const nextTitle = hit?.tempoMismatch
+        ? formatVocalTempoMismatchTooltip(hit.tempoMismatch.patternRefBpm, hit.tempoMismatch.effectiveMeasureBpm, lang)
+        : '';
+      if (el.title !== nextTitle) el.title = nextTitle;
+    }
     (window as any).activeHoveredStep = params.getLiveMeasureW() >= 140 && hit && !hit.isToada && hit.patternId !== -1
       ? { trackId: hit.trackId, patternId: hit.patternId, stepIdx: hit.actualStepIdx, allowedStrokes: hit.allowedStrokes }
       : null;
@@ -95,7 +104,10 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
   const onPointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
     lasso.touchPointersRef.current.delete(e.pointerId); lasso.touchCandRef.current = null; lasso.clearTimers(); lasso.endLassoPointer(e);
   };
-  const onPointerLeave = () => { if (typeof window !== 'undefined') (window as any).activeHoveredStep = null; };
+  const onPointerLeave = () => {
+    if (params.canvasRef.current && params.canvasRef.current.title) params.canvasRef.current.title = '';
+    if (typeof window !== 'undefined') (window as any).activeHoveredStep = null;
+  };
 
   const onClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (params.isPanningActive) return;
@@ -107,7 +119,8 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
       s.handleTimelinePatternVariationToggle(hit.trackId, hit.patternId, hit.measureIdx, !hit.measureAllowVariations); return;
     }
     if (hit.zone === 'pattern-badge') {
-      if (!hit.isToada) { s.setActiveTimelineCell({ trackId: hit.trackId, measureIdx: hit.measureIdx }); params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect); }
+      s.setActiveTimelineCell({ trackId: hit.trackId, measureIdx: hit.measureIdx });
+      params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
       return;
     }
     if (e.shiftKey) s.selectTimelineCell(hit.trackId, hit.measureIdx, 'range');
@@ -120,7 +133,7 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
       window.dispatchEvent(new CustomEvent('o-girador-timeline-nav', { detail: { mIdx: hit.measureIdx, sIdx: hit.stepIdx } }));
     }
     if ((hit.instType === 'voice' || hit.isToada) && hit.patternId !== -1) {
-      useAudioStore.getState().setSelectedVocalPatternId(hit.patternId, hit.trackId);
+      useAudioStore.getState().setSelectedVocalPatternId(hit.patternId, hit.patternOwnerTrackId ?? hit.trackId);
       if (s.armedPatternId !== null) s.disarmAllPatterns();
     }
   };
@@ -128,7 +141,7 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     e.stopPropagation(); if (params.isPanningActive) return;
     const hit = hitAt(e.clientX, e.clientY);
-    if (hit && !hit.isToada) params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
+    if (hit) params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
   };
 
   const onContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {

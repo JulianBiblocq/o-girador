@@ -2,6 +2,7 @@ import { instrumentsConfig } from '../../data';
 import { SavedSectionData, SavedSectionTrack, TrackGroup } from '../../types';
 import { getDefaultSignatureTuning } from '../audio/lutherieFactoryPresets';
 import { normalizeInstrumentId, resolveTrackInstrumentId } from '../instrumentCompatibility';
+import { ensureToadaBusAndVocalTracks } from '../vocal/ensureToadaBusHelper';
 import { allocSectionEntityId } from './sectionPatternSliceHelper';
 
 export interface IndexedLeafTrack {
@@ -70,6 +71,11 @@ function findOrEnsureFamilyBus(tracks: TrackGroup[], instId: string): { busId?: 
   const isCaixa = ['caixa', 'tarol'].includes(instId);
   const isSemente = ['agbe', 'mineiro'].includes(instId);
   const isVoice = instId === 'puxador' || instId === 'coro';
+
+  if (isVoice) {
+    const ensured = ensureToadaBusAndVocalTracks(tracks, { createMissing: false });
+    tracks.splice(0, tracks.length, ...ensured.tracks);
+  }
 
   let bus = tracks.find((t) => {
     if (!t.isBusFolder) return false;

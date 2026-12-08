@@ -87,9 +87,10 @@ export function evaluateVocalTracks(p: VocalEvaluatorParams): void {
 
     if (canPlay) {
       evaluateIncomingAnacrusis({
-        track, nextPattern, nextMeasureLocal, stepIdx, currentTicks,
+        track, currentMeasureLocal, nextPattern, nextMeasureLocal, stepIdx, currentTicks,
         time, tracks, totalMeasures, measureTimeSigs, anticipatedMeasures,
-        activeSequencerVocals, trackInputs, channels, busChannels
+        activeSequencerVocals, trackInputs, channels, busChannels,
+        isSolo, soloPatternPlayId, soloPhraseMeasure, isLoopRegionActive, loopStart, loopEnd,
       });
     }
 

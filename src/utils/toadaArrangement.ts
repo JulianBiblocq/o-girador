@@ -1,10 +1,40 @@
 /**
  * toadaArrangement.ts
- * Logique pure d'arrangement et de déploiement d'un tour de Toada sur la Timeline.
- * Respect strict de l'architecture anti-monolithe (< 150 lignes).
+ * Logique pure d'arrangement, de résolution de suite vocale (refrains répétés)
+ * et de délégation du déploiement Toada (< 180 L utiles).
  */
 import { instrumentsConfig } from '../universes/maracatu/presets/instrumentsConfig';
+import { isToadaBus } from '../stores/helpers/trackVisibilityHelpers';
 import type { TrackGroup, ToadaConductorSlot } from '../types/store.types';
+import {
+  deployToadaCycleFromSlot,
+  previewToadaDeploymentFromSlot,
+  type DeployToadaCycleOptions,
+  type DeployToadaCycleResult,
+} from './vocal/toadaCycleDeployer';
+import {
+  evaluateVocalTempoCompatibility,
+  resolveEffectiveMeasureBpm,
+} from './vocal/vocalTempoCompatibility';
+
+export { deployToadaCycleFromSlot, previewToadaDeploymentFromSlot };
+export type { DeployToadaCycleOptions, DeployToadaCycleResult };
+
+export interface ToadaQuickDeployCandidate {
+  slotIdx: number;
+  label: string;
+  deployMeasures: number;
+  deployedSlotsCount: number;
+  hasOverwriteConflict: boolean;
+  stopsAtTempoBoundary: boolean;
+  stoppedMeasureIdx: number | null;
+}
+
+export interface PendingToadaQuickDeploy {
+  measureIdx: number;
+  selectedSlotIdx: number;
+  candidates: ToadaQuickDeployCandidate[];
+}
 
 export function buildToadaConductorSlots(
   rawSlots: any[] = [],
@@ -16,7 +46,10 @@ export function buildToadaConductorSlots(
     const cPat = rawPatterns.find((x: any) => x.id === s.coroPatternId);
     const explicitAdv = Number(s.advanceMeasures || 0);
     const patMeasures = Math.max(pPat?.measuresCount || 0, cPat?.measuresCount || 0);
-    const measuresCount = Math.max(1, Math.min(8, explicitAdv > 0 ? explicitAdv : Math.max(Number(s.measuresCount) || 0, patMeasures, 1)));
+    const measuresCount = Math.max(
+      1,
+      Math.min(8, explicitAdv > 0 ? explicitAdv : Math.max(Number(s.measuresCount) || 0, patMeasures, 1))
+    );
     const isSilenceSlot = Boolean(s.isSilenceSlot) || (!s.puxadorPatternId && !s.coroPatternId);
     return {
       puxadorPatternId: s.puxadorPatternId ? patIdMap.get(s.puxadorPatternId) : undefined,
@@ -29,106 +62,161 @@ export function buildToadaConductorSlots(
 }
 
 export function deployToadaCycle(state: any, startMeasureIdx: number): Partial<any> {
+  return deployToadaCycleFromSlot(state, 0, startMeasureIdx).statePatch;
+}
+
+function getAssignedPatternAt(track: TrackGroup | undefined, mIdx: number): number | null {
+  if (!track || mIdx < 0) return null;
+  const found = track.patterns?.find((p) => Boolean(p.measureAssignments?.[mIdx]));
+  return found ? found.id : null;
+}
+
+function matchesPreviousSlotContext(
+  prevSlot: ToadaConductorSlot,
+  prevMeasureIdx: number,
+  puxTrack: TrackGroup | undefined,
+  coroTrack: TrackGroup | undefined
+): 'non-silence' | 'silence' | null {
+  if (prevMeasureIdx < 0) return null;
+  const prevPux = getAssignedPatternAt(puxTrack, prevMeasureIdx);
+  const prevCoro = getAssignedPatternAt(coroTrack, prevMeasureIdx);
+
+  if (prevSlot.isSilenceSlot) {
+    return prevPux === null && prevCoro === null ? 'silence' : null;
+  }
+  const hasAnyExpected = prevSlot.puxadorPatternId !== undefined || prevSlot.coroPatternId !== undefined;
+  if (!hasAnyExpected) return null;
+  const puxOk = prevSlot.puxadorPatternId === undefined || prevPux === prevSlot.puxadorPatternId;
+  const coroOk = prevSlot.coroPatternId === undefined || prevCoro === prevSlot.coroPatternId;
+  return puxOk && coroOk ? 'non-silence' : null;
+}
+
+function hasBoundedDeployConflict(
+  puxTrack: TrackGroup | undefined,
+  coroTrack: TrackGroup | undefined,
+  slot: ToadaConductorSlot,
+  measureIdx: number,
+  currentSpan: number,
+  deployMeasures: number,
+  totalMeasures: number
+): boolean {
+  const maxCheck = Math.min(totalMeasures, measureIdx + deployMeasures);
+  for (let m = measureIdx + currentSpan; m < maxCheck; m++) {
+    if (getAssignedPatternAt(puxTrack, m) !== null) return true;
+    if (getAssignedPatternAt(coroTrack, m) !== null) return true;
+  }
+  const endCur = Math.min(totalMeasures, measureIdx + currentSpan);
+  for (let m = measureIdx; m < endCur; m++) {
+    const curPux = getAssignedPatternAt(puxTrack, m);
+    const curCoro = getAssignedPatternAt(coroTrack, m);
+    if (curPux !== null && slot.puxadorPatternId !== curPux) return true;
+    if (curCoro !== null && slot.coroPatternId !== curCoro) return true;
+  }
+  return false;
+}
+
+/**
+ * Résout tous les créneaux candidats (`slots[k..fin]`) pour une phrase placée en `measureIdx`
+ * sur Puxador, Coro ou le bus Toada, avec désambiguïsation contextuelle des refrains répétés.
+ */
+export function resolveToadaCandidatesForPlacement(
+  state: any,
+  trackId: number,
+  patternId: number,
+  measureIdx: number
+): PendingToadaQuickDeploy | null {
+  if (!state) return null;
   const slots: ToadaConductorSlot[] = state.toadaConductorSlots || [];
-  if (!slots.length) return {};
+  if (slots.length === 0 || measureIdx < 0) return null;
 
-  const puxTrack = state.tracks.find((t: TrackGroup) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
-  const coroTrack = state.tracks.find((t: TrackGroup) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
-  if (!puxTrack && !coroTrack) return {};
+  const tracks: TrackGroup[] = state.tracks || [];
+  const clickedTrack = tracks.find((t) => t.id === trackId);
+  if (!clickedTrack) return null;
 
-  const totalCycleMeasures = slots.reduce((acc, s) => acc + Math.max(1, s.advanceMeasures || s.measuresCount || 1), 0);
-  const endMeasure = startMeasureIdx + totalCycleMeasures;
-  const nextTotal = Math.max(state.totalMeasures || 8, endMeasure);
+  const puxTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
+  const coroTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
+  const isToada = isToadaBus(clickedTrack);
+  const isPux = Boolean(puxTrack && clickedTrack.id === puxTrack.id);
+  const isCoro = Boolean(coroTrack && clickedTrack.id === coroTrack.id);
+  if (!isToada && !isPux && !isCoro) return null;
 
-  const expand = <T>(arr: T[], fill: T): T[] => {
-    const copy = [...(arr || [])];
-    while (copy.length < nextTotal) copy.push(fill);
-    return copy;
-  };
+  const placedPat =
+    puxTrack?.patterns.find((p) => p.id === patternId) ||
+    coroTrack?.patterns.find((p) => p.id === patternId);
+  if (!placedPat) return null;
 
-  const lastBpm = state.measureBpms?.[state.measureBpms.length - 1] ?? state.bpm ?? 100;
-  const lastSig = state.measureTimeSigs?.[state.measureTimeSigs.length - 1] ?? state.timeSig ?? '4/4';
-  const lastVol = state.measureVols?.[state.measureVols.length - 1] ?? 100;
+  const effBpm = resolveEffectiveMeasureBpm(measureIdx, state.measureBpms, state.bpm);
+  if (evaluateVocalTempoCompatibility(placedPat, effBpm, state.metadata?.officialBpm).isIncompatible) {
+    return null;
+  }
 
-  // Préparation des assignations Puxador et Coro
-  const nextTracks = state.tracks.map((t: TrackGroup) => {
-    const isPux = puxTrack && t.id === puxTrack.id;
-    const isCoro = coroTrack && t.id === coroTrack.id;
-    if (!isPux && !isCoro) {
-      return {
-        ...t,
-        patterns: t.patterns.map((p) => ({ ...p, measureAssignments: expand(p.measureAssignments || [], false) }))
-      };
-    }
+  const totalM = Math.max(1, state.totalMeasures || 8);
+  const candidates: ToadaQuickDeployCandidate[] = [];
 
-    // Réinitialisation UNIQUEMENT de la plage déployée [startMeasureIdx, endMeasure - 1]
-    const resetPatterns = t.patterns.map((p) => {
-      const assign = expand(p.measureAssignments || [], false);
-      for (let m = startMeasureIdx; m < endMeasure && m < nextTotal; m++) assign[m] = false;
-      return { ...p, measureAssignments: assign };
+  for (let k = 0; k < slots.length; k++) {
+    const s = slots[k];
+    if (s.isSilenceSlot) continue;
+    const matchesRole = isToada
+      ? s.puxadorPatternId === patternId || s.coroPatternId === patternId
+      : isPux
+        ? s.puxadorPatternId === patternId
+        : s.coroPatternId === patternId;
+    if (!matchesRole) continue;
+
+    const missingPux = s.puxadorPatternId !== undefined && getAssignedPatternAt(puxTrack, measureIdx) !== s.puxadorPatternId;
+    const missingCoro = s.coroPatternId !== undefined && getAssignedPatternAt(coroTrack, measureIdx) !== s.coroPatternId;
+    const hasMissingCounterRole = missingPux || missingCoro;
+    const hasSuiteAfter = k < slots.length - 1;
+    if (!hasSuiteAfter && !hasMissingCounterRole) continue;
+
+    const preview = previewToadaDeploymentFromSlot(state, k, measureIdx);
+    if (preview.deployedSlotsCount === 0) continue;
+    if (preview.deployedSlotsCount === 1 && !hasMissingCounterRole) continue;
+
+    const currentSpan = Math.max(1, s.advanceMeasures || s.measuresCount || 1);
+    const hasOverwriteConflict = hasBoundedDeployConflict(
+      puxTrack, coroTrack, s, measureIdx, currentSpan, preview.deployedMeasures, totalM
+    );
+
+    candidates.push({
+      slotIdx: k,
+      label: `#${k + 1} (${preview.deployedMeasures}M)`,
+      deployMeasures: preview.deployedMeasures,
+      deployedSlotsCount: preview.deployedSlotsCount,
+      hasOverwriteConflict,
+      stopsAtTempoBoundary: preview.stoppedAtTempoBoundary,
+      stoppedMeasureIdx: preview.stoppedMeasureIdx,
     });
+  }
 
-    // Déploiement slot par slot (Cohabitation Puxador & Coro verrouillée + avancement sur slots [PAUSE XM])
-    let curM = startMeasureIdx;
-    for (const slot of slots) {
-      const span = Math.max(1, slot.advanceMeasures || slot.measuresCount || 1);
-      if (!slot.isSilenceSlot) {
-        const targetPatId = isPux ? slot.puxadorPatternId : slot.coroPatternId;
-        if (targetPatId !== undefined) {
-          const pat = resetPatterns.find((p) => p.id === targetPatId);
-          if (pat) {
-            for (let m = curM; m < curM + span && m < nextTotal; m++) pat.measureAssignments[m] = true;
-          }
-        }
+  if (candidates.length === 0) return null;
+
+  let selectedSlotIdx = candidates[0].slotIdx;
+  if (candidates.length > 1) {
+    let bestRank = 0;
+    for (const c of candidates) {
+      if (c.slotIdx === 0) continue;
+      const prevSlot = slots[c.slotIdx - 1];
+      const prevSpan = Math.max(1, prevSlot.advanceMeasures || prevSlot.measuresCount || 1);
+      const matchType = matchesPreviousSlotContext(prevSlot, measureIdx - prevSpan, puxTrack, coroTrack);
+      const rank = matchType === 'non-silence' ? 2 : matchType === 'silence' ? 1 : 0;
+      if (rank > bestRank) {
+        bestRank = rank;
+        selectedSlotIdx = c.slotIdx;
       }
-      curM += span;
     }
+  }
 
-    return { ...t, patterns: resetPatterns };
-  });
-
-  return {
-    totalMeasures: nextTotal,
-    tracks: nextTracks,
-    measureBpms: expand(state.measureBpms, lastBpm),
-    measureTimeSigs: expand(state.measureTimeSigs, lastSig),
-    measureVols: expand(state.measureVols, lastVol),
-    measureBpmTransitions: expand(state.measureBpmTransitions, 'immediate'),
-    measureVolTransitions: expand(state.measureVolTransitions, 'immediate'),
-    measureSignals: expand(state.measureSignals, null),
-    tracksVersion: (state.tracksVersion || 0) + 1
-  };
+  return { measureIdx, selectedSlotIdx, candidates };
 }
 
-export function checkAndTriggerToadaQuickPrompt(store: any, trackId: number, patternId: number, measureIdx: number): void {
+export function checkAndTriggerToadaQuickPrompt(
+  store: any,
+  trackId: number,
+  patternId: number,
+  measureIdx: number
+): void {
   if (!store) return;
-  const slots = store.toadaConductorSlots || [];
-  if (slots.length <= 1) return;
-
-  const firstSlot = slots[0];
-  const puxTrack = store.tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
-  if (!puxTrack) return;
-  const isPux = trackId === puxTrack.id;
-  const isToada = store.tracks.some((t) => t.id === trackId && (t.isBusFolder && (t.customName === 'Toada' || String(t.id) === 'toada')));
-  if (!isPux && !isToada) return;
-  if (patternId !== firstSlot.puxadorPatternId && patternId !== puxTrack.patterns[0]?.id) return;
-
-  const coroTrack = store.tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
-  const span = Math.max(1, firstSlot.measuresCount || 1);
-  const startCheck = measureIdx + span;
-  const totalM = store.totalMeasures;
-
-  let hasConflict = false;
-  for (let m = startCheck; m < totalM; m++) {
-    if (puxTrack.patterns.some((p) => p.measureAssignments?.[m])) { hasConflict = true; break; }
-    if (coroTrack?.patterns.some((p) => p.measureAssignments?.[m])) { hasConflict = true; break; }
-  }
-
-  if (!hasConflict) {
-    store.setPendingToadaQuickDeploy({ measureIdx });
-  }
-}
-
-function tIdMismatch(a: number, b: number): boolean {
-  return a !== b;
+  const pending = resolveToadaCandidatesForPlacement(store, trackId, patternId, measureIdx);
+  store.setPendingToadaQuickDeploy(pending);
 }

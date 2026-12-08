@@ -4,6 +4,18 @@
  * `when = slotMeasureT1Time + (trimStartSec - t1OffsetSec) * (recordedBpm / currentBpm)` (< 90 lignes).
  */
 import { getBalancoOffsetSec } from '../../utils/balancoUtils';
+export {
+  computeExactTargetMeasureT1Time,
+  computeLateStartCompensatedSchedule,
+  computeMeasureSegmentDurationSec,
+  planInterBpmAnacrusisSchedule,
+  type ExactTargetMeasureT1Params,
+  type InterBpmAnacrusisPlanParams,
+  type InterBpmAnacrusisPlanResult,
+  type LateStartScheduleParams,
+  type LateStartScheduleResult,
+  type MeasureSegmentDurationParams,
+} from './vocalAnacrusisPlanner';
 
 export interface VocalTimingParams {
   clip: any;

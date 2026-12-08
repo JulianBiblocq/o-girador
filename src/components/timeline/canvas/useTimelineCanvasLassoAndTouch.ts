@@ -78,12 +78,13 @@ export function useTimelineCanvasLassoAndTouch(params: UseTimelineCanvasLassoPar
       suppressNextClickRef.current = true;
       useSequencerStore.getState().handleTimelinePatternVariationToggle(hit.trackId, hit.patternId, hit.measureIdx, !hit.measureAllowVariations);
     } else if (hit.zone === 'pattern-badge') {
-      suppressNextClickRef.current = true; if (!hit.isToada) params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
+      suppressNextClickRef.current = true;
+      params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
     } else {
       const now = Date.now(), prev = lastTapRef.current;
       if (prev && now - prev.time < 280 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 24 && prev.trackId === hit.trackId && prev.measureIdx === hit.measureIdx) {
         lastTapRef.current = null; suppressNextClickRef.current = true;
-        if (!hit.isToada) params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
+        params.onOpenPatternPicker?.(hit.trackId, hit.measureIdx, hit.anchorRect);
       } else lastTapRef.current = { time: now, x: e.clientX, y: e.clientY, trackId: hit.trackId, measureIdx: hit.measureIdx };
     }
   };

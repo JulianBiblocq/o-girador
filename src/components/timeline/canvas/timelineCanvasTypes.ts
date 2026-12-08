@@ -8,11 +8,13 @@ export type TimelineHitZone = 'variation-toggle' | 'pattern-badge' | 'cell';
 
 export interface TimelineHitResult {
   trackId: number; trackIndex: number; measureIdx: number;
+  patternOwnerTrackId?: number;
   stepIdx: number; actualStepIdx: number; stepsInMeasure: number;
   patternId: number; patternIdx: number; relativeIdx: number; spanMeasures: number;
   zone: TimelineHitZone; isToada: boolean; isSilence: boolean;
   instId: string; instType: string; allowedStrokes: string[];
   measureAllowVariations: boolean; variationsCount: number;
+  tempoMismatch?: { patternRefBpm: number; effectiveMeasureBpm: number } | null;
   cellX: number; cellY: number; cellW: number; cellH: number; relCellX: number;
   anchorRect: DOMRect;
 }
@@ -41,6 +43,7 @@ export interface TimelineCanvasRenderParams {
   totalMeasures: number; measureWidths: number[]; measureLeftPositions: number[];
   rowLayouts: TimelineRowLayout[]; tracks: any[]; tracksMeta: any[];
   timeSig: string; measureTimeSigs?: Record<number, string>;
+  bpm?: number; measureBpms?: number[]; packFallbackBpm?: number | null;
   songSections?: Array<{ id?: string | number; name?: string; startMeasure: number; endMeasure: number; color?: string }>;
   loopStartMeasure: number | null; loopEndMeasure: number | null; isLoopRegionActive: boolean;
   selectedTimelineCells: Array<{ trackId: number; mIdx: number }>;
@@ -99,7 +102,7 @@ export function computeMeasureHeaderBadgeBounds(params: {
   instType: string; instId: string; variationsCount: number; lang: string;
 }): TimelineMeasureHeaderBadgeBounds {
   const { cellX, cellY, cellW, isMacro, isToada, patternId, activePatternName, relativeIdx, spanMeasures, toadaVocalBadges, instType, instId, variationsCount, lang } = params;
-  if (isMacro || (isToada && patternId === -1) || cellW < 24) {
+  if (isMacro || cellW < 24) {
     return { hasBadge: false, badgeX: 0, badgeY: 0, badgeW: 0, badgeH: 0, hasVarBtn: false, varBtnX: 0, varBtnY: 0, varBtnW: 0, varBtnH: 0 };
   }
   const badgeX = cellX + 4, badgeY = cellY + 4, badgeH = 20;
@@ -108,6 +111,8 @@ export function computeMeasureHeaderBadgeBounds(params: {
     const pLen = toadaVocalBadges.pPtnName ? Math.min(60, toadaVocalBadges.pPtnName.length * 5.2 + 18) : 0;
     const cLen = toadaVocalBadges.cPtnName ? Math.min(60, toadaVocalBadges.cPtnName.length * 5.2 + 18) : 0;
     estW = Math.max(36, pLen + cLen + (pLen && cLen ? 4 : 0));
+  } else if (isToada) {
+    estW = 28;
   } else {
     const txt = relativeIdx > 0 ? `[${relativeIdx + 1}/${spanMeasures}]` : (activePatternName || (lang === 'fr' ? 'Silence' : 'Silêncio'));
     estW = Math.min(125, Math.max(44, txt.length * 5.8 + 20));

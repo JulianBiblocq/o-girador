@@ -1,15 +1,22 @@
 import * as Tone from 'tone';
 import { Track, Pattern } from '../../types';
 import { instrumentsConfig } from '../../data';
-import { getEffectiveVolume } from '../../stores/useSequencerStore';
+import { getEffectiveVolume, useSequencerStore } from '../../stores/useSequencerStore';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
+import { resolveVocalPhraseInfo } from '../../utils/vocalPhraseBlock';
+import { resolveEffectiveMeasureBpm } from '../../utils/vocal/vocalTempoCompatibility';
+import { resolvePredictedNextMeasure } from '../../audio/clock/measureTimelineMath';
+import {
+  computeMeasureSegmentDurationSec,
+  planInterBpmAnacrusisSchedule,
+} from '../../audio/vocal/vocalAnacrusisPlanner';
 import { isVocalSamplePattern, isSamplePlaybackAllowed, getVocalBufferForPattern } from './vocalSampleHelpers';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { useAudioStore } from '../../stores/useAudioStore';
-import { useSequencerStore } from '../../stores/useSequencerStore';
 
 export interface VocalAnacrusisParams {
   track: Track;
+  currentMeasureLocal?: number;
   nextPattern: Pattern | null;
   nextMeasureLocal: number;
   stepIdx: number;
@@ -23,72 +30,139 @@ export interface VocalAnacrusisParams {
   trackInputs: Record<string | number, Tone.Gain>;
   channels: Record<string | number, Tone.Channel>;
   busChannels: Record<string | number, Tone.Channel>;
+  isSolo?: boolean;
+  soloPatternPlayId?: number | null;
+  soloPhraseMeasure?: number;
+  isLoopRegionActive?: boolean;
+  loopStart?: number | null;
+  loopEnd?: number | null;
 }
+
+const MAX_ANACRUSIS_HORIZON_MEASURES = 4;
+const MAX_ANACRUSIS_HORIZON_SEC = 10;
 
 export function evaluateIncomingAnacrusis(p: VocalAnacrusisParams): void {
   const {
-    track, nextPattern, nextMeasureLocal, stepIdx, currentTicks,
-    time, tracks, totalMeasures, measureTimeSigs, anticipatedMeasures,
-    activeSequencerVocals, trackInputs, channels, busChannels
+    track, nextPattern, nextMeasureLocal, stepIdx, time, tracks,
+    totalMeasures, measureTimeSigs, anticipatedMeasures, activeSequencerVocals,
+    trackInputs, channels, busChannels,
   } = p;
 
-  if (!nextPattern) return;
-  const targetKey = `${track.id}_m${nextMeasureLocal}`;
-  if (anticipatedMeasures.has(targetKey)) return;
-
-  const nextVocalBuf = getVocalBufferForPattern(track.id, nextPattern);
-  const currentVocalMode = useAudioStore.getState().vocalMode;
-  const allowSamplePlayback = isSamplePlaybackAllowed(currentVocalMode);
-  const nextHasVocal = Boolean(nextVocalBuf && isVocalSamplePattern(nextPattern) && allowSamplePlayback);
-  if (!nextHasVocal) return;
-
   const seqState = useSequencerStore.getState();
-  const nextBpm = seqState.measureBpms[nextMeasureLocal] || seqState.bpm || 88;
-  const nextClip = nextPattern.vocalClip;
-  const recordedBpm = Number(nextClip?.recordedBpm || nextClip?.sampleBpm || nextClip?.baseBpm || nextPattern.vocalBaseBpm || nextBpm);
-  const tempoRatio = nextBpm > 0 ? (recordedBpm / nextBpm) : 1;
+  const totalM = Math.max(1, totalMeasures || 1);
+  const isSolo = Boolean(p.isSolo || (p.soloPatternPlayId !== null && p.soloPatternPlayId !== undefined));
+  const currentM = p.currentMeasureLocal !== undefined
+    ? p.currentMeasureLocal
+    : ((nextMeasureLocal - 1 + totalM) % totalM);
 
-  const triggerOffsetSec = nextClip?.t1OffsetSec !== undefined
-    ? (Number(nextClip.trimStartSec ?? 0) - Number(nextClip.t1OffsetSec)) * tempoRatio
-    : (nextClip?.startOffsetSec !== undefined
-      ? Number(nextClip.startOffsetSec) * tempoRatio
-      : -(Number(nextClip?.anacrusisSec || 0) * tempoRatio));
+  const currentVocalMode = useAudioStore.getState().vocalMode;
+  if (!isSamplePlaybackAllowed(currentVocalMode)) return;
 
-  const isClipAnacrusis = triggerOffsetSec < -0.02 || Boolean((nextClip?.anacrusisBeats || 0) > 0.02);
-  if (!isClipAnacrusis) return;
+  const isSpeedTrainer = Boolean(seqState.isSpeedTrainerActive);
+  const speedTrainerBpm = seqState.speedTrainerCurrentBpm;
+  const fallbackBpm = seqState.bpm || 88;
+  const currentBpm = isSpeedTrainer && speedTrainerBpm > 0
+    ? speedTrainerBpm
+    : resolveEffectiveMeasureBpm(currentM, seqState.measureBpms, fallbackBpm);
+  const lookaheadWindowSec = Math.max(0.35, (6 * 2.5) / Math.max(30, currentBpm) + 0.10);
 
-  const currentTimeSig = measureTimeSigs[nextMeasureLocal % (totalMeasures || 1)] || '4/4';
-  const currentBeats = getBeatsPerMeasure(currentTimeSig);
-  const currentMeasureDurationSec = (currentBeats * 60) / nextBpm;
-  const remainingTicks = currentTicks - stepIdx;
-  const remainingDurationSec = (remainingTicks / currentTicks) * currentMeasureDurationSec;
-  const nextMeasureStartTime = time + remainingDurationSec;
-  const expectedWhen = nextMeasureStartTime + triggerOffsetSec;
+  const predState = {
+    ...seqState,
+    queuedMeasure: null,
+    isLoopRegionActive: p.isLoopRegionActive ?? seqState.isLoopRegionActive,
+    loopStartMeasure: p.loopStart ?? seqState.loopStartMeasure,
+    loopEndMeasure: p.loopEnd ?? seqState.loopEndMeasure,
+  };
+  const resolveNext = (mIdx: number, stepOffset: number): number | null => {
+    if (isSolo) return stepOffset === 0 ? nextMeasureLocal : null;
+    if (stepOffset === 0 && nextMeasureLocal !== undefined) return nextMeasureLocal;
+    return resolvePredictedNextMeasure(mIdx, totalM, p.soloPatternPlayId, predState);
+  };
 
-  // Planification Lookahead au plus près de l'attaque d'anacrouse (pour capter tout changement de BPM/Tonalité jusqu'au dernier instant)
-  const isSecondHalf = stepIdx >= Math.floor(currentTicks / 2);
-  if (expectedWhen > time + 0.35 && !isSecondHalf) return;
+  let cursorM: number | null = currentM;
+  let cursorT1Sec = time;
+  const maxScan = isSolo ? 1 : MAX_ANACRUSIS_HORIZON_MEASURES;
 
-  const outputNode = trackInputs[track.id] || channels[track.id] || Tone.Destination;
-  const voiceInst = instrumentsConfig[track.instrumentIdx];
-  const isCoroTrack = voiceInst?.id === 'coro';
-  const isConnectedToBus = Boolean(track.busId && busChannels[track.busId]);
-  const vocalVol = isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id);
+  for (let ahead = 0; ahead < maxScan && cursorM !== null; ahead++) {
+    const targetM = resolveNext(cursorM, ahead);
+    if (targetM === null || (ahead > 0 && targetM === currentM)) break;
 
-  anticipatedMeasures.add(targetKey);
+    cursorT1Sec += computeMeasureSegmentDurationSec({
+      measureIdx: cursorM,
+      fromTick: ahead === 0 ? stepIdx : 0,
+      totalMeasures: totalM,
+      measureBpms: seqState.measureBpms,
+      measureTimeSigs,
+      measureBpmTransitions: seqState.measureBpmTransitions,
+      fallbackBpm,
+      nextMeasureIdx: targetM,
+      isSpeedTrainerActive: isSpeedTrainer,
+      speedTrainerBpm,
+    });
 
-  const handle = vocalEngineService.playSequencerVocal(
-    track.id,
-    nextPattern.id,
-    nextMeasureStartTime,
-    nextBpm,
-    outputNode,
-    vocalVol,
-    isCoroTrack,
-    () => { activeSequencerVocals.delete(targetKey); },
-    false
-  );
-  if (handle) {
-    activeSequencerVocals.set(targetKey, handle);
+    if (cursorT1Sec - time > MAX_ANACRUSIS_HORIZON_SEC) break;
+
+    const targetKey = `${track.id}_m${targetM}`;
+    if (!anticipatedMeasures.has(targetKey)) {
+      let targetPattern: Pattern | null = null;
+      if (ahead === 0) {
+        targetPattern = nextPattern;
+      } else {
+        const rawPat = track.patterns.find((pt) => pt.measureAssignments?.[targetM]) || null;
+        if (rawPat) {
+          const phrase = resolveVocalPhraseInfo({
+            pattern: rawPat,
+            measureIdx: targetM,
+            beatsPerMeasure: getBeatsPerMeasure(measureTimeSigs[targetM] || '4/4'),
+            isSolo: false,
+            soloMeasureCounter: (p.soloPhraseMeasure ?? 0) + ahead + 1,
+          });
+          if (phrase.isBlockStart) targetPattern = rawPat;
+        }
+      }
+
+      if (targetPattern) {
+        const nextVocalBuf = getVocalBufferForPattern(track.id, targetPattern);
+        if (nextVocalBuf && isVocalSamplePattern(targetPattern)) {
+          const targetBpm = isSpeedTrainer && speedTrainerBpm > 0
+            ? speedTrainerBpm
+            : resolveEffectiveMeasureBpm(targetM, seqState.measureBpms, fallbackBpm);
+          const plan = planInterBpmAnacrusisSchedule({
+            targetMeasureIdx: targetM,
+            targetMeasureT1Time: cursorT1Sec,
+            targetMeasureBpm: targetBpm,
+            clip: targetPattern.vocalClip,
+            pattern: targetPattern,
+            stepTimeSec: time,
+            lookaheadWindowSec,
+            minScheduleTime: 0,
+          });
+
+          if (plan.shouldSchedule) {
+            const outputNode = trackInputs[track.id] || channels[track.id] || Tone.Destination;
+            const voiceInst = instrumentsConfig[track.instrumentIdx];
+            const isCoroTrack = voiceInst?.id === 'coro';
+            const isConnectedToBus = Boolean(track.busId && busChannels[track.busId]);
+            const vocalVol = isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id);
+
+            anticipatedMeasures.add(targetKey);
+            const handle = vocalEngineService.playSequencerVocal(
+              track.id,
+              targetPattern.id,
+              cursorT1Sec,
+              targetBpm,
+              outputNode,
+              vocalVol,
+              isCoroTrack,
+              () => { activeSequencerVocals.delete(targetKey); },
+              false
+            );
+            if (handle) activeSequencerVocals.set(targetKey, handle);
+          }
+        }
+      }
+    }
+
+    cursorM = targetM;
   }
 }

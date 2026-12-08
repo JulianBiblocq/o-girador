@@ -1,4 +1,8 @@
 import { TrackGroup, ToadaConductorSlot } from '../../types';
+import type {
+  DeployToadaCycleResult,
+  PendingToadaQuickDeploy,
+} from '../../utils/toadaArrangement';
 
 export interface TrackCoreSlice {
   tracks: TrackGroup[];
@@ -11,11 +15,11 @@ export interface TrackCoreSlice {
   armedPatternId: number | null;
   isPatternRecording: boolean;
   toadaConductorSlots: ToadaConductorSlot[];
-  pendingToadaQuickDeploy: { measureIdx: number } | null;
+  pendingToadaQuickDeploy: PendingToadaQuickDeploy | null;
 
   setToadaConductorSlots: (slots: ToadaConductorSlot[]) => void;
-  setPendingToadaQuickDeploy: (val: { measureIdx: number } | null) => void;
-  deployToadaCycleAtMeasure: (startMeasureIdx: number) => void;
+  setPendingToadaQuickDeploy: (val: PendingToadaQuickDeploy | null) => void;
+  deployToadaCycleAtMeasure: (startMeasureIdx: number, startSlotIdx?: number) => DeployToadaCycleResult;
   toggleArmPattern: (trackId: number, patternId: number) => void;
   disarmAllPatterns: () => void;
   setIsPatternRecording: (val: boolean | ((prev: boolean) => boolean)) => void;

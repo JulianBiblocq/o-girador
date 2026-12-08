@@ -47,7 +47,10 @@ export async function executeApplyPreset(
   useSequencerStore.setState({
     rodaTrackOrder: finalRodaOrder, totalMeasures: loadedMeasures, bpm: defaultBpm, measureBpms: loadedBpms,
     vocalTransposeSteps: targetTranspose, tracksVersion: useSequencerStore.getState().tracksVersion + 1,
-    isLetraActive: false, toadaConductorSlots: Array.isArray(p.toadaConductorSlots) ? p.toadaConductorSlots : [],
+    isLetraActive: false,
+    toadaConductorSlots: Array.isArray(p.toadaConductorSlots)
+      ? JSON.parse(JSON.stringify(p.toadaConductorSlots))
+      : [],
   });
   useSequencerStore.getState().setTracks(loadedTracks);
   useSequencerStore.getState().setRodaTrackOrder(finalRodaOrder);

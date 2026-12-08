@@ -12,7 +12,7 @@ import { buildToadaConductorSlots, deployToadaCycle } from './toadaArrangement';
 import { convertToadaPattern, isStepActive } from './toadaPatternConverter';
 import {
   isBlankPattern,
-  getOrCreateTrack,
+  ensureToadaBusAndVocalTracks,
   resolveImportedT1OffsetSec,
   resolveToadaPackHeaderMeta,
   buildImportedToadaMetadata,
@@ -27,6 +27,7 @@ export interface ToadaImportOptions {
   deployStartMeasureIdx?: number | null;
   pack?: any;
   preserveMasterBpm?: boolean;
+  suppressToast?: boolean;
 }
 
 export async function importToadaPackIntoSequencer(
@@ -37,10 +38,10 @@ export async function importToadaPackIntoSequencer(
   if (!pack?.patterns || !Array.isArray(pack.patterns)) throw new Error('Fichier Toada invalide');
 
   const store = useSequencerStore.getState();
-  let tracks = [...store.tracks];
-  const puxTrack = getOrCreateTrack(tracks, 'puxador'), coroTrack = getOrCreateTrack(tracks, 'coro');
-  if (!tracks.some((t) => t.id === puxTrack.id)) tracks.push(puxTrack);
-  if (!tracks.some((t) => t.id === coroTrack.id)) tracks.push(coroTrack);
+  const ensured = ensureToadaBusAndVocalTracks(store.tracks, { createMissing: true });
+  const tracks = ensured.tracks;
+  const puxTrack = ensured.puxTrack!;
+  const coroTrack = ensured.coroTrack!;
   const rawCtx = (Tone.getContext()?.rawContext || Tone.context) as AudioContext;
   const patIdMap = new Map<string, number>(), convertedPats: Array<{ pat: Pattern; role: 'puxador' | 'coro'; origId: string }> = [];
   const urlCache = new Map<string, DecodedUrlAudio>(), baseId = Date.now() + 10000;
@@ -115,16 +116,37 @@ export async function importToadaPackIntoSequencer(
   });
 
   store.setTracks(nextTracks);
-  if (packBpm && !options.preserveMasterBpm) { store.setGlobalBpm(packBpm); store.setBpm(packBpm); }
+  if (packBpm && !options.preserveMasterBpm) {
+    store.setGlobalBpm(packBpm);
+    store.setBpm(packBpm);
+  }
   store.setMetadata(buildImportedToadaMetadata(store.metadata, pack, header));
   store.setVocalTransposeSteps(totalTranspositionSt, { silentRestore: true });
-  prewarmProjectVocalDspBuffers(packBpm, totalTranspositionSt, true);
+  const prewarmBpm = options.preserveMasterBpm ? (store.bpm || packBpm) : packBpm;
+  prewarmProjectVocalDspBuffers(prewarmBpm, totalTranspositionSt, true);
   useAudioStore.getState().setVocalMode('voice');
 
   const deployed = options.deployStartMeasureIdx !== null && options.deployStartMeasureIdx !== undefined;
-  if (deployed) store.deployToadaCycleAtMeasure(options.deployStartMeasureIdx!);
-  const toastMsg = deployed ? `Toada déroulée dès M${options.deployStartMeasureIdx! + 1} (${pack.patterns.length} patterns)` : `Toada importée dans Détail Instrument (${pack.patterns.length} patterns)`;
-  window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'success', message: toastMsg } }));
+  const deployRes = deployed ? (store.deployToadaCycleAtMeasure(options.deployStartMeasureIdx!) as any) : null;
+  if (!options.suppressToast) {
+    const lang = store.lang || 'fr';
+    const mNum = (options.deployStartMeasureIdx ?? 0) + 1;
+    let toastMsg = lang === 'fr'
+      ? `Toada importée dans la banque Toada (${pack.patterns.length} phrases)`
+      : `Toada importada no banco Toada (${pack.patterns.length} frases)`;
+    if (deployed) {
+      if (deployRes?.stoppedAtTempoBoundary && deployRes.stoppedMeasureIdx !== null) {
+        toastMsg = lang === 'fr'
+          ? `Toada déroulée dès M${mNum} — arrêt avant M${deployRes.stoppedMeasureIdx + 1} (tempo incompatible > 30 %)`
+          : `Toada posicionada a partir de M${mNum} — parada antes de M${deployRes.stoppedMeasureIdx + 1} (andamento incompatível > 30 %)`;
+      } else {
+        toastMsg = lang === 'fr'
+          ? `Toada déroulée dès M${mNum} (${pack.patterns.length} phrases)`
+          : `Toada posicionada a partir de M${mNum} (${pack.patterns.length} frases)`;
+      }
+    }
+    window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'success', message: toastMsg } }));
+  }
 
   return { success: true, count: pack.patterns.length };
 }

@@ -11,6 +11,7 @@ import { sanitizeSectionPlayers } from '../../constants/sectionEnsembleLimits';
 import { migrateLegacySlavePatternOverrides } from '../../utils/legacySlaveOverridesMigrator';
 import { reconcileAllLinkedTracks } from '../../utils/trackLinkingSync';
 import { isSlaveTrack, resolveMasterTrack } from '../../utils/trackMasterResolver';
+import { ensureToadaBusAndVocalTracks } from '../../utils/vocal/ensureToadaBusHelper';
 
 export function migrateAndSanitizePresetTracks(p: any, loadedMeasures: number, isAudioV2Override?: boolean): TrackGroup[] {
   const isAudioV2 = isAudioV2Override ?? (p.audioScaleVersion === CURRENT_AUDIO_SCALE_VERSION);
@@ -126,5 +127,5 @@ export function migrateAndSanitizePresetTracks(p: any, loadedMeasures: number, i
     });
   });
 
-  return sanitizedTracks;
+  return ensureToadaBusAndVocalTracks(sanitizedTracks, { createMissing: false }).tracks;
 }

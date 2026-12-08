@@ -134,8 +134,12 @@ function installMockOGiradorDB() {
     version: 3,
     tracks: [{ id: 10, instrumentIdx: 10, patterns: [{ id: 1, steps: 16, vocalTransposeSteps: 4, measureAssignments: { '1': true, '3': true } }] }],
   }, 4);
-  assert.deepEqual(sanitizedTracks[0].patterns[0].measureAssignments, [false, true, false, true]);
-  assert.equal(sanitizedTracks[0].patterns[0].vocalTransposeSteps, 4);
+  const toadaBus = sanitizedTracks.find((t) => t.isBusFolder && t.customName === 'Toada');
+  const puxSanitized = sanitizedTracks.find((t) => t.id === 10);
+  assert.ok(toadaBus, 'Toada bus must be created for vocal track');
+  assert.equal(puxSanitized?.busId, String(toadaBus.id));
+  assert.deepEqual(puxSanitized?.patterns[0].measureAssignments, [false, true, false, true]);
+  assert.equal(puxSanitized?.patterns[0].vocalTransposeSteps, 4);
 
   setVocalDecodeContextForTests(null);
   console.log('vocalRehydrationAndTranspose.test.ts: ALL ASSERTIONS PASSED');

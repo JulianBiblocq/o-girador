@@ -55,9 +55,14 @@ export const duplicateSelectedCellsState = (
 
   const updatedTracks = cloneTracksForTimeline(nextTracks);
 
-  const uniqueTrackIds = Array.from(new Set(cells.map(c => c.trackId)));
+  const uniqueTrackIds = Array.from(new Set(cells.map(c => c.trackId))).sort((a, b) => {
+    const ta = updatedTracks.find((t) => t.id === a);
+    const tb = updatedTracks.find((t) => t.id === b);
+    return (isToadaBus(tb || {}) ? 1 : 0) - (isToadaBus(ta || {}) ? 1 : 0);
+  });
   const pux = updatedTracks.find(t => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
   const coro = updatedTracks.find(t => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
+  const duplicatedVoiceTargets = new Set<string>();
 
   for (const trackId of uniqueTrackIds) {
     const clk = updatedTracks.find(t => t.id === trackId);
@@ -76,7 +81,21 @@ export const duplicateSelectedCellsState = (
       const targetIdx = m + L;
 
       if (isVoice) {
-        duplicateVoiceMeasure(pux, coro, m, targetIdx, isToada, isPux, nextTotal);
+        if (isToada) {
+          const puxKey = pux ? `${pux.id}:${targetIdx}` : null;
+          const coroKey = coro ? `${coro.id}:${targetIdx}` : null;
+          const dupPux = Boolean(puxKey && !duplicatedVoiceTargets.has(puxKey));
+          const dupCoro = Boolean(coroKey && !duplicatedVoiceTargets.has(coroKey));
+          if (puxKey && dupPux) duplicatedVoiceTargets.add(puxKey);
+          if (coroKey && dupCoro) duplicatedVoiceTargets.add(coroKey);
+          duplicateVoiceMeasure(dupPux ? pux : undefined, dupCoro ? coro : undefined, m, targetIdx, true, false, nextTotal);
+        } else {
+          const voiceKey = `${clk.id}:${targetIdx}`;
+          if (!duplicatedVoiceTargets.has(voiceKey)) {
+            duplicatedVoiceTargets.add(voiceKey);
+            duplicateVoiceMeasure(pux, coro, m, targetIdx, false, isPux, nextTotal);
+          }
+        }
       } else {
         const dest = updatedTracks.find(t => t.id === targetTrackId);
         if (dest) {

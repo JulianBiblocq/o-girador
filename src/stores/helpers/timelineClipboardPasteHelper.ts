@@ -37,6 +37,7 @@ export const pasteTimelineClipboardState = (
   const newPuxTrack = updatedTracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
   const newCoroTrack = updatedTracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
   const pastedCellCoords: Array<{ trackId: number; mIdx: number }> = [];
+  const writtenVoiceSlots = new Set<string>();
   const clonedMapsByTrack = new Map<number, Map<number, number>>();
   const touchedMasterIds = new Set<number>();
   const totalMeasures = Math.max(curr.totalMeasures || 4, targetM + clipboard.spanMeasures);
@@ -64,37 +65,57 @@ export const pasteTimelineClipboardState = (
     if (isToada) {
       if (entry.isToadaBusEntry) {
         if (newPuxTrack) {
-          const puxId = ensureTimelinePatternOnDestTrack(newPuxTrack, entry.puxPatternId ?? null, entry.puxSourcePattern, updatedTracks, totalMeasures, lang, getMap(newPuxTrack.id));
-          assignPatternAtMeasure(newPuxTrack, puxId, destM);
+          const slotKey = `${newPuxTrack.id}:${destM}`;
+          if (!writtenVoiceSlots.has(slotKey)) {
+            writtenVoiceSlots.add(slotKey);
+            const puxId = ensureTimelinePatternOnDestTrack(newPuxTrack, entry.puxPatternId ?? null, entry.puxSourcePattern, updatedTracks, totalMeasures, lang, getMap(newPuxTrack.id));
+            assignPatternAtMeasure(newPuxTrack, puxId, destM);
+          }
         }
         if (newCoroTrack) {
-          const coroId = ensureTimelinePatternOnDestTrack(newCoroTrack, entry.coroPatternId ?? null, entry.coroSourcePattern, updatedTracks, totalMeasures, lang, getMap(newCoroTrack.id));
-          assignPatternAtMeasure(newCoroTrack, coroId, destM);
+          const slotKey = `${newCoroTrack.id}:${destM}`;
+          if (!writtenVoiceSlots.has(slotKey)) {
+            writtenVoiceSlots.add(slotKey);
+            const coroId = ensureTimelinePatternOnDestTrack(newCoroTrack, entry.coroPatternId ?? null, entry.coroSourcePattern, updatedTracks, totalMeasures, lang, getMap(newCoroTrack.id));
+            assignPatternAtMeasure(newCoroTrack, coroId, destM);
+          }
         }
       } else {
         const isCoroSrc = entry.sourceInstId === 'coro' || Boolean(newCoroTrack?.patterns.some((p) => p.id === entry.patternId));
         const voiceTarget = isCoroSrc ? newCoroTrack : newPuxTrack;
         if (voiceTarget) {
-          const vId = ensureTimelinePatternOnDestTrack(voiceTarget, entry.patternId, entry.sourcePattern, updatedTracks, totalMeasures, lang, getMap(voiceTarget.id));
-          assignPatternAtMeasure(voiceTarget, vId, destM);
+          const slotKey = `${voiceTarget.id}:${destM}`;
+          if (!writtenVoiceSlots.has(slotKey)) {
+            writtenVoiceSlots.add(slotKey);
+            const vId = ensureTimelinePatternOnDestTrack(voiceTarget, entry.patternId, entry.sourcePattern, updatedTracks, totalMeasures, lang, getMap(voiceTarget.id));
+            assignPatternAtMeasure(voiceTarget, vId, destM);
+          }
         }
       }
       continue;
     }
 
     if (isVoicePux && newPuxTrack) {
-      const srcPtn = entry.isToadaBusEntry ? (entry.puxSourcePattern || entry.sourcePattern) : entry.sourcePattern;
-      const rawId = entry.isToadaBusEntry && entry.puxPatternId !== undefined ? entry.puxPatternId : entry.patternId;
-      const effId = ensureTimelinePatternOnDestTrack(newPuxTrack, rawId ?? null, srcPtn, updatedTracks, totalMeasures, lang, getMap(newPuxTrack.id));
-      assignPatternAtMeasure(newPuxTrack, effId, destM);
+      const slotKey = `${newPuxTrack.id}:${destM}`;
+      if (!writtenVoiceSlots.has(slotKey)) {
+        writtenVoiceSlots.add(slotKey);
+        const srcPtn = entry.isToadaBusEntry ? (entry.puxSourcePattern || entry.sourcePattern) : entry.sourcePattern;
+        const rawId = entry.isToadaBusEntry && entry.puxPatternId !== undefined ? entry.puxPatternId : entry.patternId;
+        const effId = ensureTimelinePatternOnDestTrack(newPuxTrack, rawId ?? null, srcPtn, updatedTracks, totalMeasures, lang, getMap(newPuxTrack.id));
+        assignPatternAtMeasure(newPuxTrack, effId, destM);
+      }
       continue;
     }
 
     if (isVoiceCoro && newCoroTrack) {
-      const srcPtn = entry.isToadaBusEntry ? (entry.coroSourcePattern || entry.sourcePattern) : entry.sourcePattern;
-      const rawId = entry.isToadaBusEntry && entry.coroPatternId !== undefined ? entry.coroPatternId : entry.patternId;
-      const effId = ensureTimelinePatternOnDestTrack(newCoroTrack, rawId ?? null, srcPtn, updatedTracks, totalMeasures, lang, getMap(newCoroTrack.id));
-      assignPatternAtMeasure(newCoroTrack, effId, destM);
+      const slotKey = `${newCoroTrack.id}:${destM}`;
+      if (!writtenVoiceSlots.has(slotKey)) {
+        writtenVoiceSlots.add(slotKey);
+        const srcPtn = entry.isToadaBusEntry ? (entry.coroSourcePattern || entry.sourcePattern) : entry.sourcePattern;
+        const rawId = entry.isToadaBusEntry && entry.coroPatternId !== undefined ? entry.coroPatternId : entry.patternId;
+        const effId = ensureTimelinePatternOnDestTrack(newCoroTrack, rawId ?? null, srcPtn, updatedTracks, totalMeasures, lang, getMap(newCoroTrack.id));
+        assignPatternAtMeasure(newCoroTrack, effId, destM);
+      }
       continue;
     }
 

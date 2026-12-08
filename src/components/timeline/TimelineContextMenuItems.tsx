@@ -8,6 +8,7 @@ interface TimelineContextMenuItemsProps {
   canPaste?: boolean;
   pasteDisabledReason?: string;
   showToadaDeploy: boolean;
+  showToadaContinuation?: boolean;
   measureIdx: number;
   isOverridden: boolean;
   lang: string;
@@ -17,14 +18,15 @@ interface TimelineContextMenuItemsProps {
   onDuplicate: () => void;
   onRepeat: (count: number) => void;
   onDeployToada: () => void;
+  onDeployToadaContinuation?: () => void;
   onResetToMaster: () => void;
   onClear: () => void;
 }
 
 export const TimelineContextMenuItems: React.FC<TimelineContextMenuItemsProps> = ({
   hasMultiSelect, selectedCellsCount, timelineClipboard, canPaste = Boolean(timelineClipboard), pasteDisabledReason,
-  showToadaDeploy, measureIdx, isOverridden, lang, onCopy, onCut, onPaste, onDuplicate,
-  onRepeat, onDeployToada, onResetToMaster, onClear,
+  showToadaDeploy, showToadaContinuation = false, measureIdx, isOverridden, lang, onCopy, onCut, onPaste, onDuplicate,
+  onRepeat, onDeployToada, onDeployToadaContinuation, onResetToMaster, onClear,
 }) => {
   const btnClass = 'w-full text-left px-2 py-1.5 font-bold flex items-center justify-between transition-all hover:bg-[var(--cordel-ink-dark)] hover:text-[var(--cordel-parchment-bg)] active:translate-x-0.5 cursor-pointer text-xs group';
   const pasteTitle = canPaste
@@ -60,8 +62,14 @@ export const TimelineContextMenuItems: React.FC<TimelineContextMenuItemsProps> =
         <>
           <button type="button" onClick={onDeployToada} className="w-full text-left px-2 py-1.5 font-bold flex items-center gap-2 transition-all hover:bg-[var(--cordel-accent)] hover:text-[var(--cordel-on-accent)] active:translate-x-0.5 cursor-pointer text-xs text-[var(--cordel-wood)] bg-[var(--cordel-wood)]/10">
             <Music size={13} className="shrink-0" />
-            <span>{lang === 'fr' ? `Dérouler le tour de Toada ici (dès M${measureIdx + 1})` : `Desenrolar Toada aqui (a partir de M${measureIdx + 1})`}</span>
+            <span>{lang === 'fr' ? `Insérer le tour complet ici (M${measureIdx + 1})` : `Inserir a volta completa aqui (M${measureIdx + 1})`}</span>
           </button>
+          {showToadaContinuation && onDeployToadaContinuation && (
+            <button type="button" onClick={onDeployToadaContinuation} className="w-full text-left px-2 py-1.5 mt-1 font-bold flex items-center gap-2 transition-all hover:bg-[var(--cordel-accent)] hover:text-[var(--cordel-on-accent)] active:translate-x-0.5 cursor-pointer text-xs text-[var(--cordel-wood)] bg-[var(--cordel-wood)]/15">
+              <Music size={13} className="shrink-0" />
+              <span>{lang === 'fr' ? 'Insérer la suite du tour depuis cette phrase' : 'Inserir o restante da volta a partir desta frase'}</span>
+            </button>
+          )}
           <div className="my-1 border-b border-[var(--cordel-ink-dark)]/30" />
         </>
       )}

@@ -1,4 +1,6 @@
 import { instrumentsConfig } from '../../../data';
+import { resolveEffectiveMeasureBpm } from '../../../utils/vocal/vocalTempoCompatibility';
+import { resolveCellTempoMismatch } from './timelineVocalMismatchHelper';
 import { resolveTimelineTrackMeasureData } from '../TimelineTrackToadaMirror';
 import {
   TimelineHitResult, TimelineHitZone, TimelineRowLayout,
@@ -13,6 +15,7 @@ export interface TimelineCanvasHitTestParams {
   measureWidths: number[]; measureLeftPositions: number[];
   rowLayouts: TimelineRowLayout[]; tracks: any[]; tracksMeta: any[];
   timeSig: string; measureTimeSigs?: Record<number, string>; lang: string;
+  bpm?: number; measureBpms?: number[]; packFallbackBpm?: number | null;
 }
 
 function makeAnchorRect(left: number, top: number, width: number, height: number): DOMRect {
@@ -65,7 +68,8 @@ export function resolveTimelineCanvasHit(params: TimelineCanvasHitTestParams): T
   const coroTrack = hitRow.isToada ? (tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro') || null) : null;
 
   const m = resolveTimelineTrackMeasureData(measureIdx, hitRow.isToada, liveTrack, trackInst, hitRow.trackIndex, tracksMeta, trackMeta, hitRow.isLinkedSlave, puxTrack, coroTrack, tracks);
-  const effTrackId = hitRow.isLinkedSlave ? trackMeta.id : m.currentTrackId;
+  const effTrackId = (hitRow.isLinkedSlave || hitRow.isToada) ? trackMeta.id : m.currentTrackId;
+  const patternOwnerTrackId = m.activeTrack?.id ?? effTrackId;
   const curInst = hitRow.isLinkedSlave ? trackInst : (m.currentInst || trackInst);
   const patternId = m.activePattern?.id ?? -1;
   const patternIdx = m.activePattern && m.activeTrack?.patterns ? m.activeTrack.patterns.findIndex((p: any) => p.id === m.activePattern!.id) : -1;
@@ -78,10 +82,23 @@ export function resolveTimelineCanvasHit(params: TimelineCanvasHitTestParams): T
   if (!isMacro) {
     const b = computeMeasureHeaderBadgeBounds({ cellX, cellY, cellW, isMacro: false, isToada: hitRow.isToada, patternId, activePatternName, relativeIdx: m.relativeIdx, spanMeasures: m.spanMeasures, toadaVocalBadges: m.toadaVocalBadges, instType: curInst.type, instId: curInst.id, variationsCount, lang: params.lang });
     if (b.hasVarBtn && canvasX >= b.varBtnX && canvasX <= b.varBtnX + b.varBtnW && canvasY >= b.varBtnY && canvasY <= b.varBtnY + b.varBtnH) zone = 'variation-toggle';
-    else if (b.hasBadge && !hitRow.isToada && canvasX >= b.badgeX && canvasX <= b.badgeX + b.badgeW && canvasY >= b.badgeY && canvasY <= b.badgeY + b.badgeH) zone = 'pattern-badge';
-  } else if (!isMinZoom && !hitRow.isToada && relCellX >= Math.max(0, cellW - 24)) {
+    else if (b.hasBadge && canvasX >= b.badgeX && canvasX <= b.badgeX + b.badgeW && canvasY >= b.badgeY && canvasY <= b.badgeY + b.badgeH) zone = 'pattern-badge';
+  } else if (!isMinZoom && relCellX >= Math.max(0, cellW - 24)) {
     zone = 'pattern-badge';
   }
+
+  const effBpm = resolveEffectiveMeasureBpm(measureIdx, params.measureBpms, params.bpm);
+  const tempoMismatch = resolveCellTempoMismatch({
+    isToada: hitRow.isToada,
+    instId: curInst.id,
+    instType: curInst.type,
+    activePattern: m.activePattern,
+    puxTrack,
+    coroTrack,
+    measureIdx,
+    effectiveMeasureBpm: effBpm,
+    packFallbackBpm: params.packFallbackBpm,
+  });
 
   const timeSigStr = params.measureTimeSigs?.[measureIdx] || params.timeSig || '4/4';
   const { defaultBeats, beatRes, stepsInMeasure } = resolveMeasureBeatSteps(timeSigStr, m.activePattern?.beatResolutions);
@@ -92,12 +109,12 @@ export function resolveTimelineCanvasHit(params: TimelineCanvasHitTestParams): T
   for (let b = 0; b < bIdx; b++) stepIdx += beatRes[b] ?? 4;
 
   return {
-    trackId: effTrackId, trackIndex: hitRow.trackIndex, measureIdx,
+    trackId: effTrackId, trackIndex: hitRow.trackIndex, measureIdx, patternOwnerTrackId,
     stepIdx, actualStepIdx: (m.relativeIdx || 0) * 16 + stepIdx, stepsInMeasure,
     patternId, patternIdx, relativeIdx: m.relativeIdx, spanMeasures: m.spanMeasures,
     zone, isToada: hitRow.isToada, isSilence: m.isSilence,
     instId: curInst.id, instType: curInst.type, allowedStrokes: Object.keys(curInst.colors || {}),
-    measureAllowVariations, variationsCount, cellX, cellY, cellW, cellH, relCellX,
+    measureAllowVariations, variationsCount, tempoMismatch, cellX, cellY, cellW, cellH, relCellX,
     anchorRect: makeAnchorRect(cachedContainerRect.left + headerOffsetX + cellX, cachedContainerRect.top + cellY, cellW, cellH),
   };
 }
@@ -121,7 +138,7 @@ export function computeLassoSelectedCells(params: {
 
   for (let r = 0; r < rowLayouts.length; r++) {
     const row = rowLayouts[r];
-    if (row.isToada || row.top + row.height < minY || row.top > maxY) continue;
+    if (row.top + row.height < minY || row.top > maxY) continue;
     for (let m = start; m <= end; m++) {
       const key = `${row.trackId}:${m}`;
       if (!seen.has(key)) { seen.add(key); out.push({ trackId: row.trackId, mIdx: m }); }

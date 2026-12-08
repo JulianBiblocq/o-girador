@@ -35,6 +35,7 @@ export function handleAddTrackInstrumentHelper(
       instrumentIdx: instIdx,
       isBusFolder: true,
       isSequencerFolded: false,
+      customName: 'Toada',
       patterns: [],
       isMute: false,
       isSolo: false,

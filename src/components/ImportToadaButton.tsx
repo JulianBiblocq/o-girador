@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { useSequencerStore } from '../stores/useSequencerStore';
 import { importToadaPackIntoSequencer } from '../utils/toadaPackImporter';
+import { hasWrittenMusicalContent } from '../utils/vocal/toadaImportHelpers';
 import { CloudToadaPickerModal } from './CloudToadaPickerModal';
 import { ToadaImportModal } from './ToadaImportModal';
 import { Cloud } from 'lucide-react';
@@ -21,18 +22,24 @@ export const ImportToadaButton: React.FC<ImportToadaButtonProps> = ({ lang = 'fr
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [pendingPack, setPendingPack] = useState<any>(null);
+  const [hasWrittenContent, setHasWrittenContent] = useState(false);
 
   const handleSelectCloudPack = (pack: any) => {
+    setHasWrittenContent(hasWrittenMusicalContent(useSequencerStore.getState().tracks));
     setPendingPack(pack);
     setIsModalOpen(true);
   };
 
-  const handleConfirmImport = async (startMeasureIdx: number | null) => {
+  const handleConfirmImport = async (startMeasureIdx: number | null, preserveMasterBpm?: boolean) => {
     if (!pendingPack) return;
     setIsModalOpen(false);
     setIsLoading(true);
     try {
-      await importToadaPackIntoSequencer(null, { deployStartMeasureIdx: startMeasureIdx, pack: pendingPack });
+      await importToadaPackIntoSequencer(null, {
+        deployStartMeasureIdx: startMeasureIdx,
+        pack: pendingPack,
+        preserveMasterBpm,
+      });
     } catch (err: any) {
       console.error('[ImportToadaButton] Erreur import toada:', err);
       const errMsg = lang === 'fr' ? `Échec import Toada : ${err?.message || 'erreur'}` : `Falha ao importar Toada : ${err?.message || 'erro'}`;
@@ -79,6 +86,7 @@ export const ImportToadaButton: React.FC<ImportToadaButtonProps> = ({ lang = 'fr
           toadaTitle={pendingPack.project?.title || pendingPack.metadata?.title || pendingPack.title || 'Toada Cloud'}
           patternsCount={pendingPack.patterns?.length || 0}
           totalMeasures={totalMeasures}
+          hasWrittenContent={hasWrittenContent}
           onConfirm={handleConfirmImport}
           onClose={() => { setIsModalOpen(false); setPendingPack(null); }}
           lang={lang}

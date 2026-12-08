@@ -26,16 +26,25 @@ export const copyTimelineSelectionState = (
   const entries: TimelineClipboardEntry[] = [];
   const puxTrack = state.tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
   const coroTrack = state.tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
+  const toadaBusMeasures = new Set<number>();
+  for (const tid of uniqueTrackIds) {
+    const tr = state.tracks.find((t) => t.id === tid);
+    if (tr && isToadaBus(tr)) {
+      cells.filter((c) => c.trackId === tid).forEach((c) => toadaBusMeasures.add(c.mIdx));
+    }
+  }
 
   for (const trackId of uniqueTrackIds) {
     const track = state.tracks.find((t) => t.id === trackId);
     if (!track) continue;
     const isToadaBusTrack = isToadaBus(track);
+    const isVocalChild = Boolean((puxTrack && track.id === puxTrack.id) || (coroTrack && track.id === coroTrack.id));
     const isLinkedSlave = Boolean(track.linkedToTrackId && !track.isLinkFolder && !track.isLinkMaster);
     const sourceInstId = resolveTrackInstrumentId(track, state.tracks);
 
     for (let m = minM; m <= maxM; m++) {
       if (!cells.some((c) => c.trackId === trackId && c.mIdx === m)) continue;
+      if (isVocalChild && toadaBusMeasures.has(m)) continue;
       const relativeM = m - minM;
       if (isLinkedSlave) {
         const master = resolveMasterTrack(track.id, state.tracks);

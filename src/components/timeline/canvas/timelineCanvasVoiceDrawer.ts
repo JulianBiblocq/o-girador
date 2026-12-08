@@ -116,3 +116,52 @@ export function drawDetailedVoiceSteps(params: {
     idx = endIdx + 1;
   }
 }
+
+/**
+ * Dessine un badge vectoriel compact d'alerte BPM (> 30 % d'écart) sans emoji Unicode.
+ */
+export function drawVocalTempoMismatchBadge(
+  ctx: CanvasRenderingContext2D,
+  cellX: number,
+  cellY: number,
+  cellW: number,
+  isMacro: boolean,
+  theme: TimelineCanvasTheme
+): void {
+  if (cellW < 22) return;
+  const showLabel = cellW >= 54;
+  const bw = showLabel ? 40 : 16;
+  const bh = isMacro ? 14 : 16;
+  const bx = cellX + cellW - bw - 4;
+  const by = cellY + (isMacro ? 3 : 4);
+
+  ctx.save();
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = theme.inkBorder;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+  const tx = bx + (showLabel ? 7 : bw / 2);
+  const tyTop = by + 3;
+  const tyBot = by + bh - 3.5;
+  ctx.beginPath();
+  ctx.moveTo(tx, tyTop);
+  ctx.lineTo(tx + 4.5, tyBot);
+  ctx.lineTo(tx - 4.5, tyBot);
+  ctx.closePath();
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(tx - 0.6, tyTop + 2.8, 1.2, 3.2);
+  ctx.fillRect(tx - 0.6, tyBot - 2.1, 1.2, 1.1);
+
+  if (showLabel) {
+    ctx.font = `bold 8px ${theme.fontSans}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BPM', bx + 14, by + bh / 2 + 0.5);
+  }
+  ctx.restore();
+}

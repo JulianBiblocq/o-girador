@@ -2,6 +2,8 @@ import { instrumentsConfig } from '../../../data';
 import { getEffectiveMuteState, getVisibleTimelineTrackIds, isToadaBus, isToadaChild } from '../../../stores/useSequencerStore';
 import { getInstrumentPrimaryStrongColor } from '../../../utils/colorHelpers';
 import { isSlaveTrack, resolveMasterTrack } from '../../../utils/trackMasterResolver';
+import { resolveEffectiveMeasureBpm } from '../../../utils/vocal/vocalTempoCompatibility';
+import { resolveCellTempoMismatch } from './timelineVocalMismatchHelper';
 import { resolveTimelineTrackMeasureData } from '../TimelineTrackToadaMirror';
 import { drawTimelineTrackMeasureCell } from './timelineCanvasCellDrawer';
 import { getTimelineCanvasTheme, withHexAlpha } from './timelineCanvasThemeCache';
@@ -90,11 +92,23 @@ export function renderTimelineTracksCanvas(params: TimelineCanvasRenderParams): 
       const inLoop = params.loopStartMeasure !== null && params.loopEndMeasure !== null && mIdx >= params.loopStartMeasure && mIdx <= params.loopEndMeasure;
       const loopStatus = params.loopStartMeasure !== null && params.loopEndMeasure !== null ? (inLoop ? (params.isLoopRegionActive ? 'inside-active' : 'none') : params.isLoopRegionActive ? 'outside-active' : 'none') : 'none';
       const pIdx = m.activePattern && m.activeTrack?.patterns ? m.activeTrack.patterns.findIndex((p: any) => p.id === m.activePattern!.id) : -1;
-      const effTrackId = row.isLinkedSlave ? trackMeta.id : m.currentTrackId;
+      const effTrackId = (row.isLinkedSlave || row.isToada) ? trackMeta.id : m.currentTrackId;
       const isMulti = params.selectedTimelineCells.some((c) => c.trackId === effTrackId && c.mIdx === mIdx);
       const isActive = params.selectedTimelineCells.length === 0 && params.activeTimelineCell?.trackId === effTrackId && params.activeTimelineCell?.measureIdx === mIdx;
       const curInst = row.isLinkedSlave ? trackInst : (m.currentInst || trackInst);
       const hasChildOverrides = false;
+      const effBpm = resolveEffectiveMeasureBpm(mIdx, params.measureBpms, params.bpm);
+      const tempoMismatch = resolveCellTempoMismatch({
+        isToada: row.isToada,
+        instId: curInst.id,
+        instType: curInst.type,
+        activePattern: m.activePattern,
+        puxTrack,
+        coroTrack,
+        measureIdx: mIdx,
+        effectiveMeasureBpm: effBpm,
+        packFallbackBpm: params.packFallbackBpm,
+      });
 
       drawTimelineTrackMeasureCell({
         ctx, cellX, cellY: drawY, cellW, cellH: row.height, mIdx, trackId: effTrackId,
@@ -110,6 +124,7 @@ export function renderTimelineTracksCanvas(params: TimelineCanvasRenderParams): 
         instColors: curInst.colors || row.instColors, activePatternName: m.isSilence ? (params.lang === 'fr' ? 'Silence' : 'Silêncio') : (m.activePattern?.name ?? null),
         sliceSteps: m.sliceSteps, variationsCount: m.activePattern?.variations?.length ?? 0,
         measureAllowVariations: m.activePattern?.measureAllowVariations?.[mIdx] ?? true,
+        hasTempoMismatch: Boolean(tempoMismatch),
         currentTrack: row.isLinkedSlave ? liveTrack : (m.activeTrack || liveTrack), tracks,
         isLeftHanded: params.isLeftHanded, isEcoMode: params.isEcoMode, lang: params.lang,
         measureTimeSigs: params.measureTimeSigs, timeSig: params.timeSig, focusCtx: params.focusCtx, theme,
