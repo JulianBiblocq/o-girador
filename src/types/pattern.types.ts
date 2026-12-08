@@ -72,6 +72,7 @@ export interface Pattern {
   vocalBpmSync?: boolean;
   vocalAudioData?: string;
   vocalAudioUrl?: string;
+  cantadorPatternId?: string;
   vocalNudge?: number;
   vocalTrimStart?: number;
   vocalClip?: VocalClipMeta;

@@ -2,9 +2,16 @@
  * vocalDspPrewarmer.ts
  * Pré-chauffage proactif en arrière-plan (`src/workers/vocalDsp.worker.ts`) dès la fin de l'import
  * ou chargement d'une Toada, et dès que `currentBpm` ou `vocalTransposeSteps` change
- * (avec debounce de 80 ms pendant le glissement du curseur de BPM) (< 85 lignes).
+ * (avec debounce de 80 ms pendant le glissement du curseur de BPM).
+ * Filtre strictement les BPM cibles aux mesures assignées compatibles à <= 30 %
+ * (ou `liveBpm` uniquement si non assigné et compatible à <= 30 %).
  */
 import { useAudioStore } from '../../stores/useAudioStore';
+import type { Pattern } from '../../types/pattern.types';
+import {
+  evaluateVocalTempoCompatibility,
+  resolveEffectiveMeasureBpm,
+} from '../../utils/vocal/vocalTempoCompatibility';
 import { requestVocalPatternDspAsync } from './vocalPatternBufferCache';
 
 let prewarmDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -22,6 +29,41 @@ function getSequencerStateSnapshot(): any {
   return null;
 }
 
+/**
+ * Résout les BPM cibles à pré-chauffer dans le Worker DSP pour un pattern vocal :
+ * - Assigné sur au moins une mesure : uniquement les BPM de ces mesures compatibles à <= 30 %.
+ * - Non assigné (banque Toada) : uniquement `liveBpm` s'il est compatible à <= 30 %.
+ */
+export function resolvePrewarmTargetBpmsForPattern(
+  pat: Pattern,
+  liveBpm: number,
+  measureBpms?: readonly number[] | null,
+  packFallbackBpm?: number | null
+): number[] {
+  const targetBpms = new Set<number>();
+  let hasAnyAssignment = false;
+
+  if (Array.isArray(pat.measureAssignments)) {
+    for (let mIdx = 0; mIdx < pat.measureAssignments.length; mIdx++) {
+      if (!pat.measureAssignments[mIdx]) continue;
+      hasAnyAssignment = true;
+      const effBpm = resolveEffectiveMeasureBpm(mIdx, measureBpms, liveBpm);
+      if (evaluateVocalTempoCompatibility(pat, effBpm, packFallbackBpm).isCompatible) {
+        targetBpms.add(Math.round(effBpm));
+      }
+    }
+  }
+
+  if (!hasAnyAssignment) {
+    const safeLive = Number.isFinite(liveBpm) && liveBpm > 0 ? liveBpm : 88;
+    if (evaluateVocalTempoCompatibility(pat, safeLive, packFallbackBpm).isCompatible) {
+      targetBpms.add(Math.round(safeLive));
+    }
+  }
+
+  return Array.from(targetBpms);
+}
+
 function executeVocalDspPrewarm(overrideBpm?: number, overrideTranspositionSemitones?: number): void {
   try {
     const seqState = getSequencerStateSnapshot();
@@ -29,6 +71,7 @@ function executeVocalDspPrewarm(overrideBpm?: number, overrideTranspositionSemit
     const audioState = useAudioStore.getState();
     const liveBpm = Number(overrideBpm ?? seqState.bpm ?? 88);
     const globalTranspose = Number(overrideTranspositionSemitones ?? seqState.vocalTransposeSteps ?? 0);
+    const packFallbackBpm = seqState.metadata?.officialBpm ?? null;
 
     for (const track of seqState.tracks || []) {
       for (const pat of track.patterns || []) {
@@ -47,14 +90,12 @@ function executeVocalDspPrewarm(overrideBpm?: number, overrideTranspositionSemit
         const trackTuningSt = Math.round((track.tuning ?? 0) * 12);
         const patTranspose = Number((pat as any).vocalTransposeSteps ?? globalTranspose) + trackTuningSt;
 
-        const targetBpms = new Set<number>([Math.round(liveBpm)]);
-        if (Array.isArray(pat.measureAssignments) && Array.isArray(seqState.measureBpms)) {
-          pat.measureAssignments.forEach((assigned: boolean, mIdx: number) => {
-            if (assigned && seqState.measureBpms[mIdx] > 0) {
-              targetBpms.add(Math.round(seqState.measureBpms[mIdx]));
-            }
-          });
-        }
+        const targetBpms = resolvePrewarmTargetBpmsForPattern(
+          pat,
+          liveBpm,
+          seqState.measureBpms,
+          packFallbackBpm
+        );
 
         for (const targetBpm of targetBpms) {
           void requestVocalPatternDspAsync(

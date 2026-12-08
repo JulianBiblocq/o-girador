@@ -113,6 +113,9 @@ export function convertToadaPattern(
   fillMissingAttackLyrics(fullMain.activeSteps, fullMain.lyrics, p.assignedLyricsText);
   const pre = processSteps(normalizeVocalStepsV1ToV2(anacrusisRaw, gVer), 16, roleSymbol, ignoreMelodyPitch);
   const hasTailBeat = Boolean(p.hasTailBeat || p.exitBeat === 1 || normMain.slice(stepsCount, stepsCount + 4).some(isStepActive));
+  const variant = p.variants?.[p.activeVariantKey] || (Object.values(p.variants || {})[0] as any);
+  const cantadorPatternId = p.id !== undefined && p.id !== null ? String(p.id) : undefined;
+  const vocalAudioUrl = p.audioUrl || variant?.audioUrl || undefined;
 
   return {
     id: numId, name: p.name || (role === 'coro' ? 'Coro' : 'Puxador'), steps: stepsCount,
@@ -124,6 +127,7 @@ export function convertToadaPattern(
     tailLyrics: fullMain.lyrics.slice(stepsCount, stepsCount + 4),
     measureAssignments: Array(totalMeasures).fill(false), vocalMode: hasAudio ? 'micro' : 'synth',
     vocalClip: clipMeta, vocalBpmSync: true, vocalBaseBpm: effectiveBpm, hasVocalAudio: hasAudio,
+    vocalAudioUrl, cantadorPatternId,
     ignoreMelodyPitch, hasTailBeat, packTranspositionSemitones: Number(p.transpositionSemitones ?? clipMeta?.packTranspositionSemitones ?? 0),
     preRollActiveSteps: pre.activeSteps, preRollNotes: pre.notes, preRollLyrics: pre.lyrics,
     preRollVolumes: pre.volumes, preRollDecays: pre.decays, hasAnacrusis,

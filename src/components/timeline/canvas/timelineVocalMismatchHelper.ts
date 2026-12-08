@@ -1,14 +1,19 @@
 /**
  * timelineVocalMismatchHelper.ts
- * Résout l'alerte de tempo (> 30 %) pour le rendu et le hit-testing Canvas Timeline.
+ * Résout l'alerte de tempo (> 30 % ou saut intra-bloc multi-mesures) pour le rendu et le hit-testing Canvas Timeline.
  */
 import type { Pattern } from '../../../types/pattern.types';
-import { evaluateVocalTempoCompatibility } from '../../../utils/vocal/vocalTempoCompatibility';
+import {
+  evaluateVocalTempoCompatibility,
+  resolvePatternBlockStartMeasure,
+} from '../../../utils/vocal/vocalTempoCompatibility';
 
 export interface CellTempoMismatchInfo {
-  patternRefBpm: number;
+  patternRefBpm: number | null;
   effectiveMeasureBpm: number;
   relativeDiff: number;
+  hasIntraBlockTempoJump?: boolean;
+  intraBlockStartBpm?: number | null;
 }
 
 /**
@@ -23,6 +28,8 @@ export function resolveCellTempoMismatch(params: {
   coroTrack?: { patterns?: Pattern[] } | null;
   measureIdx: number;
   effectiveMeasureBpm: number;
+  measureBpms?: readonly number[] | null;
+  fallbackBpm?: number | null;
   packFallbackBpm?: number | null;
 }): CellTempoMismatchInfo | null {
   const candidates: Pattern[] = [];
@@ -40,13 +47,20 @@ export function resolveCellTempoMismatch(params: {
 
   let worst: CellTempoMismatchInfo | null = null;
   for (const pat of candidates) {
-    const res = evaluateVocalTempoCompatibility(pat, params.effectiveMeasureBpm, params.packFallbackBpm);
-    if (res.isIncompatible && res.patternRefBpm !== null) {
+    const startMeasureIdx = resolvePatternBlockStartMeasure(pat, params.measureIdx);
+    const res = evaluateVocalTempoCompatibility(pat, params.effectiveMeasureBpm, params.packFallbackBpm, {
+      startMeasureIdx,
+      measureBpms: params.measureBpms,
+      fallbackBpm: params.fallbackBpm ?? params.effectiveMeasureBpm,
+    });
+    if (res.isIncompatible) {
       if (!worst || res.relativeDiff > worst.relativeDiff) {
         worst = {
           patternRefBpm: res.patternRefBpm,
           effectiveMeasureBpm: res.effectiveMeasureBpm,
           relativeDiff: res.relativeDiff,
+          hasIntraBlockTempoJump: res.hasIntraBlockTempoJump,
+          intraBlockStartBpm: res.intraBlockStartBpm,
         };
       }
     }

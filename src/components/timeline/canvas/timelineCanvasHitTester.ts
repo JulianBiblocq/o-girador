@@ -97,6 +97,8 @@ export function resolveTimelineCanvasHit(params: TimelineCanvasHitTestParams): T
     coroTrack,
     measureIdx,
     effectiveMeasureBpm: effBpm,
+    measureBpms: params.measureBpms,
+    fallbackBpm: params.bpm,
     packFallbackBpm: params.packFallbackBpm,
   });
 

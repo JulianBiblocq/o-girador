@@ -14,7 +14,12 @@ export interface TimelineHitResult {
   zone: TimelineHitZone; isToada: boolean; isSilence: boolean;
   instId: string; instType: string; allowedStrokes: string[];
   measureAllowVariations: boolean; variationsCount: number;
-  tempoMismatch?: { patternRefBpm: number; effectiveMeasureBpm: number } | null;
+  tempoMismatch?: {
+    patternRefBpm: number | null;
+    effectiveMeasureBpm: number;
+    hasIntraBlockTempoJump?: boolean;
+    intraBlockStartBpm?: number | null;
+  } | null;
   cellX: number; cellY: number; cellW: number; cellH: number; relCellX: number;
   anchorRect: DOMRect;
 }

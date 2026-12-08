@@ -74,7 +74,14 @@ export function ensureToadaBusAndVocalTracks(
 
   const primaryBus = existingBuses[0];
   const normalizedBus: TrackGroup = primaryBus
-    ? { ...primaryBus, instrumentIdx: toadaIdx, isBusFolder: true, customName: 'Toada', patterns: [] }
+    ? {
+        ...primaryBus,
+        instrumentIdx: toadaIdx,
+        isBusFolder: true,
+        isLinkFolder: false,
+        customName: 'Toada',
+        patterns: [],
+      }
     : {
         ...BASE_VOCAL_TRACK_DEFAULTS,
         id: allocId(),
@@ -83,12 +90,19 @@ export function ensureToadaBusAndVocalTracks(
         volumeVal: 75,
         selectedPatternId: -1,
         isBusFolder: true,
+        isLinkFolder: false,
         isFolded: false,
         isSequencerFolded: false,
         customName: 'Toada',
       };
 
   const busIdStr = String(normalizedBus.id);
+  const vocalFamilyIds = new Set<string>([
+    busIdStr,
+    ...existingBuses.map((b) => String(b.id)),
+    ...rawPuxLeaves.map((t) => String(t.id)),
+    ...rawCoroLeaves.map((t) => String(t.id)),
+  ]);
   const makeLeaf = (instIdx: number): TrackGroup => ({
     ...BASE_VOCAL_TRACK_DEFAULTS,
     id: allocId(),
@@ -99,9 +113,19 @@ export function ensureToadaBusAndVocalTracks(
     selectedPatternId: 0,
     tuning: 0,
   });
+  const normalizeLeaf = (t: TrackGroup, instIdx: number): TrackGroup => {
+    const linkedToVocalFamily = Boolean(t.linkedToTrackId && vocalFamilyIds.has(String(t.linkedToTrackId)));
+    return {
+      ...t,
+      instrumentIdx: instIdx,
+      busId: busIdStr,
+      isLinkFolder: false,
+      ...(linkedToVocalFamily ? { linkedToTrackId: undefined, isLinkMaster: false } : {}),
+    };
+  };
 
-  const puxLeaves: TrackGroup[] = rawPuxLeaves.map((t) => ({ ...t, instrumentIdx: puxIdx, busId: busIdStr }));
-  const coroLeaves: TrackGroup[] = rawCoroLeaves.map((t) => ({ ...t, instrumentIdx: coroIdx, busId: busIdStr }));
+  const puxLeaves: TrackGroup[] = rawPuxLeaves.map((t) => normalizeLeaf(t, puxIdx));
+  const coroLeaves: TrackGroup[] = rawCoroLeaves.map((t) => normalizeLeaf(t, coroIdx));
   if (createMissing && puxLeaves.length === 0) puxLeaves.push(makeLeaf(puxIdx));
   if (createMissing && coroLeaves.length === 0) coroLeaves.push(makeLeaf(coroIdx));
 

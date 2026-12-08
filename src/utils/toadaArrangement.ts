@@ -13,8 +13,8 @@ import {
   type DeployToadaCycleResult,
 } from './vocal/toadaCycleDeployer';
 import {
-  evaluateVocalTempoCompatibility,
-  resolveEffectiveMeasureBpm,
+  evaluateVocalSpanTempoCompatibility,
+  resolvePatternBlockStartMeasure,
 } from './vocal/vocalTempoCompatibility';
 
 export { deployToadaCycleFromSlot, previewToadaDeploymentFromSlot };
@@ -145,8 +145,16 @@ export function resolveToadaCandidatesForPlacement(
     coroTrack?.patterns.find((p) => p.id === patternId);
   if (!placedPat) return null;
 
-  const effBpm = resolveEffectiveMeasureBpm(measureIdx, state.measureBpms, state.bpm);
-  if (evaluateVocalTempoCompatibility(placedPat, effBpm, state.metadata?.officialBpm).isIncompatible) {
+  const blockStartM = resolvePatternBlockStartMeasure(placedPat, measureIdx);
+  if (
+    evaluateVocalSpanTempoCompatibility(
+      placedPat,
+      blockStartM,
+      state.measureBpms,
+      state.bpm,
+      state.metadata?.officialBpm
+    ).isIncompatible
+  ) {
     return null;
   }
 

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { useAudioStore } from '../../../stores/useAudioStore';
 import { selectTracksMeta, useSequencerStore } from '../../../stores/useSequencerStore';
-import { formatVocalTempoMismatchTooltip } from '../../../utils/vocal/vocalTempoCompatibility';
+import { formatVocalTempoCompatibilityTooltip } from '../../../utils/vocal/vocalTempoCompatibility';
 import { resolveTimelineCanvasHit } from './timelineCanvasHitTester';
 import { TimelineHitResult, TimelineRowLayout } from './timelineCanvasTypes';
 import { useTimelineCanvasLassoAndTouch } from './useTimelineCanvasLassoAndTouch';
@@ -91,7 +91,7 @@ export function useTimelineCanvasInteractions(params: UseTimelineCanvasInteracti
       el.style.cursor = hit && (hit.zone === 'pattern-badge' || hit.zone === 'variation-toggle') ? 'pointer' : 'default';
       const lang = useSequencerStore.getState().lang || 'fr';
       const nextTitle = hit?.tempoMismatch
-        ? formatVocalTempoMismatchTooltip(hit.tempoMismatch.patternRefBpm, hit.tempoMismatch.effectiveMeasureBpm, lang)
+        ? formatVocalTempoCompatibilityTooltip(hit.tempoMismatch, lang)
         : '';
       if (el.title !== nextTitle) el.title = nextTitle;
     }

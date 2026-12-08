@@ -29,8 +29,43 @@ export function sanitizeTrackLinkingAndBuses(tracks: TrackGroup[]): TrackGroup[]
   const caixasBus = tracks.find(
     (t) => t.isBusFolder && (t.customName?.toUpperCase().includes('CAIXA') || t.instrumentIdx === 3)
   );
+  const toadaBus = tracks.find(
+    (t) =>
+      t.isBusFolder &&
+      (t.customName === 'Toada' ||
+        String(t.id) === 'toada' ||
+        t.instrumentIdx === 12 ||
+        Boolean((t as any).isToadaBus))
+  );
+  const toadaBusIdStr = toadaBus ? String(toadaBus.id) : null;
+  const vocalLeafIds = new Set<string>(
+    tracks
+      .filter((t) => !t.isBusFolder && !t.isLinkFolder && (t.instrumentIdx === 10 || t.instrumentIdx === 11))
+      .map((t) => String(t.id))
+  );
 
   return tracks.map((track) => {
+    // Préservation stricte du bus dossier Toada (12) et du busId des pistes Puxador (10) / Coro (11)
+    if (toadaBus && track.id === toadaBus.id) {
+      return { ...track, isBusFolder: true, isLinkFolder: false };
+    }
+    if (!track.isBusFolder && !track.isLinkFolder && (track.instrumentIdx === 10 || track.instrumentIdx === 11)) {
+      const currentBusId =
+        track.busId !== undefined && track.busId !== null && String(track.busId).trim() !== ''
+          ? String(track.busId)
+          : undefined;
+      const resolvedBusId = toadaBusIdStr ?? currentBusId;
+      const linkedToToadaFamily = Boolean(
+        track.linkedToTrackId &&
+          (String(track.linkedToTrackId) === toadaBusIdStr || vocalLeafIds.has(String(track.linkedToTrackId)))
+      );
+      return {
+        ...track,
+        ...(resolvedBusId !== undefined ? { busId: resolvedBusId } : {}),
+        ...(linkedToToadaFamily ? { linkedToTrackId: undefined, isLinkMaster: false } : {}),
+      };
+    }
+
     if (track.isBusFolder && track.customName?.toUpperCase().includes('ALFAIA') && shouldUnlinkAlfaias) {
       return { ...track, isLinkFolder: false };
     }

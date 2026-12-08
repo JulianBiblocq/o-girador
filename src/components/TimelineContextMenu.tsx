@@ -6,7 +6,7 @@ import { getPasteDisabledReason } from '../utils/patternPasteNormalizer';
 import { TimelinePatternMiniCard } from './timeline/TimelinePatternMiniCard';
 import { resolveActivePatternForCell, cloneAndIsolatePatternOnMeasure } from '../utils/timelinePatternResolver';
 import { resolveToadaCandidatesForPlacement } from '../utils/toadaArrangement';
-import { evaluateVocalTempoCompatibility, formatVocalTempoMismatchTooltip, resolveEffectiveMeasureBpm } from '../utils/vocal/vocalTempoCompatibility';
+import { evaluateVocalSpanTempoCompatibility, formatVocalTempoCompatibilityTooltip, resolvePatternBlockStartMeasure } from '../utils/vocal/vocalTempoCompatibility';
 import { TimelineContextMenuHeader } from './timeline/TimelineContextMenuHeader';
 import { TimelineContextMenuItems } from './timeline/TimelineContextMenuItems';
 
@@ -99,12 +99,17 @@ export const TimelineContextMenu: React.FC = () => {
     }
   }
 
-  const effMeasureBpm = resolveEffectiveMeasureBpm(menuData.measureIdx, measureBpms, bpm);
   const activeTempoCompat = isToada && activePattern
-    ? evaluateVocalTempoCompatibility(activePattern, effMeasureBpm, officialBpm)
+    ? evaluateVocalSpanTempoCompatibility(
+        activePattern,
+        resolvePatternBlockStartMeasure(activePattern, menuData.measureIdx),
+        measureBpms,
+        bpm,
+        officialBpm
+      )
     : null;
-  const tempoWarningText = activeTempoCompat?.isIncompatible && activeTempoCompat.patternRefBpm !== null
-    ? formatVocalTempoMismatchTooltip(activeTempoCompat.patternRefBpm, activeTempoCompat.effectiveMeasureBpm, lang)
+  const tempoWarningText = activeTempoCompat?.isIncompatible
+    ? formatVocalTempoCompatibilityTooltip(activeTempoCompat, lang)
     : null;
 
   const handleDeployToada = () => {

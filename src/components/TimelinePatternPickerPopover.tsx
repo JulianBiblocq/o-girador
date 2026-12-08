@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useSequencerStore, isToadaBus } from '../stores/useSequencerStore';
 import { instrumentsConfig } from '../data';
 import { checkAndTriggerToadaQuickPrompt } from '../utils/toadaArrangement';
-import { evaluateVocalTempoCompatibility, formatVocalTempoMismatchTooltip, resolveEffectiveMeasureBpm } from '../utils/vocal/vocalTempoCompatibility';
+import { evaluateVocalSpanTempoCompatibility, formatVocalTempoCompatibilityTooltip } from '../utils/vocal/vocalTempoCompatibility';
 import { TimelinePatternPickerList } from './timeline/TimelinePatternPickerList';
 import { resolvePatternsListForTrack, resolveActivePatternForCell } from '../utils/timelinePatternResolver';
 
@@ -58,15 +58,10 @@ export const TimelinePatternPickerPopover: React.FC<TimelinePatternPickerPopover
   const isVocalContext = isToadaMode || inst?.type === 'voice' || inst?.id === 'puxador' || inst?.id === 'coro';
   const tempoMismatchByPatternId: Record<string, string> = {};
   if (isVocalContext) {
-    const effBpm = resolveEffectiveMeasureBpm(measureIdx, measureBpms, bpm);
     patternsList.forEach((p) => {
-      const compat = evaluateVocalTempoCompatibility(p, effBpm, officialBpm);
-      if (compat.isIncompatible && compat.patternRefBpm !== null) {
-        tempoMismatchByPatternId[String(p.id)] = formatVocalTempoMismatchTooltip(
-          compat.patternRefBpm,
-          compat.effectiveMeasureBpm,
-          lang
-        );
+      const compat = evaluateVocalSpanTempoCompatibility(p, measureIdx, measureBpms, bpm, officialBpm);
+      if (compat.isIncompatible) {
+        tempoMismatchByPatternId[String(p.id)] = formatVocalTempoCompatibilityTooltip(compat, lang);
       }
     });
   }

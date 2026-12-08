@@ -7,6 +7,7 @@
 import { instrumentsConfig } from '../../universes/maracatu/presets/instrumentsConfig';
 import type { Pattern, ToadaConductorSlot, TrackGroup } from '../../types/store.types';
 import {
+  evaluateVocalSpanTempoCompatibility,
   evaluateVocalTempoCompatibility,
   resolveEffectiveMeasureBpm,
 } from './vocalTempoCompatibility';
@@ -94,20 +95,21 @@ export function previewToadaDeploymentFromSlot(
     if (!options?.ignoreTempoGuard && !slot.isSilenceSlot) {
       const puxPat = findPatternById(puxTrack, slot.puxadorPatternId);
       const coroPat = findPatternById(coroTrack, slot.coroPatternId);
-      let incompatible = false;
-
-      for (let m = cursorM; m < cursorM + span; m++) {
-        const effBpm = resolveEffectiveMeasureBpm(m, rawMeasureBpms, lastBpm);
-        if (
-          (puxPat && evaluateVocalTempoCompatibility(puxPat, effBpm, packFallbackBpm).isIncompatible) ||
-          (coroPat && evaluateVocalTempoCompatibility(coroPat, effBpm, packFallbackBpm).isIncompatible)
-        ) {
-          incompatible = true;
-          break;
+      const isPatIncompatible = (pat: Pattern | undefined): boolean => {
+        if (!pat) return false;
+        if (evaluateVocalSpanTempoCompatibility(pat, cursorM, rawMeasureBpms, lastBpm, packFallbackBpm).isIncompatible) {
+          return true;
         }
-      }
+        for (let m = cursorM; m < cursorM + span; m++) {
+          const effBpm = resolveEffectiveMeasureBpm(m, rawMeasureBpms, lastBpm);
+          if (evaluateVocalTempoCompatibility(pat, effBpm, packFallbackBpm).isIncompatible) {
+            return true;
+          }
+        }
+        return false;
+      };
 
-      if (incompatible) {
+      if (isPatIncompatible(puxPat) || isPatIncompatible(coroPat)) {
         stoppedAtTempoBoundary = true;
         stoppedMeasureIdx = cursorM;
         break;

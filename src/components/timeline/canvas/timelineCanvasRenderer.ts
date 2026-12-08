@@ -107,6 +107,8 @@ export function renderTimelineTracksCanvas(params: TimelineCanvasRenderParams): 
         coroTrack,
         measureIdx: mIdx,
         effectiveMeasureBpm: effBpm,
+        measureBpms: params.measureBpms,
+        fallbackBpm: params.bpm,
         packFallbackBpm: params.packFallbackBpm,
       });
 
