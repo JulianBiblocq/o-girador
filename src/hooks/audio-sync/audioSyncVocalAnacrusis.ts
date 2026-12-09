@@ -146,7 +146,8 @@ export function evaluateIncomingAnacrusis(p: VocalAnacrusisParams): void {
             const vocalVol = isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id);
 
             anticipatedMeasures.add(targetKey);
-            const handle = vocalEngineService.playSequencerVocal(
+            let handle: any = null;
+            handle = vocalEngineService.playSequencerVocal(
               track.id,
               targetPattern.id,
               cursorT1Sec,
@@ -154,8 +155,11 @@ export function evaluateIncomingAnacrusis(p: VocalAnacrusisParams): void {
               outputNode,
               vocalVol,
               isCoroTrack,
-              () => { activeSequencerVocals.delete(targetKey); },
-              false
+              () => {
+                if (activeSequencerVocals.get(targetKey) === handle) activeSequencerVocals.delete(targetKey);
+              },
+              false,
+              targetM
             );
             if (handle) activeSequencerVocals.set(targetKey, handle);
           }

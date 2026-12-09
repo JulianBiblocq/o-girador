@@ -12,6 +12,7 @@ import {
   evaluateVocalTempoCompatibility,
   resolveEffectiveMeasureBpm,
 } from '../../utils/vocal/vocalTempoCompatibility';
+import { requestElasticVocalAssetAsync } from './elasticVocalAssetCache';
 import { requestVocalPatternDspAsync } from './vocalPatternBufferCache';
 
 let prewarmDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -97,20 +98,29 @@ function executeVocalDspPrewarm(overrideBpm?: number, overrideTranspositionSemit
           packFallbackBpm
         );
 
-        for (const targetBpm of targetBpms) {
-          void requestVocalPatternDspAsync(
-            canonicalKey,
-            baseBuffer,
-            recordedBpm,
-            targetBpm,
-            patTranspose,
-            packTransposition,
-            {
-              t1OffsetSec: clip?.t1OffsetSec,
-              trimStartSec: clip?.trimStartSec,
-              trimEndSec: clip?.trimEndSec,
-            }
-          );
+        if (targetBpms.length > 0) {
+          const deltaSemitones = Math.round(patTranspose - packTransposition);
+          const anchors = pat.vocalSyllableAnchors ?? clip?.vocalSyllableAnchors;
+          void requestElasticVocalAssetAsync(canonicalKey, baseBuffer, deltaSemitones, anchors, recordedBpm);
+        }
+
+        const shouldPrewarmLegacyBuffers = typeof AudioWorkletNode === 'undefined';
+        if (shouldPrewarmLegacyBuffers) {
+          for (const targetBpm of targetBpms) {
+            void requestVocalPatternDspAsync(
+              canonicalKey,
+              baseBuffer,
+              recordedBpm,
+              targetBpm,
+              patTranspose,
+              packTransposition,
+              {
+                t1OffsetSec: clip?.t1OffsetSec,
+                trimStartSec: clip?.trimStartSec,
+                trimEndSec: clip?.trimEndSec,
+              }
+            );
+          }
         }
       }
     }

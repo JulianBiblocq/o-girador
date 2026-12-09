@@ -10,6 +10,7 @@ import { isVocalSamplePattern, isSamplePlaybackAllowed, getVocalBufferForPattern
 import { getVariationSculptArrays, isSpecificSoloVariationId, resolveTargetedSoloVariation } from '../../utils/soloVariationMatcher';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { getVocalPsolaWorkletManager } from '../../audio/worklet/VocalPsolaWorkletManager';
 
 export interface ActivePatternEvaluatorParams {
   track: Track;
@@ -64,6 +65,7 @@ export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): voi
   }
 
   if (!canPlay) {
+    getVocalPsolaWorkletManager().stopTrackVoices(Number(track.id));
     activeSequencerVocals.forEach((handle, key) => {
       if (key.startsWith(`${track.id}_`)) {
         try { handle.stop(); } catch (_) {}

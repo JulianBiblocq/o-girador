@@ -12,6 +12,22 @@ export const DEFAULT_MAX_VOCAL_DSP_CACHE_ENTRIES = 24;
 
 let maxVocalDspEntries = DEFAULT_MAX_VOCAL_DSP_CACHE_ENTRIES;
 const dspBufferCache = new Map<string, VocalPatternDspCacheEntry>();
+const prefixEvictionHooks = new Set<(token: string) => number>();
+const clearHooks = new Set<() => void>();
+
+export function registerVocalDspPrefixEvictionHook(hook: (token: string) => number): () => void {
+  prefixEvictionHooks.add(hook);
+  return () => {
+    prefixEvictionHooks.delete(hook);
+  };
+}
+
+export function registerVocalDspClearHook(hook: () => void): () => void {
+  clearHooks.add(hook);
+  return () => {
+    clearHooks.delete(hook);
+  };
+}
 
 export function buildVocalDspCacheKey(
   patternIdOrComposite: string | number,
@@ -70,11 +86,15 @@ export function evictVocalDspVariantsByPrefix(baseKeyOrPatternId: string | numbe
       removed++;
     }
   }
+  prefixEvictionHooks.forEach((hook) => {
+    removed += hook(token);
+  });
   return removed;
 }
 
 export function clearLruDspCache(): void {
   dspBufferCache.clear();
+  clearHooks.forEach((hook) => hook());
 }
 
 export function getVocalDspCacheSize(): number {

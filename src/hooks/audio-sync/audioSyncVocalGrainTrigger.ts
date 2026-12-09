@@ -64,7 +64,8 @@ export function triggerVocalGrainAtStep0(p: VocalGrainTriggerParams): void {
   }
   const currentBpm = useSequencerStore.getState().measureBpms[currentMeasureLocal] || useSequencerStore.getState().bpm;
 
-  const handle = vocalEngineService.playSequencerVocal(
+  let handle: any = null;
+  handle = vocalEngineService.playSequencerVocal(
     track.id,
     activePattern.id,
     time,
@@ -72,8 +73,11 @@ export function triggerVocalGrainAtStep0(p: VocalGrainTriggerParams): void {
     outputNode,
     vocalVol,
     isCoroTrack,
-    () => { activeSequencerVocals.delete(currentKey); },
-    true
+    () => {
+      if (activeSequencerVocals.get(currentKey) === handle) activeSequencerVocals.delete(currentKey);
+    },
+    true,
+    currentMeasureLocal
   );
   if (handle) {
     activeSequencerVocals.set(currentKey, handle);

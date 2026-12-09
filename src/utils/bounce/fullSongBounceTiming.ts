@@ -14,6 +14,7 @@ export interface FullSongUnrolledTimeline {
   totalDurationSec: number;
   totalSamples: number;
   unrolledBpms: number[];
+  unrolledBpmTransitions: ('immediate' | 'ramp' | 'bezier')[];
   unrolledTimeSigs: string[];
   unrolledMasterVols: number[];
 }
@@ -50,7 +51,8 @@ export function buildFullSongUnrolledTimeline(
   }
 
   const measureStartsSec: number[] = [], measureDurationsSec: number[] = [], measureTicks: number[] = [];
-  const unrolledBpms: number[] = [], unrolledTimeSigs: string[] = [], unrolledMasterVols: number[] = [];
+  const unrolledBpms: number[] = [], unrolledBpmTransitions: ('immediate' | 'ramp' | 'bezier')[] = [];
+  const unrolledTimeSigs: string[] = [], unrolledMasterVols: number[] = [];
   let accumSec = 0;
 
   for (let i = 0; i < expanded.length; i++) {
@@ -60,7 +62,8 @@ export function buildFullSongUnrolledTimeline(
     const nextM = i + 1 < expanded.length ? expanded[i + 1].baseMeasure : m;
     const rawNextB = source.measureBpms?.[nextM];
     const nextBpm = typeof rawNextB === 'number' && Number.isFinite(rawNextB) && rawNextB > 20 ? rawNextB : curBpm;
-    const tr = source.measureBpmTransitions?.[m] || 'immediate';
+    const rawTr = source.measureBpmTransitions?.[m];
+    const tr: 'immediate' | 'ramp' | 'bezier' = rawTr === 'ramp' || rawTr === 'bezier' ? rawTr : 'immediate';
     const sig = String(source.measureTimeSigs?.[m] || source.timeSig || '4/4');
     const unit = parseInt(sig.split('/')[1], 10) || 4;
     const beats = getBeatsPerMeasure(sig);
@@ -69,7 +72,7 @@ export function buildFullSongUnrolledTimeline(
       : (beats * (4 / unit)) * (60 / curBpm);
 
     measureStartsSec.push(accumSec); measureDurationsSec.push(durSec); measureTicks.push(beats * (96 / unit));
-    unrolledBpms.push(curBpm); unrolledTimeSigs.push(sig); unrolledMasterVols.push(source.measureVols?.[m] ?? 100);
+    unrolledBpms.push(curBpm); unrolledBpmTransitions.push(tr); unrolledTimeSigs.push(sig); unrolledMasterVols.push(source.measureVols?.[m] ?? 100);
     accumSec += durSec;
   }
 
@@ -78,7 +81,7 @@ export function buildFullSongUnrolledTimeline(
   const totalSamples = Math.max(1, Math.ceil(totalDurationSec * sr));
 
   return {
-    expanded, musicalDurationSec, totalDurationSec, totalSamples, unrolledBpms, unrolledTimeSigs, unrolledMasterVols,
+    expanded, musicalDurationSec, totalDurationSec, totalSamples, unrolledBpms, unrolledBpmTransitions, unrolledTimeSigs, unrolledMasterVols,
     timing: {
       totalMeasures: expanded.length, bpm: unrolledBpms[0] || baseBpm, sampleRate: sr,
       totalDurationSec, exactTotalSamples: totalSamples, measureStartsSec, measureDurationsSec, measureTicks,

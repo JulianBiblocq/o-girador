@@ -8,10 +8,13 @@ import { useTransportStore } from '../../stores/useTransportStore';
 import {
   getLockedVisualDelaySec,
   recordMeasureSpan,
+  resolveEffectiveMeasureBpm,
   resolvePredictedNextMeasure,
   startVisualLoop,
   wakeVisualLoop,
 } from '../../audio/visualTickBuffer';
+import { seedVocalHorizonAtPlayStart } from '../../audio/vocal/vocalWorkletHorizonSync';
+import { getVocalPsolaWorkletManager } from '../../audio/worklet/VocalPsolaWorkletManager';
 
 export function syncTransportStoresPlayingState(isPlaying: boolean, rawCtx?: AudioContext | null): void {
   if (useSequencerStore.getState().isPlaying !== isPlaying) useSequencerStore.getState().setIsPlaying(isPlaying);
@@ -59,4 +62,19 @@ export function seedFirstPlayMeasureSpan(p: SeedFirstPlaySpanInput): void {
   });
   if (p.anchoredMeasureStartSecRef) p.anchoredMeasureStartSecRef.current = p.scheduledStartSec + getLockedVisualDelaySec();
   if (p.anchoredMeasureIdxRef) p.anchoredMeasureIdxRef.current = p.targetM;
+  const startBpm = resolveEffectiveMeasureBpm({
+    measureIdx: p.targetM,
+    totalMeasures: totalM,
+    fallbackBpm: seqStore.bpm || 100,
+    measureBpms: p.measureBpms,
+    isSpeedTrainerActive: Boolean(seqStore.isSpeedTrainerActive),
+    speedTrainerBpm: seqStore.speedTrainerCurrentBpm,
+  });
+  seedVocalHorizonAtPlayStart({
+    measureIdx: p.targetM,
+    scheduledStartSec: p.scheduledStartSec,
+    sampleRate: getVocalPsolaWorkletManager().getSampleRate(),
+    bpm: startBpm,
+    timeSig: p.measureTimeSigs?.[p.targetM] || seqStore.timeSig || '4/4',
+  });
 }

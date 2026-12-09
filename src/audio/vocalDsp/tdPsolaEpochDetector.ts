@@ -1,71 +1,169 @@
 /**
  * tdPsolaEpochDetector.ts
  * Étage 2 du moteur DSP Vocal Studio (Sequenciador) :
- * Extraction des Époques Glottiques (GCI) à Phase Nulle (filtfilt 80 Hz - 900 Hz)
- * avec alignement par corrélation croisée inter-périodes et précision sub-échantillon (< 140 lignes).
+ * Extraction des Époques Glottiques (GCI) verrouillée en phase directement sur `rawAudio`
+ * (méthode Cantador Lot 8d anti-saut d'octave H2 > H1, fenêtre 0.48*T0, passe grossière + fine + parabolique).
  */
 import { type VocalFrameClassification, analyzeVocalFrames } from './vocalTransientSeparator';
 
 export interface GlottalEpochAnalysis {
-  epochs: Float32Array; epochPeriods: Float32Array; framePeriods: Float32Array; voicedMask: Uint8Array; hopSamples: number;
+  epochs: Float32Array;
+  epochPeriods: Float32Array;
+  framePeriods: Float32Array;
+  voicedMask: Uint8Array;
+  hopSamples: number;
 }
 
+/** Filtre passe-bande zéro-phase (80 Hz - 900 Hz) conservé pour compatibilité diagnostique. */
 export function filterZeroPhaseFundamentalBand(rawAudio: Float32Array, sampleRate: number): Float32Array {
-  const n = rawAudio.length, buf = new Float32Array(n);
+  const n = rawAudio.length;
+  const buf = new Float32Array(n);
   if (n < 4 || sampleRate <= 0) return new Float32Array(rawAudio);
-  const hpA = Math.exp((-2 * Math.PI * 80) / sampleRate), lpA = Math.exp((-2 * Math.PI * 900) / sampleRate);
-  let hp = 0, xPrev = rawAudio[0], lp = 0;
+  const hpA = Math.exp((-2 * Math.PI * 80) / sampleRate);
+  const lpA = Math.exp((-2 * Math.PI * 900) / sampleRate);
+  let hp = 0;
+  let xPrev = rawAudio[0];
+  let lp = 0;
   for (let i = 0; i < n; i++) {
-    const x = rawAudio[i]; hp = hpA * (hp + x - xPrev); xPrev = x; lp = lpA * lp + (1 - lpA) * hp; buf[i] = lp;
+    const x = rawAudio[i];
+    hp = hpA * (hp + x - xPrev);
+    xPrev = x;
+    lp = lpA * lp + (1 - lpA) * hp;
+    buf[i] = lp;
   }
-  hp = 0; xPrev = buf[n - 1]; lp = 0;
+  hp = 0;
+  xPrev = buf[n - 1];
+  lp = 0;
   for (let i = n - 1; i >= 0; i--) {
-    const x = buf[i]; hp = hpA * (hp + x - xPrev); xPrev = x; lp = lpA * lp + (1 - lpA) * hp; buf[i] = lp;
+    const x = buf[i];
+    hp = hpA * (hp + x - xPrev);
+    xPrev = x;
+    lp = lpA * lp + (1 - lpA) * hp;
+    buf[i] = lp;
   }
   return buf;
 }
 
 function refinePeakSubSample(sig: Float32Array, idx: number): number {
   if (idx <= 0 || idx >= sig.length - 1) return idx;
-  const ym1 = sig[idx - 1], y0 = sig[idx], yp1 = sig[idx + 1];
+  const ym1 = sig[idx - 1];
+  const y0 = sig[idx];
+  const yp1 = sig[idx + 1];
   const denom = ym1 - 2 * y0 + yp1;
   if (Math.abs(denom) < 1e-9) return idx;
-  const delta = 0.5 * (ym1 - yp1) / denom;
+  const delta = (0.5 * (ym1 - yp1)) / denom;
   return idx + Math.max(-0.5, Math.min(0.5, delta));
 }
 
-function alignEpochByCrossCorrelation(
-  f0Wave: Float32Array,
-  rawAudio: Float32Array,
-  prevEpochInt: number,
-  expectedIdx: number,
-  period: number
-): number {
-  const n = f0Wave.length;
-  const tol = Math.max(2, Math.round(period * 0.24));
-  const s0 = Math.max(prevEpochInt + Math.round(period * 0.62), expectedIdx - tol);
-  const s1 = Math.min(n - 2, expectedIdx + tol);
-  const halfWin = Math.max(8, Math.min(Math.round(period * 0.4), prevEpochInt, n - 1 - s1));
-  if (s0 > s1 || halfWin < 4) return Math.min(n - 2, Math.max(1, expectedIdx));
-
-  let bestCand = expectedIdx, bestScore = -Infinity;
-  const step = f0Wave.length > 96000 ? 2 : 1;
-  for (let cand = s0; cand <= s1; cand++) {
-    let dot = 0, e1 = 0, e2 = 0;
-    for (let k = -halfWin; k <= halfWin; k += step) {
-      const a = f0Wave[prevEpochInt + k] + 0.3 * rawAudio[prevEpochInt + k];
-      const b = f0Wave[cand + k] + 0.3 * rawAudio[cand + k];
-      dot += a * b; e1 += a * a; e2 += b * b;
-    }
-    const corr = e1 * e2 > 1e-10 ? dot / Math.sqrt(e1 * e2) : 0;
-    const exc = f0Wave[cand] + 0.35 * rawAudio[cand];
-    const phasePenalty = ((cand - expectedIdx) / tol) * ((cand - expectedIdx) / tol);
-    const score = corr * 0.65 + exc * 0.45 - 0.10 * phasePenalty;
-    if (score > bestScore) { bestScore = score; bestCand = cand; }
-  }
-  return refinePeakSubSample(f0Wave, bestCand);
+function refineScoreSubSample(idx: number, sMinus: number, sZero: number, sPlus: number): number {
+  if (!Number.isFinite(sMinus) || !Number.isFinite(sZero) || !Number.isFinite(sPlus)) return idx;
+  const denom = sMinus - 2 * sZero + sPlus;
+  if (denom >= -1e-9) return idx;
+  const delta = (0.5 * (sMinus - sPlus)) / denom;
+  return idx + Math.max(-0.5, Math.min(0.5, delta));
 }
 
+function computeRawNcc(
+  rawAudio: Float32Array,
+  centerA: number,
+  centerB: number,
+  halfWin: number,
+  step: number
+): number {
+  let dot = 0;
+  let e1 = 0;
+  let e2 = 0;
+  for (let k = -halfWin; k <= halfWin; k += step) {
+    const a = rawAudio[centerA + k];
+    const b = rawAudio[centerB + k];
+    dot += a * b;
+    e1 += a * a;
+    e2 += b * b;
+  }
+  const denom = e1 * e2;
+  return denom > 1e-12 ? dot / Math.sqrt(denom) : 0;
+}
+
+function resolveAntiOctavePeriod(
+  rawAudio: Float32Array,
+  centerIdx: number,
+  candidateT0: number,
+  sampleRate: number
+): number {
+  const maxPeriod = Math.floor(sampleRate / 70);
+  const dblT0 = Math.round(candidateT0 * 2);
+  if (dblT0 > maxPeriod) return candidateT0;
+  const halfWin = Math.max(8, Math.round(0.48 * candidateT0));
+  const roundT0 = Math.round(candidateT0);
+  if (centerIdx - halfWin < 0 || centerIdx + dblT0 + halfWin >= rawAudio.length) {
+    return candidateT0;
+  }
+  const step = halfWin > 80 ? 2 : 1;
+  const nccSingle = computeRawNcc(rawAudio, centerIdx, centerIdx + roundT0, halfWin, step);
+  const nccDouble = computeRawNcc(rawAudio, centerIdx, centerIdx + dblT0, halfWin, step);
+  return nccDouble > nccSingle + 0.04 ? dblT0 : candidateT0;
+}
+
+function alignEpochPhaseLocked(
+  rawAudio: Float32Array,
+  prevEpochFloat: number,
+  prevEpochInt: number,
+  period: number
+): number {
+  const n = rawAudio.length;
+  const expectedFloat = prevEpochFloat + period;
+  const s0 = Math.max(1, Math.min(n - 2, Math.round(prevEpochFloat + 0.78 * period)));
+  const s1 = Math.max(s0, Math.min(n - 2, Math.round(prevEpochFloat + 1.22 * period)));
+  const maxBound = Math.min(prevEpochInt, n - 1 - s1);
+  const halfWin = Math.max(4, Math.min(Math.round(0.48 * period), maxBound));
+  if (s0 > s1 || maxBound < 4) {
+    return Math.min(n - 2, Math.max(1, Math.round(expectedFloat)));
+  }
+
+  const tol = Math.max(1, 0.22 * period);
+  const scoreAt = (cand: number, step: number): number => {
+    const ncc = computeRawNcc(rawAudio, prevEpochInt, cand, halfWin, step);
+    const phaseErr = (cand - expectedFloat) / tol;
+    return ncc - 0.04 * phaseErr * phaseErr;
+  };
+
+  const coarseStep = period > 96 ? 2 : 1;
+  const coarseInner = halfWin > 80 ? 2 : 1;
+  let bestCoarse = Math.min(s1, Math.max(s0, Math.round(expectedFloat)));
+  let bestCoarseScore = -Infinity;
+  for (let cand = s0; cand <= s1; cand += coarseStep) {
+    const sc = scoreAt(cand, coarseInner);
+    if (sc > bestCoarseScore) {
+      bestCoarseScore = sc;
+      bestCoarse = cand;
+    }
+  }
+
+  const fineStart = Math.max(s0, bestCoarse - coarseStep - 1);
+  const fineEnd = Math.min(s1, bestCoarse + coarseStep + 1);
+  let bestFine = bestCoarse;
+  let bestFineScore = -Infinity;
+  const fineScores = new Map<number, number>();
+  for (let cand = fineStart; cand <= fineEnd; cand++) {
+    const sc = scoreAt(cand, 1);
+    fineScores.set(cand, sc);
+    if (sc > bestFineScore) {
+      bestFineScore = sc;
+      bestFine = cand;
+    }
+  }
+
+  if (bestFine > s0 && bestFine < s1) {
+    const sm = fineScores.get(bestFine - 1) ?? scoreAt(bestFine - 1, 1);
+    const sp = fineScores.get(bestFine + 1) ?? scoreAt(bestFine + 1, 1);
+    return refineScoreSubSample(bestFine, sm, bestFineScore, sp);
+  }
+  return bestFine;
+}
+
+/**
+ * Détecte les époques glottiques (GCI) sur un signal vocal mono avec suivi séquentiel verrouillé en phase.
+ */
 export function detectGlottalEpochs(
   rawAudio: Float32Array,
   sampleRate: number,
@@ -86,42 +184,52 @@ export function detectGlottalEpochs(
     for (let i = fr.startSample; i < fr.endSample && i < n; i++) voicedMask[i] = v;
   }
 
-  const f0Wave = filterZeroPhaseFundamentalBand(rawAudio, sampleRate);
   const epochs: number[] = [];
   const epochPeriods: number[] = [];
   let cursor = 0;
 
   while (cursor < n - 2) {
     const fIdx = Math.min(numFrames - 1, Math.floor(cursor / hopSamples));
-    const T0 = Math.max(16, framePeriods[fIdx] || defaultT0);
+    let t0 = Math.max(16, framePeriods[fIdx] || defaultT0);
     if (voicedMask[cursor] === 0) {
       epochs.push(cursor);
-      epochPeriods.push(T0);
-      cursor += Math.round(T0);
+      epochPeriods.push(t0);
+      cursor += Math.round(t0);
       continue;
     }
-    const searchEnd = Math.min(n - 2, Math.round(cursor + T0));
-    let seedIdx = Math.max(1, cursor), bestVal = -Infinity;
+
+    t0 = resolveAntiOctavePeriod(rawAudio, cursor, t0, sampleRate);
+    const searchEnd = Math.min(n - 2, Math.round(cursor + t0));
+    let seedIdx = Math.max(1, cursor);
+    let bestVal = -Infinity;
     for (let s = seedIdx; s <= searchEnd; s++) {
-      const val = f0Wave[s] + 0.35 * rawAudio[s];
-      if (val > bestVal) { bestVal = val; seedIdx = s; }
+      if (rawAudio[s] > bestVal) {
+        bestVal = rawAudio[s];
+        seedIdx = s;
+      }
     }
-    let mk = refinePeakSubSample(f0Wave, seedIdx);
+    let mk = refinePeakSubSample(rawAudio, seedIdx);
+    let trackedPeriod = resolveAntiOctavePeriod(rawAudio, Math.round(mk), t0, sampleRate);
     epochs.push(mk);
-    epochPeriods.push(T0);
+    epochPeriods.push(trackedPeriod);
 
     while (mk < n - 2) {
       const curInt = Math.min(n - 2, Math.max(1, Math.round(mk)));
-      const pLocal = Math.max(16, framePeriods[Math.min(numFrames - 1, Math.floor(curInt / hopSamples))] || T0);
+      const nextFrameIdx = Math.min(numFrames - 1, Math.floor(curInt / hopSamples));
+      let pLocal = Math.max(16, framePeriods[nextFrameIdx] || trackedPeriod);
+      if (pLocal < 0.65 * trackedPeriod || pLocal > 1.55 * trackedPeriod) {
+        pLocal = trackedPeriod;
+      }
       const expected = Math.round(mk + pLocal);
       if (expected >= n - 2 || voicedMask[expected] === 0) {
         cursor = Math.round(mk + pLocal);
         break;
       }
-      const nextMk = alignEpochByCrossCorrelation(f0Wave, rawAudio, curInt, expected, pLocal);
+      const nextMk = alignEpochPhaseLocked(rawAudio, mk, curInt, pLocal);
       const actualPeriod = Math.max(16, nextMk - mk);
       epochs.push(nextMk);
       epochPeriods.push(actualPeriod);
+      trackedPeriod = actualPeriod;
       mk = nextMk;
     }
   }

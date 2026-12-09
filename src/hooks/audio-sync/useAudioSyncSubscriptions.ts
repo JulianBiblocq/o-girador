@@ -7,6 +7,7 @@ import {
   resetVisualTickBuffer, resolvePredictedNextMeasure, resolveVisualCursor, sampleVisualAudioClock, updateTimelineNextMeasure,
 } from '../../audio/visualTickBuffer';
 import { rebuildWorkletHorizonFromNow } from '../../audio/worklet/horizon/percussionHorizonPusher';
+import { reanchorVocalWorkletHorizonNow } from '../../audio/vocal/vocalWorkletHorizonSync';
 import { isBalancoMorphCycleActive, resetLiveBalancoMorphToUnity } from '../../audio/groove/liveBalancoMorph';
 import { getRodaMeasureGeometry } from '../../utils/rodaTimeSigGeometry';
 import { SATELLITE_VISIBILITY_EVENT } from '../../utils/satelliteWindowWatcher';
@@ -96,6 +97,11 @@ export function useAudioSyncSubscriptions({
       }
       if (tempoChanged || state.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx || squadCountChanged) {
         rebuildWorkletHorizonFromNow('bpm');
+        if (refs.isPlayingRef.current && tempoChanged) {
+          const eng = getAudioEngine();
+          const nowAud = sampleVisualAudioClock().audibleSec;
+          reanchorVocalWorkletHorizonNow(eng ? eng.getCurrentTime() : nowAud, eng?.getSampleRate() ?? 48000);
+        }
       } else if (refs.isPlayingRef.current && routingChanged) {
         rebuildWorkletHorizonFromNow('queued');
       }

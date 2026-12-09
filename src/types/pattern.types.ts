@@ -27,6 +27,14 @@ export interface PatternVariation {
   playFirstTimeOnly?: boolean;
 }
 
+export interface VocalSyllableAnchor {
+  stepIndex: number;
+  isAnacrusis?: boolean;
+  audioStartSec: number;
+  pCenterSec: number;
+  consonantHeadRatio: number;
+}
+
 export interface VocalClipMeta {
   id?: string | number;
   name?: string;
@@ -45,6 +53,7 @@ export interface VocalClipMeta {
   variantKeys?: string[];
   speedVariants?: Record<string, string>;
   packTranspositionSemitones?: number;
+  vocalSyllableAnchors?: VocalSyllableAnchor[];
   offsetStart?: number;
   startTimeDelay?: number;
   bpmSync?: boolean;
@@ -76,6 +85,7 @@ export interface Pattern {
   vocalNudge?: number;
   vocalTrimStart?: number;
   vocalClip?: VocalClipMeta;
+  vocalSyllableAnchors?: VocalSyllableAnchor[];
   hasVocalAudio?: boolean;
   ignoreMelodyPitch?: boolean;
   hasTailBeat?: boolean;

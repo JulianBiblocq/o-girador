@@ -35,11 +35,19 @@ const WORKLET_SPECS: WorkletBundleSpec[] = [
     fileName: 'bus-compressor-worklet.iife.js',
     cachedCode: null,
   },
+  {
+    virtualId: 'virtual:vocal-psola-worklet-code',
+    resolvedId: '\0virtual:vocal-psola-worklet-code',
+    entryRelPath: 'src/audio/worklet/vocalPsolaEngineProcessor.ts',
+    globalName: 'VocalPsolaWorklet',
+    fileName: 'vocal-psola-worklet.iife.js',
+    cachedCode: null,
+  },
 ];
 
 /**
- * Compile `percussionEngineProcessor.ts`, `masterBusProcessor.ts` et `busCompressorProcessor.ts` en bundles IIFE
- * 100 % autonomes (zéro `import`/`export`), chargés via `Blob` URL en Dev comme en Prod (< 90 lignes).
+ * Compile les processeurs AudioWorklet (`percussion`, `master-bus`, `bus-compressor`, `vocal-psola`)
+ * en bundles IIFE 100 % autonomes (zéro `import`/`export`), chargés via `Blob` URL en Dev comme en Prod (< 95 lignes).
  */
 export function percussionWorkletPlugin(): Plugin {
   let rootDir = process.cwd();
@@ -89,7 +97,8 @@ export function percussionWorkletPlugin(): Plugin {
       return `export default ${JSON.stringify(code)};`;
     },
     handleHotUpdate({ file, server }) {
-      if (file.replace(/\\/g, '/').includes('/src/audio/worklet/')) {
+      const normalized = file.replace(/\\/g, '/');
+      if (normalized.includes('/src/audio/worklet/') || normalized.includes('/src/audio/vocalDsp/')) {
         for (const spec of WORKLET_SPECS) {
           spec.cachedCode = null;
           const mod = server.moduleGraph.getModuleById(spec.resolvedId);

@@ -12,3 +12,8 @@ declare module 'virtual:bus-compressor-worklet-code' {
   const busCompressorWorkletIIFECode: string;
   export default busCompressorWorkletIIFECode;
 }
+
+declare module 'virtual:vocal-psola-worklet-code' {
+  const vocalPsolaWorkletIIFECode: string;
+  export default vocalPsolaWorkletIIFECode;
+}

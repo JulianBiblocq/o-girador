@@ -5,6 +5,7 @@ import { getOrRollMeasureVariationForHorizon, invalidateFutureVariationSnapshots
 import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { recordPerfWorkletHits } from '../../../utils/perfTelemetryHud';
 import { registerLiveBalancoHorizonRebuilder } from '../../groove/liveBalancoMorph';
+import { syncVocalHorizonFromProjected } from '../../vocal/vocalWorkletHorizonSync';
 import { buildHorizonBarulhoLookaheadPoints, clearBarulhoLookaheadCache } from './percussionHorizonBarulhoLookahead';
 import { packMeasureHorizonEvents } from './percussionMeasureEventPacker';
 import { projectHorizonMeasures } from './percussionHorizonProjection';
@@ -36,7 +37,7 @@ function resolveActiveBpm(ctx: HorizonPusherContext, seqState: any): number {
   return ctx.speedTrainerCurrentBpmRef?.current || ctx.measureBpmsRef.current?.[activeMeasureIdx] || ctx.defaultBpm || seqState.bpm || 100;
 }
 
-function projectAndPushHorizon(ctx: HorizonPusherContext, minRebuildFrame: number): void {
+function projectAndPushHorizon(ctx: HorizonPusherContext, minRebuildFrame: number, syncVocalHorizon = true): void {
   const engine = ctx.engine;
   if (!engine || !engine.workletReady) return;
   const tracks = ctx.tracksRef.current, seqState = useSequencerStore.getState(), sampleRate = engine.getSampleRate();
@@ -55,6 +56,10 @@ function projectAndPushHorizon(ctx: HorizonPusherContext, minRebuildFrame: numbe
     isSpeedTrainerActive: Boolean(seqState.isSpeedTrainerActive), speedTrainerBpm: ctx.speedTrainerCurrentBpmRef?.current || seqState.speedTrainerCurrentBpm,
     speedTrainerTourCount: seqState.speedTrainerTourCount || 0, speedTrainerConfig: seqState.speedTrainerConfig,
   });
+
+  if (syncVocalHorizon) {
+    syncVocalHorizonFromProjected(projected, sampleRate);
+  }
 
   const needsPack = projected.some((pm) => {
     const ex = pushedBySeqId.get(pm.seqId);
@@ -134,7 +139,7 @@ export function rebuildWorkletHorizonFromNow(reason: 'edit' | 'bpm' | 'queued' |
   } else if (reason === 'queued' || reason === 'edit') invalidateFutureVariationSnapshots(currentMeasureSeqId);
   engine.purgeWorkletFromFrame(safeRebuildFrame);
   engine.purgeRoundRobinFromTime(safeRebuildFrame / sampleRate);
-  projectAndPushHorizon(lastHorizonCtx, safeRebuildFrame);
+  projectAndPushHorizon(lastHorizonCtx, safeRebuildFrame, reason !== 'bpm');
   if (reason === 'solo') syncCurrentVariationOverrideFromSeq(currentMeasureSeqId, lastHorizonCtx.activeVariationsRef);
 }
 

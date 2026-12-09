@@ -14,6 +14,7 @@ import { resolveVocalPlaybackBuffer } from '../../utils/vocal/vocalPlaybackHelpe
 import { resolveVocalOutputNode } from './vocalOutputNode';
 import { VocalPlayerPool } from './vocalPlayerPool';
 import { computeLateStartCompensatedSchedule, VocalTimingCalculator } from './vocalTimingCalculator';
+import { tryTriggerVocalWorklet } from './vocalWorkletTriggerBridge';
 
 export class VocalSequencerPlayer {
   public static async playPreview(
@@ -57,7 +58,8 @@ export class VocalSequencerPlayer {
     outputNode: any,
     trackVolPct: number,
     isCoroTrack: boolean,
-    onStop?: () => void
+    onStop?: () => void,
+    measureIdx?: number
   ): any {
     const store = useAudioStore.getState();
     const sequencerStore = useSequencerStore.getState();
@@ -82,11 +84,27 @@ export class VocalSequencerPlayer {
     const effectiveBpm = currentBpm || sequencerStore.bpm || anchorMeasureBpm;
     const recordedBpm = clip?.recordedBpm || clip?.sampleBpm || clip?.baseBpm || ptnRef.vocalBaseBpm || anchorMeasureBpm;
     const vocalTr = (ptnRef as any).vocalTransposeSteps ?? sequencerStore.vocalTransposeSteps ?? 0;
+    const timing = VocalTimingCalculator.calculateTiming({ clip, ptnRef, voiceTrack, effectiveBpm, measureStartTime: slotMeasureT1Time, sequencerStore });
+
+    const workletHandle = tryTriggerVocalWorklet({
+      track: voiceTrack,
+      pattern: ptnRef,
+      baseAudioBuffer: audioBuffer,
+      slotMeasureT1Time,
+      recordedBpm,
+      currentBpm: effectiveBpm,
+      vocalTransposeSteps: vocalTr,
+      trackVolPct,
+      isCoroTrack,
+      nudgeMs: timing.nudgeMs,
+      balancoOffsetSec: timing.balancoOffset,
+      measureIdx,
+      onStop,
+    });
+    if (workletHandle) return workletHandle;
 
     const resolved = resolveVocalPlaybackBuffer(ptnRef, voiceTrack, effectiveBpm, recordedBpm, audioBuffer, store.vocalBuffers, vocalTr);
     const { buffer: activeAudioBuffer, effectiveTrimStart, effectiveTrimEnd, effectiveT1Offset } = resolved;
-
-    const timing = VocalTimingCalculator.calculateTiming({ clip, ptnRef, voiceTrack, effectiveBpm, measureStartTime: slotMeasureT1Time, sequencerStore });
     const when = clip?.t1OffsetSec !== undefined
       ? slotMeasureT1Time + (effectiveTrimStart - effectiveT1Offset) + (timing.nudgeMs / 1000) + timing.balancoOffset
       : timing.triggerTime;
@@ -136,8 +154,8 @@ export class VocalSequencerPlayer {
 
   public static playSequencerVocal(
     trackId: string | number, patternId: number | string, measureStartTime: number, currentBpm: number,
-    outputNode: any, trackVolPct: number, isCoroTrack: boolean, onStop?: () => void, _isDirectStep0: boolean = false
+    outputNode: any, trackVolPct: number, isCoroTrack: boolean, onStop?: () => void, _isDirectStep0: boolean = false, measureIdx?: number
   ): any {
-    return this.scheduleVoicePlayback(trackId, patternId, measureStartTime, currentBpm, outputNode, trackVolPct, isCoroTrack, onStop);
+    return this.scheduleVoicePlayback(trackId, patternId, measureStartTime, currentBpm, outputNode, trackVolPct, isCoroTrack, onStop, measureIdx);
   }
 }

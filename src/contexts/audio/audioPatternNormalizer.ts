@@ -1,5 +1,6 @@
 import { Pattern, PatternVariation, StepSculptValue } from '../../types';
 import { sanitizeVocalTransposeSteps } from './presetSerializationHelpers';
+import { syncPatternVocalSyllableAnchors } from '../../utils/vocal/vocalSyllableAnchorSanitizer';
 
 function detectUnitScaleArray(arr: readonly unknown[] | undefined, allowIntegerOneAsMax = false): boolean {
   if (!Array.isArray(arr) || arr.length === 0) return false;
@@ -95,6 +96,7 @@ export function normalizePatternData(p: Pattern, targetMeasures: number): void {
   if (p.vocalTransposeSteps !== undefined && p.vocalTransposeSteps !== null) {
     p.vocalTransposeSteps = sanitizeVocalTransposeSteps(p.vocalTransposeSteps, 0);
   }
+  syncPatternVocalSyllableAnchors(p);
 
   if (
     p.vocalMode === 'audio' || p.vocalMode === 'recorded' ||

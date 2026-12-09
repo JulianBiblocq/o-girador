@@ -103,6 +103,7 @@ export async function renderFullSongBounceOffline(opts: FullSongBounceOptions = 
 
   await scheduleOfflineVocalTracks({
     fxCtx, allTracks: rawTracks, unrolledTracks, timing: timeline.timing, unrolledBpms: timeline.unrolledBpms,
+    unrolledBpmTransitions: timeline.unrolledBpmTransitions,
     unrolledTimeSigs: timeline.unrolledTimeSigs, voxTarget: fxNodes.voxDryInput, revSendTarget: fxNodes.revSendInput,
     distSendTarget: fxNodes.distSendInput, globalSwing, vocalTransposeSteps: Number(src.vocalTransposeSteps ?? store.vocalTransposeSteps ?? 0),
     disableEq, disableFx, globalBypass: store.globalAutomationBypass,

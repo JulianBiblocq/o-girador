@@ -9,6 +9,7 @@ import { evaluateIncomingAnacrusis } from './audioSyncVocalAnacrusis';
 import { evaluateSilentMeasurePreRollSyllables } from './audioSyncSilentMeasureVocal';
 import { evaluateActiveVocalPattern } from './audioSyncActivePatternEvaluator';
 import { audioEngine } from './audioEngineNodes';
+import { getVocalPsolaWorkletManager } from '../../audio/worklet/VocalPsolaWorkletManager';
 
 export interface VocalEvaluatorParams {
   tracks: Track[];
@@ -65,6 +66,7 @@ export function evaluateVocalTracks(p: VocalEvaluatorParams): void {
       if (!mutedVoiceTracks.has(track.id)) {
         mutedVoiceTracks.add(track.id);
         audioEngine?.releaseVoicesForTrack(track.id);
+        getVocalPsolaWorkletManager().stopTrackVoices(Number(track.id));
       }
     } else if (mutedVoiceTracks.size > 0) {
       mutedVoiceTracks.delete(track.id);

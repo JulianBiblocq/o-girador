@@ -3,8 +3,12 @@
  * Appariement non destructif lors du ré-import du même pack vocal Cantador
  * en mode banque : préserve Pattern.id, measureAssignments et vocalClip.nudgeMs.
  */
-import type { Pattern, TrackGroup } from '../../types/store.types';
+import type { Pattern, TrackGroup, VocalSyllableAnchor } from '../../types/store.types';
 import { isBlankPattern } from './toadaImportHelpers';
+import {
+  sanitizeVocalSyllableAnchors,
+  syncPatternVocalSyllableAnchors,
+} from './vocalSyllableAnchorSanitizer';
 
 function normalizePatternLabel(name: unknown): string {
   return String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -114,6 +118,23 @@ export function matchIncomingToadaPatternsToExisting(
 }
 
 /**
+ * Résout les ancres syllabiques lors d'un ré-import :
+ * assainit les ancres entrantes, ou se replie sur l'existant uniquement si le même audio est conservé.
+ */
+export function resolveReimportedVocalSyllableAnchors(params: {
+  incomingAnchors?: unknown;
+  matchedExisting?: Pattern | null;
+  sameAudioPreserved: boolean;
+}): VocalSyllableAnchor[] | undefined {
+  const incoming = sanitizeVocalSyllableAnchors(params.incomingAnchors);
+  if (incoming) return incoming;
+  if (!params.sameAudioPreserved || !params.matchedExisting) return undefined;
+  return sanitizeVocalSyllableAnchors(
+    params.matchedExisting.vocalSyllableAnchors ?? params.matchedExisting.vocalClip?.vocalSyllableAnchors
+  );
+}
+
+/**
  * Fusionne les patterns entrants dans la piste cible sans créer de doublon en ré-import non destructif.
  */
 export function mergeReimportedTrackPatterns(
@@ -133,6 +154,21 @@ export function mergeReimportedTrackPatterns(
   for (const ep of existingPatterns) {
     const replacement = incomingById.get(ep.id);
     if (replacement) {
+      const sameAudioPreserved = Boolean(
+        replacement.hasVocalAudio &&
+          ep.hasVocalAudio &&
+          replacement.vocalClip?.updatedAt !== undefined &&
+          replacement.vocalClip.updatedAt === ep.vocalClip?.updatedAt
+      );
+      if (sameAudioPreserved && !replacement.vocalSyllableAnchors && !replacement.vocalClip?.vocalSyllableAnchors) {
+        const preservedAnchors = resolveReimportedVocalSyllableAnchors({
+          matchedExisting: ep,
+          sameAudioPreserved: true,
+        });
+        if (preservedAnchors) {
+          syncPatternVocalSyllableAnchors(replacement, preservedAnchors);
+        }
+      }
       updatedExisting.push(replacement);
       consumedIds.add(ep.id);
     } else if (!isBlankPattern(ep) || hasAnyAssignedMeasure(ep)) {

@@ -5,7 +5,6 @@ import { BUTTERWORTH_Q, resolveLowCutTargetHz } from '../../audio/effects/lowCut
 import { computeEffectiveAuxSendLinearGain } from '../../audio/effects/postBusSendRouter';
 import { VocalRehydration } from '../../audio/vocal/vocalRehydration';
 import { VocalTimingCalculator } from '../../audio/vocal/vocalTimingCalculator';
-import { getOrComputeVocalPatternDspSync } from '../../audio/vocalDsp/vocalPatternBufferCache';
 import { base64ToBlob } from '../../contexts/audio/audioVocalBase64';
 import { instrumentsConfig } from '../../data';
 import { getVocalBufferForPattern, isSamplePlaybackAllowed, isVocalSamplePattern } from '../../hooks/audio-sync/vocalSampleHelpers';
@@ -19,6 +18,7 @@ import { hasActiveTrackAutomation } from '../automationDetectHelper';
 import type { BaqueCycleTimingResult } from '../baqueBounceTiming';
 import { getBeatsPerMeasure } from '../measureHelpers';
 import { resolveVocalPhraseInfo } from '../vocalPhraseBlock';
+import { buildOfflineVocalTempoHorizon, renderOfflineElasticVocalPhrase } from './offlineVocalElasticRenderer';
 import { scheduleOfflineVocalSynthForMeasure } from './offlineVocalSynthRenderer';
 
 async function resolveOfflinePatternVocalBuffer(ctx: BaseAudioContext, trackId: number | string, pattern: any): Promise<AudioBuffer | undefined> {
@@ -47,12 +47,13 @@ function connectCoroHaasIfNeeded(ctx: OfflineAudioContext, src: AudioNode, dest:
 
 export async function scheduleOfflineVocalTracks(params: {
   fxCtx: OfflineAudioContext; allTracks: any[]; unrolledTracks: any[]; timing: BaqueCycleTimingResult;
-  unrolledBpms: number[]; unrolledTimeSigs: string[]; voxTarget: AudioNode; revSendTarget: AudioNode;
+  unrolledBpms: number[]; unrolledBpmTransitions?: ('immediate' | 'ramp' | 'bezier')[];
+  unrolledTimeSigs: string[]; voxTarget: AudioNode; revSendTarget: AudioNode;
   distSendTarget: AudioNode; globalSwing: any; vocalTransposeSteps: number; disableEq: boolean;
   disableFx: boolean; globalBypass: any; referencePitchHz?: number; ignoreGlobalPitch?: boolean;
 }): Promise<void> {
   const {
-    fxCtx, allTracks, unrolledTracks, timing, unrolledBpms, unrolledTimeSigs, voxTarget,
+    fxCtx, allTracks, unrolledTracks, timing, unrolledBpms, unrolledBpmTransitions, unrolledTimeSigs, voxTarget,
     revSendTarget, distSendTarget, globalSwing, vocalTransposeSteps, disableEq, disableFx, globalBypass,
     referencePitchHz, ignoreGlobalPitch,
   } = params;
@@ -68,6 +69,7 @@ export async function scheduleOfflineVocalTracks(params: {
   const audioState = useAudioStore.getState(), vocalMode = audioState.vocalMode || 'audio';
   const allowSamples = isSamplePlaybackAllowed(vocalMode), presetId = audioState.vocalPreset || 'guide';
   const toadaBus = allTracks.find((b) => isToadaBus(b));
+  const compiledHorizon = buildOfflineVocalTempoHorizon(timing, unrolledBpms, unrolledBpmTransitions, fxCtx.sampleRate);
 
   for (const track of voiceTracks) {
     const isCoro = instrumentsConfig[track.instrumentIdx]?.id === 'coro';
@@ -93,7 +95,7 @@ export async function scheduleOfflineVocalTracks(params: {
       }
     }
 
-    input.connect(lowCut); lowCut.connect(eqL); lowCut.connect(eqM); eqM.connect(eqH); eqH.connect(panner); panner.connect(fader); fader.connect(voxTarget);
+    input.connect(lowCut); lowCut.connect(eqL); eqL.connect(eqM); eqM.connect(eqH); eqH.connect(panner); panner.connect(fader); fader.connect(voxTarget);
     if (!disableFx) {
       const revG = computeEffectiveAuxSendLinearGain(allTracks, track.id, 'reverb', false);
       if (revG > 1e-6) { const rs = fxCtx.createGain(); rs.gain.value = revG; input.connect(rs); rs.connect(revSendTarget); }
@@ -109,26 +111,21 @@ export async function scheduleOfflineVocalTracks(params: {
       const rawBuf = allowSamples && isVocalSamplePattern(ptn) ? await resolveOfflinePatternVocalBuffer(fxCtx, track.id, ptn) : undefined;
 
       if (rawBuf && phrase.isBlockStart) {
-        const clip = ptn.vocalClip, recBpm = Number(clip?.recordedBpm || clip?.sampleBpm || clip?.baseBpm || ptn.vocalBaseBpm || curBpm);
+        const clip = ptn.vocalClip;
         const packTr = Number(ptn.packTranspositionSemitones ?? clip?.packTranspositionSemitones ?? 0);
         const targetTr = Math.round(Number((ptn as any).vocalTransposeSteps ?? vocalTransposeSteps ?? 0) + Math.round((track.tuning ?? 0) * 12));
-        const dsp = getOrComputeVocalPatternDspSync(`${track.id}_${ptn.id}`, rawBuf, recBpm, curBpm, targetTr, packTr, {
-          t1OffsetSec: clip?.t1OffsetSec, trimStartSec: clip?.trimStartSec, trimEndSec: clip?.trimEndSec,
-        });
+        const deltaSemitones = targetTr - Math.round(packTr);
         const tCalc = VocalTimingCalculator.calculateTiming({
           clip, ptnRef: ptn, voiceTrack: track, effectiveBpm: curBpm, measureStartTime: timing.measureStartsSec[m], sequencerStore: { bpm: curBpm, measureBpms: unrolledBpms, globalSwing },
         });
-        const when = clip?.t1OffsetSec !== undefined
-          ? timing.measureStartsSec[m] + (dsp.scaledTrimStartSec - dsp.scaledT1OffsetSec) + (tCalc.nudgeMs / 1000) + tCalc.balancoOffset
-          : tCalc.triggerTime;
-        const trimStart = Math.max(0, dsp.scaledTrimStartSec);
-        const trimEnd = dsp.scaledTrimEndSec > trimStart && dsp.scaledTrimEndSec <= dsp.audioBuffer.duration ? dsp.scaledTrimEndSec : dsp.audioBuffer.duration;
-        const src = fxCtx.createBufferSource(); src.buffer = dsp.audioBuffer;
-        connectCoroHaasIfNeeded(fxCtx, src, input, isCoro, disableFx);
-        if (when >= 0) src.start(when, trimStart, Math.max(0.05, trimEnd - trimStart));
-        else {
-          const offset = Math.min(trimStart + Math.abs(when), Math.max(trimStart, trimEnd - 0.05));
-          if (trimEnd - offset > 0.01) src.start(0, offset, trimEnd - offset);
+        const rendered = renderOfflineElasticVocalPhrase({
+          ctx: fxCtx, patternKey: `${track.id}_${ptn.id}`, rawBuffer: rawBuf, pattern: ptn, measureIdx: m,
+          timing, compiledHorizon, deltaSemitones, nudgeMs: tCalc.nudgeMs, balancoOffsetSec: tCalc.balancoOffset,
+        });
+        if (rendered) {
+          const src = fxCtx.createBufferSource(); src.buffer = rendered.buffer;
+          connectCoroHaasIfNeeded(fxCtx, src, input, isCoro, disableFx);
+          src.start(rendered.startSec);
         }
       }
       if (vocalMode === 'synth' || vocalMode === 'both' || !rawBuf) {

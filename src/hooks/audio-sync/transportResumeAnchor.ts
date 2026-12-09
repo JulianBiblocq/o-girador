@@ -13,6 +13,7 @@ import {
   resetVisualAudioPll,
   resolveEffectiveMeasureBpm,
 } from '../../audio/visualTickBuffer';
+import { seedVocalHorizonAtPlayStart } from '../../audio/vocal/vocalWorkletHorizonSync';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { getMeasureStartTick } from './audioParamsCache';
@@ -84,6 +85,13 @@ export function prepareTransportResume(
     speedTrainerBpm: store.speedTrainerCurrentBpm, tracks: store.tracks,
     soloPatternPlayId: useTransportStore.getState().soloPatternPlayId,
     iteration: frozenPlaybackState.iteration, loopIteration: frozenPlaybackState.loopIteration,
+  });
+  seedVocalHorizonAtPlayStart({
+    measureIdx: frozenMeasure,
+    scheduledStartSec: resumeAudioStartTime - frozenProgress * measureDurationSec,
+    sampleRate: rawCtx?.sampleRate ?? 48000,
+    bpm: currentBpm,
+    timeSig: sig,
   });
 
   if (activeEngine) {

@@ -5,6 +5,7 @@ import { getMaxTicks } from '../../data';
 import { scheduleCountInBeepsAndTicks } from './audioSyncCountInBeeps';
 import { schedulePreRollVocals } from './audioSyncPreRollVocals';
 import { recordMeasureSpan } from '../../audio/visualTickBuffer';
+import { seedVocalHorizonAtPlayStart } from '../../audio/vocal/vocalWorkletHorizonSync';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { tickSubscribers } from './audioSyncTypes';
 
@@ -51,6 +52,13 @@ export function executePreRollCountdown(p: PreRollPlannerParams): number {
     seqId: 0, measureIdx: targetM, nextMeasureIdx: targetM, startAudioSec: t0, clampFloorAudioSec: t0,
     isPreRoll: true, preRollDurationSec: scheduledMusicStartTime - t0, totalMeasures: storeSnap.totalMeasures || 1,
     fallbackBpm: targetBpm, measureTimeSigs, measureBpms: storeSnap.measureBpms, tracks: startTracks, soloPatternPlayId,
+  });
+  seedVocalHorizonAtPlayStart({
+    measureIdx: targetM,
+    scheduledStartSec: scheduledMusicStartTime,
+    sampleRate: rawCtx?.sampleRate ?? 48000,
+    bpm: targetBpm,
+    timeSig: targetSig,
   });
 
   Tone.Draw.schedule(() => {

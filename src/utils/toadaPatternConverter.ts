@@ -4,6 +4,7 @@
  */
 import type { Pattern, VocalClipMeta } from '../types/store.types';
 import { normalizeVocalStepsV1ToV2 } from './vocalGrammarV2';
+import { syncPatternVocalSyllableAnchors } from './vocal/vocalSyllableAnchorSanitizer';
 
 export function isStepActive(s: any): boolean {
   if (!s) return false;
@@ -116,8 +117,10 @@ export function convertToadaPattern(
   const variant = p.variants?.[p.activeVariantKey] || (Object.values(p.variants || {})[0] as any);
   const cantadorPatternId = p.id !== undefined && p.id !== null ? String(p.id) : undefined;
   const vocalAudioUrl = p.audioUrl || variant?.audioUrl || undefined;
+  const rawAnchors = p.vocalSyllableAnchors ?? variant?.vocalSyllableAnchors ?? clipMeta?.vocalSyllableAnchors;
+  const clonedClipMeta = clipMeta ? { ...clipMeta } : undefined;
 
-  return {
+  const converted: Pattern = {
     id: numId, name: p.name || (role === 'coro' ? 'Coro' : 'Puxador'), steps: stepsCount,
     activeSteps: fullMain.activeSteps.slice(0, stepsCount), notes: fullMain.notes.slice(0, stepsCount),
     lyrics: fullMain.lyrics.slice(0, stepsCount), volumes: fullMain.volumes.slice(0, stepsCount),
@@ -126,10 +129,12 @@ export function convertToadaPattern(
     tailNotes: fullMain.notes.slice(stepsCount, stepsCount + 4),
     tailLyrics: fullMain.lyrics.slice(stepsCount, stepsCount + 4),
     measureAssignments: Array(totalMeasures).fill(false), vocalMode: hasAudio ? 'micro' : 'synth',
-    vocalClip: clipMeta, vocalBpmSync: true, vocalBaseBpm: effectiveBpm, hasVocalAudio: hasAudio,
+    vocalClip: clonedClipMeta, vocalBpmSync: true, vocalBaseBpm: effectiveBpm, hasVocalAudio: hasAudio,
     vocalAudioUrl, cantadorPatternId,
-    ignoreMelodyPitch, hasTailBeat, packTranspositionSemitones: Number(p.transpositionSemitones ?? clipMeta?.packTranspositionSemitones ?? 0),
+    ignoreMelodyPitch, hasTailBeat, packTranspositionSemitones: Number(p.transpositionSemitones ?? clonedClipMeta?.packTranspositionSemitones ?? 0),
     preRollActiveSteps: pre.activeSteps, preRollNotes: pre.notes, preRollLyrics: pre.lyrics,
     preRollVolumes: pre.volumes, preRollDecays: pre.decays, hasAnacrusis,
   };
+  syncPatternVocalSyllableAnchors(converted, rawAnchors);
+  return converted;
 }

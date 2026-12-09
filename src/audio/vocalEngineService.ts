@@ -12,6 +12,7 @@ import { VocalRecordingService } from './vocal/vocalRecordingService';
 import { VocalRehydration } from './vocal/vocalRehydration';
 import { VocalOffsetScanner } from './vocal/vocalOffsetScanner';
 import { VocalSequencerPlayer } from './vocal/vocalSequencerPlayer';
+import { getVocalPsolaWorkletManager } from './worklet/VocalPsolaWorkletManager';
 
 export { workerSetTimeout, workerClearTimeout, resolveVocalOutputNode };
 export type { ActiveVocal };
@@ -67,9 +68,13 @@ export const vocalEngineService = {
   },
   stopVocalPattern(patternId: number | string, trackId?: string | number): void {
     VocalPlayerPool.stopPattern(patternId, trackId);
+    if (trackId !== undefined && Number.isFinite(Number(trackId))) {
+      getVocalPsolaWorkletManager().stopTrackVoices(Number(trackId));
+    }
   },
   stopAllVocalPlayback(): void {
     VocalPlayerPool.stopAll();
+    getVocalPsolaWorkletManager().stopAllVoices();
   },
   async saveValidatedRecording(patternId: number | string, blob: Blob): Promise<void> {
     return VocalRecordingService.saveValidatedRecording(patternId, blob);
@@ -86,10 +91,11 @@ export const vocalEngineService = {
     trackVolPct: number,
     isCoroTrack: boolean,
     onStop?: () => void,
-    isDirectStep0: boolean = false
+    isDirectStep0: boolean = false,
+    measureIdx?: number
   ): any {
     return VocalSequencerPlayer.playSequencerVocal(
-      trackId, patternId, measureStartTime, currentBpm, outputNode, trackVolPct, isCoroTrack, onStop, isDirectStep0
+      trackId, patternId, measureStartTime, currentBpm, outputNode, trackVolPct, isCoroTrack, onStop, isDirectStep0, measureIdx
     );
   }
 };

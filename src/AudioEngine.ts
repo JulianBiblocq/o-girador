@@ -22,6 +22,7 @@ import { EnginePurge } from './audio/engine/enginePurge';
 import { EngineVisibility } from './audio/engine/engineVisibility';
 import { EngineDisposer } from './audio/engine/engineDisposer';
 import { PercussionWorkletManager } from './audio/worklet/PercussionWorkletManager';
+import { getVocalPsolaWorkletManager } from './audio/worklet/VocalPsolaWorkletManager';
 import { HorizonEngineLike, rebuildWorkletHorizonFromNow, resetWorkletHorizonState } from './audio/worklet/horizon/percussionHorizonPusher';
 import * as Tone from 'tone';
 import { scheduleAudioContextAutoSuspend, safeResumeAudioContext, safeSuspendAudioContext } from './audio/audioContextSuspendManager';
@@ -65,6 +66,7 @@ export class AudioEngine implements HorizonEngineLike {
       }
     };
     void this.workletManager.init(audioContext, this.configMap, initTracks, this.sampleLoader.bufferPool).then((ok) => { if (ok && this.clock?.isPlaying) rebuildWorkletHorizonFromNow('sample'); });
+    void getVocalPsolaWorkletManager().init(audioContext);
     this.unsubscribeTracks = useSequencerStore.subscribe((s, prev) => { if (s.tracks !== prev.tracks || s.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx) { this.updateTrackLookupMap(s.tracks); this.workletManager.syncTracks(s.tracks); } });
     this.barulho.init(audioContext, this.channels, this.voiceGuard, this.activeGainNodes);
     this.voiceSynthManager.initVoiceSynth(undefined, this.channels.instrumentChannels);
@@ -88,7 +90,7 @@ export class AudioEngine implements HorizonEngineLike {
 
   public setOnPositionJump(cb: (step: number, measure: number) => void): void { (this.clock as any).onPositionJump = cb; }
   public start(startTime?: number): void { safeResumeAudioContext(); this.clock.start(startTime); }
-  public stop(): void { this.clock.stop(); this.purgeScheduledHits(); this.releaseAllVoices(); scheduleAudioContextAutoSuspend(500); }
+  public stop(): void { this.clock.stop(); this.purgeScheduledHits(); this.releaseAllVoices(); getVocalPsolaWorkletManager().stopAllVoices(); scheduleAudioContextAutoSuspend(500); }
   public forceReanchor(): void { this.clock.forceReanchor(); }
   public getIsPlaying(): boolean { return this.clock.isPlaying; } public getCurrentTime(): number { return this.audioContext.currentTime; }
   public getSampleRate(): number { return this.audioContext.sampleRate; } public getAudioContext(): AudioContext { return this.audioContext; }
@@ -119,8 +121,18 @@ export class AudioEngine implements HorizonEngineLike {
   public initVoiceSynth(presetId?: VocalPresetId): void { EngineVocalActions.initSynth(this.voiceSynthManager, presetId, this.channels.instrumentChannels); }
   public applyVocalPreset(presetId: VocalPresetId): void { EngineVocalActions.applyPreset(this.voiceSynthManager, presetId, this.channels.instrumentChannels); }
   public getOrCreateVoiceSynth(trackId?: string | number): any { return EngineVocalActions.getOrCreateSynth(this.voiceSynthManager, trackId, this.channels.instrumentChannels); }
-  public setInstrumentChannel(trackId: number | string, instId: string, channel: any): void { this.channels.setInstrumentChannel(this.audioContext, trackId, instId, channel); this.workletManager.ensureTrackSlot(this.audioContext, trackId, channel, useSequencerStore.getState().tracks); }
-  public removeInstrumentChannel(trackId: number | string): void { this.channels.removeInstrumentChannel(trackId, this.voiceSynthManager.voiceSynths); this.workletManager.releaseTrackSlot(trackId); }
+  public setInstrumentChannel(trackId: number | string, instId: string, channel: any): void {
+    this.channels.setInstrumentChannel(this.audioContext, trackId, instId, channel);
+    this.workletManager.ensureTrackSlot(this.audioContext, trackId, channel, useSequencerStore.getState().tracks);
+    if (instId === 'puxador') getVocalPsolaWorkletManager().setOutputTarget(0, this.audioContext, channel);
+    else if (instId === 'coro') getVocalPsolaWorkletManager().setOutputTarget(1, this.audioContext, channel);
+  }
+  public removeInstrumentChannel(trackId: number | string): void {
+    this.channels.removeInstrumentChannel(trackId, this.voiceSynthManager.voiceSynths);
+    this.workletManager.releaseTrackSlot(trackId);
+    const numId = Number(trackId);
+    if (Number.isFinite(numId)) getVocalPsolaWorkletManager().stopTrackVoices(numId);
+  }
   public async loadPath(path: string): Promise<void> { return EngineSampleActions.loadPath(this.audioContext, this.sampleLoader, path); }
   public async loadAllSamples(): Promise<void> { return EngineSampleActions.loadAllSamples(this.audioContext, this.sampleLoader); }
   public async loadInstrumentSamples(instId: string): Promise<void> { return EngineSampleActions.loadInstrumentSamples(this.audioContext, this.sampleLoader, this.configMap, instId); }
@@ -128,10 +140,10 @@ export class AudioEngine implements HorizonEngineLike {
   public isStrokeLoaded(instId: string, stroke: string): boolean { return EngineSampleActions.isStrokeLoaded(this.sampleLoader, this.configMap, instId, stroke); }
   public async syncActiveInstrumentsMemory(activeInstruments: ActiveInstrumentData[]): Promise<void> { return EngineSampleActions.syncActiveInstrumentsMemory(this.audioContext, this.sampleLoader, this.configMap, activeInstruments); }
   public stopBarulho(instId: string, time?: number): void { this.barulho.stopBarulho(instId, time); } public stopAllBarulho(): void { this.barulho.stopAllBarulho(); }
-  public purgeScheduledHits(): void { this.workletManager.purgeAll(); resetWorkletHorizonState(); EnginePurge.purgeScheduledHits(this.audioContext, this.scheduledHits, this.activeGainNodes, (inst, g) => this.channels.releaseGainNode(this.audioContext, inst, g), (inst, s) => this.voiceGuard.removeActiveVoice(inst, s), this.barulho); }
+  public purgeScheduledHits(): void { this.workletManager.purgeAll(); getVocalPsolaWorkletManager().stopAllVoices(); resetWorkletHorizonState(); EnginePurge.purgeScheduledHits(this.audioContext, this.scheduledHits, this.activeGainNodes, (inst, g) => this.channels.releaseGainNode(this.audioContext, inst, g), (inst, s) => this.voiceGuard.removeActiveVoice(inst, s), this.barulho); }
   public dispose(): void {
     if (this.sampleRebuildTimer) { clearTimeout(this.sampleRebuildTimer); this.sampleRebuildTimer = null; }
-    this.workletManager.dispose(); resetWorkletHorizonState();
+    this.workletManager.dispose(); getVocalPsolaWorkletManager().dispose(); resetWorkletHorizonState();
     EngineDisposer.dispose({ barulho: this.barulho, unsubscribeTracks: this.unsubscribeTracks, cleanupVisibility: this.cleanupVisibility, clock: this.clock, sampleLoader: this.sampleLoader, scheduledHits: this.scheduledHits, activeGainNodes: this.activeGainNodes, channels: this.channels, voiceSynthManager: this.voiceSynthManager });
     this.unsubscribeTracks = null; this.cleanupVisibility = null; if (audioEngine === this) audioEngine = null;
   }

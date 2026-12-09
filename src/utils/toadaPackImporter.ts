@@ -6,26 +6,23 @@
  */
 import { useSequencerStore } from '../stores/useSequencerStore';
 import { useAudioStore } from '../stores/useAudioStore';
-import { saveVocalRecording } from '../db';
 import { buildToadaConductorSlots, deployToadaCycle } from './toadaArrangement';
 import { convertToadaPattern, isStepActive } from './toadaPatternConverter';
 import {
   ensureToadaBusAndVocalTracks,
-  resolveImportedT1OffsetSec,
   resolveToadaPackHeaderMeta,
   buildImportedToadaMetadata,
 } from './vocal/toadaImportHelpers';
 import {
   matchIncomingToadaPatternsToExisting,
   mergeReimportedTrackPatterns,
-  resizePreservedMeasureAssignments,
   shouldUseNonDestructiveToadaReimport,
 } from './vocal/toadaReimportMatcher';
+import { applyNonDestructiveReimportFields, buildImportedClipMeta } from './vocal/toadaImportedClipMetaBuilder';
 import { base64ToBlob, fetchAndDecodeAudioUrl, type DecodedUrlAudio } from './vocal/toadaVariantImporter';
 import { resolveResilientDecodeContext } from '../audio/vocal/vocalRehydration';
-import { evictVocalDspVariantsByPrefix } from '../audio/vocalDsp/vocalPatternBufferCache';
 import { prewarmProjectVocalDspBuffers } from '../audio/vocalDsp/vocalDspPrewarmer';
-import type { Pattern, VocalClipMeta } from '../types/store.types';
+import type { Pattern } from '../types/store.types';
 
 export { buildToadaConductorSlots, deployToadaCycle };
 
@@ -89,7 +86,6 @@ export async function importToadaPackIntoSequencer(
     if (p.id !== undefined && p.id !== null) patIdMap.set(String(p.id), numId);
 
     const variant = p.variants?.[p.activeVariantKey] || (Object.values(p.variants || {})[0] as any);
-    let clipMeta: VocalClipMeta | undefined;
     const effectiveBpm = Number(p.recordedBpm || variant?.recordedBpm || p.baseBpm || p.bpm || packBpm);
     const anacrusisDurationSec = (4 * 60) / effectiveBpm;
     const explicitAnac = p.hasAnacrusis !== undefined ? Boolean(p.hasAnacrusis) : null;
@@ -124,54 +120,17 @@ export async function importToadaPackIntoSequencer(
       } catch (err) { console.warn('[toadaPackImporter] Échec fetch audioUrl:', err); }
     }
 
-    if (wavBlob && audioBuffer) {
-      const canonicalKey = `${targetTrack.id}_${numId}`;
-      if (matchedExisting) evictVocalDspVariantsByPrefix(canonicalKey);
-      await saveVocalRecording(canonicalKey, wavBlob);
-      const aStore = useAudioStore.getState();
-      aStore.setVocalBuffer(canonicalKey, audioBuffer);
-      aStore.addVocalBlob(canonicalKey, wavBlob);
+    const { clipMeta, resolvedAnchors, hasPatternAudio } = await buildImportedClipMeta({
+      rawPattern: p, variant, targetTrack, numId, effectiveBpm, anacrusisDurationSec, hasAnacrusis,
+      packTranspositionSt, existingNudge, matchedExisting, wavBlob, audioBuffer, targetUrl, rawBase64,
+      isStepActiveFn: isStepActive,
+    });
 
-      const trimStartSec = Number(p.trimStartSec ?? variant?.trimStartSec ?? 0);
-      const trimEndSec = Number(p.trimEndSec ?? variant?.trimEndSec ?? (variant?.durationSec || audioBuffer.duration));
-      const t1OffsetSec = resolveImportedT1OffsetSec(p, variant, trimStartSec, hasAnacrusis, anacrusisDurationSec, effectiveBpm, audioBuffer, isStepActive);
-      const calculatedStartOffset = trimStartSec - t1OffsetSec;
-      const anacSec = Math.max(0, -calculatedStartOffset);
-      clipMeta = {
-        id: numId, patternId: numId, baseBpm: effectiveBpm, sampleBpm: effectiveBpm, recordedBpm: effectiveBpm,
-        trimStartSec, trimEndSec, t1OffsetSec, hasTailBeat: Boolean(p.hasTailBeat || p.exitBeat === 1),
-        nudgeMs: existingNudge, anacrusisBeats: anacSec > 0 ? (anacSec / (60 / effectiveBpm)) : 0, anacrusisSec: anacSec,
-        startOffsetSec: calculatedStartOffset, updatedAt: Date.now(),
-        packTranspositionSemitones: Number(p.transpositionSemitones ?? packTranspositionSt),
-      };
-    } else if (matchedExisting?.vocalClip && (targetUrl || rawBase64)) {
-      clipMeta = {
-        ...matchedExisting.vocalClip,
-        id: numId,
-        patternId: numId,
-        baseBpm: effectiveBpm,
-        sampleBpm: effectiveBpm,
-        recordedBpm: effectiveBpm,
-        nudgeMs: existingNudge,
-        packTranspositionSemitones: Number(p.transpositionSemitones ?? packTranspositionSt),
-      };
-    }
-
-    const hasPatternAudio = Boolean(wavBlob || (matchedExisting?.hasVocalAudio && Boolean(targetUrl || rawBase64)));
     const patIgnorePitch = p.ignoreMelodyPitch !== undefined ? Boolean(p.ignoreMelodyPitch) : packIgnoreMelodyPitch;
     const newPat = convertToadaPattern(p, role, numId, effectiveBpm, store.totalMeasures, clipMeta, hasPatternAudio, hasAnacrusis, patIgnorePitch);
     newPat.sungKey = sungKey;
     newPat.troupeKey = troupeKey;
-    if (matchedExisting) {
-      newPat.measureAssignments = resizePreservedMeasureAssignments(matchedExisting.measureAssignments, store.totalMeasures);
-      if (Array.isArray(matchedExisting.measureAllowVariations)) {
-        newPat.measureAllowVariations = Array.from(
-          { length: Math.max(1, store.totalMeasures) },
-          (_, idx) => matchedExisting.measureAllowVariations?.[idx] ?? true
-        );
-      }
-      if (matchedExisting.vocalNudge !== undefined) newPat.vocalNudge = matchedExisting.vocalNudge;
-    }
+    applyNonDestructiveReimportFields(newPat, matchedExisting, store.totalMeasures, resolvedAnchors);
     convertedPats.push({ pat: newPat, role, origId: p.id });
   }
 
