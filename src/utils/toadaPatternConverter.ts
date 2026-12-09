@@ -7,7 +7,7 @@ import { normalizeVocalStepsV1ToV2 } from './vocalGrammarV2';
 import { syncPatternVocalSyllableAnchors } from './vocal/vocalSyllableAnchorSanitizer';
 
 export function isStepActive(s: any): boolean {
-  if (!s) return false;
+  if (!s || s.tripletSlot === 'unused') return false;
   const noteRaw = typeof s.note === 'string' ? s.note.trim() : '';
   const rawSylVal = s.syllable ?? s.lyric ?? s.lyricSyllable;
   const sylRaw = typeof rawSylVal === 'string' ? rawSylVal.trim() : '';
