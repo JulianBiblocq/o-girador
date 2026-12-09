@@ -2,7 +2,7 @@
 
 ## 0. RÈGLE STRICTE DE NOMMAGE DES APPLICATIONS O GIRADOR
 Utiliser exclusivement l'orthographe brésilienne pure (zéro apostrophe, zéro accent français parasite sur `Sequenciador`, zéro majuscule interne avant `-or`, zéro francisation `ch`, cédille obligatoire sur **Dançador**) :
-- **O Girador** | **Orquestrador** | **Organizador** | **Sequenciador** | **Cantador** | **Dançador** *(masqué tant que `SHOW_DANCADOR = false`)* | **Mostrador** | **Afinador** *(piloté par `SHOW_AFINADOR` dans `featureFlags.ts`, actuellement actif)*
+- **O Girador** | **Orquestrador** | **Organizador** | **Sequenciador** | **Cantador** | **Dançador** *(masqué tant que `SHOW_DANCADOR = false`)* | **Mostrador** | **Afinador** *(actif en production — `SHOW_AFINADOR = true`, port `5178`, `hosting:afinador`, `https://afinador.o-girador.com`)*
 
 ## 1. Validation Explicite Obligatoire
 Lorsque tu présentes un plan d'implémentation (via `implementation_plan.md`), demande toujours une confirmation écrite explicite de l'utilisateur avant d'exécuter le plan, même si l'auto-approbation est active.
@@ -22,8 +22,11 @@ Lorsque tu présentes un plan d'implémentation (via `implementation_plan.md`), 
 ---
 ## 3. Règles Architecturales Permanentes
 
-### A. Plafond Strict `< 145 Lignes` & Cohésion Modulaire (Standards DAW Pro)
-- **Plafond strict `< 145 lignes` réelles** (`content.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length < 145`, soit 144 lignes max) pour tout fichier dans `src/` (et Mode Cliquet `newLines <= oldLines` sur tout éventuel fichier legacy `>= 145` lignes).
+### A. Loi des Lignes Utiles (`220` / `280`), Mode Cliquet & Pacte d'Excellence (Standards DAW Pro)
+- **Loi des lignes utiles dans `src/`** (décompte lexical excluant commentaires `//`, `/* ... */`, JSDoc et lignes vides ; dictionnaires `src/locales/**` et `src/i18n/**` exemptés ; vigilance à **160** lignes utiles) :
+  * Standard `src/**` : **`<= 220` lignes utiles** ; moteurs algorithmiques (`src/audio/**`, `src/music/**`, `src/dsp/**`) : **`<= 280` lignes utiles**.
+  * **Mode Cliquet** (`newUsefulLines <= oldUsefulLines`) sur tout éventuel fichier legacy dépassant son plafond.
+- **Pacte d'Excellence (`04-excellence-and-deep-design.md`)** : options avant code sur choix structurants, zéro compression syntaxique, et **zéro `firebase deploy` / `git commit` / `git push` spontané** sans ordre explicite.
 - **Seuil d'extraction de 30 lignes** : toute nouvelle logique dépassant 30 lignes est extraite vers un sous-composant (`src/components/...`), custom hook (`src/hooks/...`) ou module utilitaire pur (`src/utils/...`).
 
 ### B. Découplage Graphique Multi-Univers & Lexique Métier

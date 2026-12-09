@@ -9,18 +9,142 @@ const RULE0_ORCH_RE = /\bOrchestrador\b/i;
 
 const RULES_FILE_RE = /(?:^|\/)[^/]*(?:firestore|storage)[^/]*\.rules(?:\.[^/]*)?$/i;
 const SRC_CODE_RE = /(?:^|\/)src\/.*\.(?:js|jsx|ts|tsx|mjs|cjs|css|scss)$/i;
-const PURE_LOCALE_DICT_RE = /(?:^|\/)src\/locales\/[^/]+\.(?:js|ts|json)$/i;
+const EXEMPT_LOCALE_RE = /(?:^|\/)src\/(?:locales|i18n)\//i;
+const ALGO_ENGINE_RE = /(?:^|\/)src\/(?:audio|music|dsp)\//i;
 const LEGAL_ALLOWLIST_RE = /(?:LegalView|legalNotice|MentionsLegales|PrivacyPolicy|CGU|CGV)/i;
+
+export const STANDARD_USEFUL_LINE_CEILING = 220;
+export const ALGO_USEFUL_LINE_CEILING = 280;
 
 export function countRealLines(text) {
   if (!text) return 0;
   return text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
 }
 
-function stripJsComments(code) {
-  return code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+/**
+ * Supprime les commentaires (// et /* ... * /) par analyse lexicale tout en
+ * préservant intégralement les chaînes '...', "...", `...` (avec ${...}) et
+ * les séquences échappées (ex. URLs "https://..." et regex /foo\//).
+ */
+export function stripComments(code) {
+  if (!code) return '';
+  const src = String(code).replace(/\r\n?/g, '\n');
+  let out = '';
+  let state = 'normal';
+  const templateExprDepths = [];
+
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    const next = src[i + 1];
+
+    if (state === 'normal') {
+      if (ch === '\\') {
+        out += ch + (next ?? '');
+        i++;
+        continue;
+      }
+      if (ch === '/' && next === '/') {
+        state = 'lineComment';
+        i++;
+        continue;
+      }
+      if (ch === '/' && next === '*') {
+        state = 'blockComment';
+        i++;
+        continue;
+      }
+      if (ch === "'") {
+        state = 'single';
+        out += ch;
+        continue;
+      }
+      if (ch === '"') {
+        state = 'double';
+        out += ch;
+        continue;
+      }
+      if (ch === '`') {
+        state = 'template';
+        out += ch;
+        continue;
+      }
+      if (templateExprDepths.length > 0) {
+        if (ch === '{') {
+          templateExprDepths[templateExprDepths.length - 1]++;
+        } else if (ch === '}') {
+          templateExprDepths[templateExprDepths.length - 1]--;
+          if (templateExprDepths[templateExprDepths.length - 1] === 0) {
+            templateExprDepths.pop();
+            state = 'template';
+          }
+        }
+      }
+      out += ch;
+    } else if (state === 'single') {
+      if (ch === '\\') {
+        out += ch + (next ?? '');
+        i++;
+      } else {
+        if (ch === "'") state = 'normal';
+        out += ch;
+      }
+    } else if (state === 'double') {
+      if (ch === '\\') {
+        out += ch + (next ?? '');
+        i++;
+      } else {
+        if (ch === '"') state = 'normal';
+        out += ch;
+      }
+    } else if (state === 'template') {
+      if (ch === '\\') {
+        out += ch + (next ?? '');
+        i++;
+      } else if (ch === '$' && next === '{') {
+        templateExprDepths.push(1);
+        state = 'normal';
+        out += '${';
+        i++;
+      } else {
+        if (ch === '`') state = 'normal';
+        out += ch;
+      }
+    } else if (state === 'lineComment') {
+      if (ch === '\n') {
+        state = 'normal';
+        out += '\n';
+      }
+    } else if (state === 'blockComment') {
+      if (ch === '*' && next === '/') {
+        state = 'normal';
+        i++;
+      } else if (ch === '\n') {
+        out += '\n';
+      }
+    }
+  }
+
+  return out;
+}
+
+export function countUsefulLines(content) {
+  if (!content) return 0;
+  const stripped = stripComments(content);
+  let count = 0;
+  for (const line of stripped.split('\n')) {
+    if (line.trim().length > 0) count++;
+  }
+  return count;
+}
+
+export function isExemptFromLineLimit(fsPath) {
+  const normPath = String(fsPath || '').replace(/\\/g, '/');
+  return EXEMPT_LOCALE_RE.test(normPath);
+}
+
+export function getUsefulLineCeiling(fsPath) {
+  const normPath = String(fsPath || '').replace(/\\/g, '/');
+  return ALGO_ENGINE_RE.test(normPath) ? ALGO_USEFUL_LINE_CEILING : STANDARD_USEFUL_LINE_CEILING;
 }
 
 export function evaluateWriteGuard({ fsPath, existsBefore, oldContent = '', newContent = '', addedText = '' }) {
@@ -52,28 +176,29 @@ export function evaluateWriteGuard({ fsPath, existsBefore, oldContent = '', newC
     }
   }
 
-  // 2. Plafond strict < 145 lignes réelles & Mode Cliquet (Ratchet) dans src/
-  if (SRC_CODE_RE.test(normPath) && !PURE_LOCALE_DICT_RE.test(normPath)) {
-    const newLines = countRealLines(newContent);
+  // 2. Loi des Lignes Utiles (<= 220 général, <= 280 audio/music/dsp, exemption locales/i18n) & Mode Cliquet
+  if (SRC_CODE_RE.test(normPath) && !isExemptFromLineLimit(normPath)) {
+    const ceiling = getUsefulLineCeiling(normPath);
+    const newUseful = countUsefulLines(newContent);
     if (!existsBefore) {
-      if (newLines >= 145) {
+      if (newUseful > ceiling) {
         return {
           decision: 'deny',
-          reason: `[Plafond < 145 lignes] Nouveau fichier refusé (${newLines} lignes >= 145 dans ${normPath}). Maximum autorisé : 144 lignes réelles.`
+          reason: `[Plafond <= ${ceiling} L utiles] Nouveau fichier refusé (${newUseful} L utiles > ${ceiling} dans ${normPath}). Restructurez en sous-modules.`
         };
       }
     } else {
-      const oldLines = countRealLines(oldContent);
-      if (oldLines < 145 && newLines >= 145) {
+      const oldUseful = countUsefulLines(oldContent);
+      if (oldUseful <= ceiling && newUseful > ceiling) {
         return {
           decision: 'deny',
-          reason: `[Plafond < 145 lignes] Fichier conforme (${oldLines} L) poussé à ${newLines} lignes (>= 145) dans ${normPath}. Extrayez un sous-module.`
+          reason: `[Plafond <= ${ceiling} L utiles] Fichier conforme (${oldUseful} L utiles) poussé à ${newUseful} L utiles (> ${ceiling}) dans ${normPath}. Extrayez un sous-module.`
         };
       }
-      if (oldLines >= 145 && newLines > oldLines) {
+      if (oldUseful > ceiling && newUseful > oldUseful) {
         return {
           decision: 'deny',
-          reason: `[Cliquet Anti-Monolithe] Croissance interdite sur fichier legacy (${oldLines} L -> ${newLines} L dans ${normPath}). Appliquez la règle Boy-Scout (newLines <= oldLines).`
+          reason: `[Cliquet Anti-Monolithe] Croissance interdite sur fichier legacy (${oldUseful} L utiles -> ${newUseful} L utiles dans ${normPath}). Appliquez le protocole Boy-Scout (newUsefulLines <= oldUsefulLines).`
         };
       }
     }
@@ -113,7 +238,7 @@ export function evaluateWriteGuard({ fsPath, existsBefore, oldContent = '', newC
   }
 
   if (isUiOrLocale && !LEGAL_ALLOWLIST_RE.test(normPath)) {
-    const codeWithoutComments = stripJsComments(addedText);
+    const codeWithoutComments = stripComments(addedText);
     const iaMatch = codeWithoutComments.match(/\bIA\b|\bIntelligence\s+Artificielle\b|\bIntelig[\u00ea\u00e9e]ncia\s+Artificial\b/u);
     if (iaMatch) {
       return {
@@ -154,10 +279,19 @@ function runCli() {
     newContent = args.Append ? oldContent + content : content;
     addedText = content;
   } else {
-    const target = String(args.Target ?? args.old_string ?? '');
-    const replacement = String(args.Replacement ?? args.new_string ?? '');
-    newContent = target ? oldContent.split(target).join(replacement) : oldContent;
-    addedText = replacement;
+    const edits = Array.isArray(args.Edits)
+      ? args.Edits
+      : [{ Target: args.Target ?? args.old_string ?? '', Replacement: args.Replacement ?? args.new_string ?? '' }];
+    let working = oldContent;
+    const addedParts = [];
+    for (const edit of edits) {
+      const target = String(edit.Target ?? edit.old_string ?? '');
+      const replacement = String(edit.Replacement ?? edit.new_string ?? '');
+      if (target) working = working.split(target).join(replacement);
+      addedParts.push(replacement);
+    }
+    newContent = working;
+    addedText = addedParts.join('\n');
   }
 
   const result = evaluateWriteGuard({ fsPath, existsBefore, oldContent, newContent, addedText });

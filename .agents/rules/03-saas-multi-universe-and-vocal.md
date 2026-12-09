@@ -10,10 +10,12 @@ trigger: always_on
 - **Identifiants d'univers normalisés** : utiliser les clés canoniques `maracatu | batucada | sambareggae | samba | capoeira` et résoudre les libellés métiers depuis la configuration du groupe (`/associations/{groupId}`).
 - **Sous-domaines réservés** : inclure systématiquement `orquestrador`, `organizador`, `sequenciador`, `cantador`, `dancador`, `mostrador`, `afinador`, `www`, `app`, `admin`, `api` dans les listes `reservedSubdomains`.
 
-## 2. Réservation Silencieuse d'Afinador & Contrat Acoustique (`referencePitchHz`)
-- **Drapeau inactif strict (`enabled: false`, `comingSoon: true`)** : tant qu'**Afinador** (`o-girador-afinador`, port réservé `5178`) n'est pas développé, aucun menu, lanceur d'applications ou pied de page ne doit afficher de lien actif ni de bouton fantôme vers Afinador.
-- **Contrat acoustique `referencePitchHz?: number` (fallback `440`)** :
-  * Utiliser exclusivement la clé numérique **`referencePitchHz`** (bornée `[415, 466]`, valeur par défaut `440`) sur `/associations/{groupId}`, `/documents`, `/toada_packs` et `/presets`.
+## 2. Statut Actif d'Afinador & Contrat Acoustique (`referencePitchHz`)
+- **Statut en production (`SHOW_AFINADOR = true`)** : **Afinador** (`o-girador-afinador`, port strict `5178`, cible `hosting:afinador`, domaine `https://afinador.o-girador.com`) est actif en production au sein de la suite **O Girador**.
+- **Contrat acoustique `referencePitchHz?: number` (défaut `440`)** :
+  * Utiliser exclusivement la clé numérique **`referencePitchHz`** (valeur par défaut `440`).
+  * **Contrats Cloud & saisies manuelles inter-applications (`[415, 466]` Hz)** : sur tous les schémas Cloud (`/associations/{groupId}`, `/groups/{groupId}/config/batuqueTuning`, `/documents`, `/toada_packs`, `/presets`) et saisies manuelles (`Organizador`, `Cantador`, `Sequenciador`, `Afinador`), `referencePitchHz` est borné à **`[415, 466]` Hz**.
+  * **Calcul automatique sur cloche dans `Afinador` (`[427, 453]` Hz)** : seul le calcul automatique du diapason depuis une cloche dans `o-girador-afinador/src/music/diapason.ts` est borné mathématiquement à **`[427, 453]` Hz** (`±50 cents` autour de `440` Hz).
   * **Ne jamais écraser `referencePitch: string`** dans **Cantador**, qui désigne déjà la note tonique scientifique de référence (`'C4'`, `'A3'`).
 
 ## 3. Grammaire Vocale Unifiée (`grammarVersion: 2`)

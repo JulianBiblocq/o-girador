@@ -1,11 +1,24 @@
 import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { countRealLines, evaluateWriteGuard, } from './pre_write_guard.mjs';
+import {
+  countUsefulLines,
+  evaluateWriteGuard,
+  getUsefulLineCeiling,
+  isExemptFromLineLimit,
+} from './pre_write_guard.mjs';
 import { evaluateCommandGuard } from './pre_command_ssot_guard.mjs';
 
 const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.firebase', 'coverage']);
 const RULES_FILE_RE = /^[^/]*(?:firestore|storage)[^/]*\.rules(?:\..+)?$/i;
+const ECOSYSTEM_REPOS = [
+  'o-girador-orquestrador',
+  'o-girador-organizador',
+  'o-girador-sequenciador',
+  'o-girador-vocal-lab',
+  'o-girador-dancador',
+  'o-girador-afinador',
+];
 
 function git(repoRoot, args, allowFail = false) {
   try {
@@ -19,7 +32,7 @@ function git(repoRoot, args, allowFail = false) {
 function walkDir(dir, onFile) {
   if (!fs.existsSync(dir)) return;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (IGNORE_DIRS.has(entry.name)) continue;
+    if (IGNORE_DIRS.has(entry.name) || entry.name.startsWith('.backups_rules_')) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walkDir(full, onFile);
     else onFile(full, entry.name);
@@ -103,26 +116,43 @@ function runFullRepoGovernanceCheck(repoRoot) {
     if (res.decision === 'deny') errors.push(res.reason);
   }
 
-  // 4. Bilan du plafond < 145 lignes réelles dans src/
+  // 4. Bilan de la loi des lignes utiles (<= 220 général, <= 280 audio/music/dsp, exemption locales/i18n)
   let totalSrc = 0;
-  let over145 = 0;
+  let overCeiling = 0;
   walkDir(path.join(repoRoot, 'src'), (full) => {
     if (!/\.(?:js|jsx|ts|tsx|mjs|cjs|css|scss)$/i.test(full)) return;
-    if (/src[\\/]locales[\\/][^\\/]+\.(?:js|ts|json)$/i.test(full)) return;
+    if (isExemptFromLineLimit(full)) return;
     totalSrc++;
-    if (countRealLines(fs.readFileSync(full, 'utf8')) >= 145) over145++;
+    const useful = countUsefulLines(fs.readFileSync(full, 'utf8'));
+    const ceiling = getUsefulLineCeiling(full);
+    if (useful > ceiling) overCeiling++;
   });
 
   if (errors.length > 0) {
     console.error(`❌ [${repoName}] Échec gouvernance :\n` + errors.map((e) => `  - ${e}`).join('\n'));
-    process.exit(1);
+    return false;
   }
-  console.log(`✅ [${repoName}] Gouvernance SSOT & Règle 0 conformes | Fichiers src/ < 145 L : ${totalSrc - over145}/${totalSrc} (dette legacy sous cliquet : ${over145})`);
+  console.log(`✅ [${repoName}] Gouvernance SSOT & Règle 0 conformes | Fichiers src/ <= 220/280 L utiles : ${totalSrc - overCeiling}/${totalSrc} (dette legacy sous cliquet : ${overCeiling})`);
+  return true;
 }
 
 const repoRoot = process.cwd();
 if (process.argv.includes('--staged')) {
   runStagedPreCommitCheck(repoRoot);
 } else {
-  runFullRepoGovernanceCheck(repoRoot);
+  const isWorkspaceRoot =
+    !fs.existsSync(path.join(repoRoot, 'src')) &&
+    ECOSYSTEM_REPOS.some((repo) => fs.existsSync(path.join(repoRoot, repo)));
+
+  if (isWorkspaceRoot) {
+    let allOk = true;
+    for (const repo of ECOSYSTEM_REPOS) {
+      const target = path.join(repoRoot, repo);
+      if (!fs.existsSync(target)) continue;
+      if (!runFullRepoGovernanceCheck(target)) allOk = false;
+    }
+    if (!allOk) process.exit(1);
+  } else {
+    if (!runFullRepoGovernanceCheck(repoRoot)) process.exit(1);
+  }
 }

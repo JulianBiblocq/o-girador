@@ -14,7 +14,7 @@ Utiliser **exclusivement** les 8 graphies officielles suivantes :
 - **Cantador** (`o-girador-vocal-lab` — Laboratoire vocal, enregistrement de Toadas, découpage syllabique, ambitus)
 - **Dançador** (`o-girador-dancador` — Constructeur de chorégraphies, catalogue de pas, suivi corporel)
 - **Mostrador** (hébergé par `o-girador-organizador`, target `mostrador` — Vitrine publique & portail web des groupes)
-- **Afinador** (`o-girador-afinador` — Future 7e application en conception, réservée sous drapeau inactif `enabled: false` : ne créer aucun lien actif ni bouton grisé dans les menus utilisateurs tant qu'elle n'existe pas)
+- **Afinador** (`o-girador-afinador` — Accordeur acoustique multi-univers, **Actif en production**, `SHOW_AFINADOR = true`, port strict `5178`, cible `hosting:afinador`, domaine `https://afinador.o-girador.com`)
 
 ## 2. Vocabulaire Musical & Culturel par Univers
 - **Interdiction absolue du mot `Bateria` dans l'univers Maracatu** (ainsi que dans tout libellé générique non qualifié par univers) :
