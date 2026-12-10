@@ -6,6 +6,7 @@ import {
   recordMeasureSpan,
   resolveEffectiveMeasureBpm,
   resolvePredictedNextMeasure,
+  sampleVisualAudioClock,
 } from '../../audio/visualTickBuffer';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
@@ -81,9 +82,12 @@ export function dispatchVisualTick(params: VisualTickDispatchParams): void {
     lastAnchoredMeasureDurSec = measureDurationSec;
 
     if (!isDocHidden) {
+      const clampFloorAudioSec = stepForUI > 0
+        ? Math.max(startAudioSec, Math.min(time, sampleVisualAudioClock().audibleSec))
+        : time;
       recordMeasureSpan({
         seqId: effSeqId, measureIdx: mMod, nextMeasureIdx: resolvePredictedNextMeasure(mMod, totalM, soloPatternPlayId, st, pendingMeasure),
-        startAudioSec, clampFloorAudioSec: time, totalMeasures: totalM, fallbackBpm: st.bpm || 100,
+        startAudioSec, clampFloorAudioSec, totalMeasures: totalM, fallbackBpm: st.bpm || 100,
         measureTimeSigs, measureBpms, measureBpmTransitions: st.measureBpmTransitions,
         isSpeedTrainerActive: Boolean(st.isSpeedTrainerActive), speedTrainerBpm: st.speedTrainerCurrentBpm,
         tracks: st.tracks, soloPatternPlayId, iteration: sectionIteration, loopIteration,

@@ -9,6 +9,7 @@ import { type VocalFrameClassification, analyzeVocalFrames } from './vocalTransi
 export interface GlottalEpochAnalysis {
   epochs: Float32Array;
   epochPeriods: Float32Array;
+  epochVoiced: Uint8Array;
   framePeriods: Float32Array;
   voicedMask: Uint8Array;
   hopSamples: number;
@@ -162,6 +163,53 @@ function alignEpochPhaseLocked(
 }
 
 /**
+ * Lisse le masque voisé par époque (Verrou B : hystérésis anti-bagotement WSOLA <-> TD-PSOLA) :
+ * - Comble les micro-trous non voisés (< 15 ms, ex. 1–2 périodes rugueuses dans une voyelle).
+ * - Supprime les micro-îlots voisés isolés (< 28 ms) sur une attaque ou fin de voyelle soufflée.
+ */
+function smoothEpochVoicedHysteresis(
+  epochs: Float32Array,
+  rawVoiced: Uint8Array,
+  sampleRate: number
+): Uint8Array {
+  const count = epochs.length;
+  const smoothed = new Uint8Array(rawVoiced);
+  if (count < 3 || sampleRate <= 0) return smoothed;
+
+  const minUnvoicedHoleSamples = Math.round(0.015 * sampleRate);
+  const minVoicedIslandSamples = Math.round(0.028 * sampleRate);
+
+  const flipShortRuns = (targetVal: 0 | 1, minDurSamples: number): void => {
+    let i = 0;
+    while (i < count) {
+      if (smoothed[i] !== targetVal) {
+        i++;
+        continue;
+      }
+      const start = i;
+      while (i < count && smoothed[i] === targetVal) i++;
+      const end = i;
+      const hasLeftNeighbor = start > 0;
+      const hasRightNeighbor = end < count;
+      if (!hasLeftNeighbor && !hasRightNeighbor) continue;
+      const runDur = end < count ? epochs[end] - epochs[start] : epochs[end - 1] - epochs[start];
+      const shouldBridge =
+        targetVal === 0
+          ? hasLeftNeighbor && hasRightNeighbor && runDur < minDurSamples
+          : runDur < minDurSamples;
+      if (shouldBridge) {
+        const replacement = targetVal === 0 ? 1 : 0;
+        for (let k = start; k < end; k++) smoothed[k] = replacement;
+      }
+    }
+  };
+
+  flipShortRuns(0, minUnvoicedHoleSamples);
+  flipShortRuns(1, minVoicedIslandSamples);
+  return smoothed;
+}
+
+/**
  * Détecte les époques glottiques (GCI) sur un signal vocal mono avec suivi séquentiel verrouillé en phase.
  */
 export function detectGlottalEpochs(
@@ -186,6 +234,7 @@ export function detectGlottalEpochs(
 
   const epochs: number[] = [];
   const epochPeriods: number[] = [];
+  const rawEpochVoiced: number[] = [];
   let cursor = 0;
 
   while (cursor < n - 2) {
@@ -194,6 +243,7 @@ export function detectGlottalEpochs(
     if (voicedMask[cursor] === 0) {
       epochs.push(cursor);
       epochPeriods.push(t0);
+      rawEpochVoiced.push(0);
       cursor += Math.round(t0);
       continue;
     }
@@ -212,6 +262,7 @@ export function detectGlottalEpochs(
     let trackedPeriod = resolveAntiOctavePeriod(rawAudio, Math.round(mk), t0, sampleRate);
     epochs.push(mk);
     epochPeriods.push(trackedPeriod);
+    rawEpochVoiced.push(1);
 
     while (mk < n - 2) {
       const curInt = Math.min(n - 2, Math.max(1, Math.round(mk)));
@@ -229,14 +280,19 @@ export function detectGlottalEpochs(
       const actualPeriod = Math.max(16, nextMk - mk);
       epochs.push(nextMk);
       epochPeriods.push(actualPeriod);
+      rawEpochVoiced.push(1);
       trackedPeriod = actualPeriod;
       mk = nextMk;
     }
   }
 
+  const epochsArr = Float32Array.from(epochs);
+  const epochVoiced = smoothEpochVoicedHysteresis(epochsArr, Uint8Array.from(rawEpochVoiced), sampleRate);
+
   return {
-    epochs: Float32Array.from(epochs),
+    epochs: epochsArr,
     epochPeriods: Float32Array.from(epochPeriods),
+    epochVoiced,
     framePeriods,
     voicedMask,
     hopSamples,

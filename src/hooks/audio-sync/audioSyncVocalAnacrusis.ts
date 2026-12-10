@@ -145,7 +145,6 @@ export function evaluateIncomingAnacrusis(p: VocalAnacrusisParams): void {
             const isConnectedToBus = Boolean(track.busId && busChannels[track.busId]);
             const vocalVol = isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id);
 
-            anticipatedMeasures.add(targetKey);
             let handle: any = null;
             handle = vocalEngineService.playSequencerVocal(
               track.id,
@@ -161,7 +160,10 @@ export function evaluateIncomingAnacrusis(p: VocalAnacrusisParams): void {
               false,
               targetM
             );
-            if (handle) activeSequencerVocals.set(targetKey, handle);
+            if (handle) {
+              anticipatedMeasures.add(targetKey);
+              activeSequencerVocals.set(targetKey, handle);
+            }
           }
         }
       }

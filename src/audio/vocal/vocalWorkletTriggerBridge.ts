@@ -23,7 +23,7 @@ export interface VocalWorkletPlaybackHandle {
   patternId: number;
   hasTailBeat: boolean;
   isWorkletVoice: true;
-  stop: () => void;
+  stop: (atAudioSec?: number) => void;
 }
 
 /**
@@ -86,9 +86,21 @@ export function tryTriggerVocalWorklet(params: {
   const deltaSemitones = targetTranspositionSt - Math.round(packTranspositionSt);
   const anchors = params.pattern.vocalSyllableAnchors ?? clip?.vocalSyllableAnchors;
 
-  const asset = getCachedElasticVocalAsset(canonicalKey, params.baseAudioBuffer.sampleRate, deltaSemitones);
+  const asset = getCachedElasticVocalAsset(
+    canonicalKey,
+    params.baseAudioBuffer.sampleRate,
+    deltaSemitones,
+    params.isCoroTrack
+  );
   if (!asset) {
-    void requestElasticVocalAssetAsync(canonicalKey, params.baseAudioBuffer, deltaSemitones, anchors, params.recordedBpm);
+    void requestElasticVocalAssetAsync(
+      canonicalKey,
+      params.baseAudioBuffer,
+      deltaSemitones,
+      anchors,
+      params.recordedBpm,
+      params.isCoroTrack
+    );
     return null;
   }
 
@@ -100,7 +112,7 @@ export function tryTriggerVocalWorklet(params: {
   const rawEndSec = Number(clip?.trimEndSec ?? 0);
   const trimEndSec = rawEndSec > trimStartSec ? rawEndSec : asset.durationSec;
   const t1OffsetSec = clip?.t1OffsetSec !== undefined ? Number(clip.t1OffsetSec) : trimStartSec;
-  const targetT1AbsBeats = mgr.resolveAbsBeatsAtTimeSec(params.slotMeasureT1Time);
+  const targetT1AbsBeats = mgr.resolveAbsBeatsAtTimeSec(params.slotMeasureT1Time, params.measureIdx);
   const sr = mgr.getSampleRate();
   const timeShiftFrames = Math.round(((params.nudgeMs / 1000) + params.balancoOffsetSec) * sr);
   const gainLinear = resolveWorkletVoiceGain(params.track, params.trackVolPct, params.measureIdx);
@@ -129,8 +141,8 @@ export function tryTriggerVocalWorklet(params: {
     patternId: params.pattern.id,
     hasTailBeat: Boolean(params.pattern.hasTailBeat || clip?.hasTailBeat),
     isWorkletVoice: true,
-    stop: () => {
-      mgr.stopVoice(voiceId);
+    stop: (atAudioSec?: number) => {
+      mgr.stopVoice(voiceId, atAudioSec);
     },
   };
 }

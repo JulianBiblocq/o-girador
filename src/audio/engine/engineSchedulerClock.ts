@@ -26,6 +26,7 @@ export class EngineSchedulerClock {
 
   private anchorNoteTime: number = 0.0;
   private anchorStep: number = 0;
+  private lastTickDur: number = 0.0;
   private lastSchedulingMeasure: number = -1;
   private mustReanchor: boolean = false;
   private isScheduling: boolean = false;
@@ -66,6 +67,7 @@ export class EngineSchedulerClock {
     this.schedulingMeasure = this.currentMeasure;
     this.anchorNoteTime = this.nextTickTime;
     this.anchorStep = this.schedulingStep;
+    this.lastTickDur = 0.0;
     this.lastSchedulingMeasure = -1;
     this.mustReanchor = false;
 
@@ -84,7 +86,7 @@ export class EngineSchedulerClock {
     this.isScheduling = false;
     this.currentStep = 0; this.currentMeasure = 0;
     this.schedulingStep = 0; this.schedulingMeasure = 0;
-    this.anchorStep = 0; this.anchorNoteTime = 0;
+    this.anchorStep = 0; this.anchorNoteTime = 0; this.lastTickDur = 0;
     this.nextTickTime = 0; this.lastSchedulingMeasure = -1;
     this.mustReanchor = false; this.sequenceStartTime = 0;
   }
@@ -93,6 +95,13 @@ export class EngineSchedulerClock {
     if (!this.isPlaying) return;
     this.nextTickTime = this.audioContext.currentTime + 0.045;
     this.mustReanchor = true; this.scheduler();
+  }
+
+  public resyncNextTickTime(exactNextTickSec: number): void {
+    if (!this.isPlaying || this.isScheduling || !Number.isFinite(exactNextTickSec)) return;
+    this.nextTickTime = Math.max(this.audioContext.currentTime, exactNextTickSec);
+    this.mustReanchor = true;
+    this.scheduler();
   }
 
   public scheduler(): void {
@@ -112,12 +121,18 @@ export class EngineSchedulerClock {
         this.callbacks.onTick(this.nextTickTime);
         if (!this.isPlaying) break;
         const tickDur = this.callbacks.getTickDuration();
-        if (this.schedulingStep === 0 || this.schedulingMeasure !== this.lastSchedulingMeasure || this.mustReanchor) {
+        const isBoundaryOrReanchor =
+          this.schedulingStep === 0 ||
+          this.schedulingMeasure !== this.lastSchedulingMeasure ||
+          this.mustReanchor;
+        const isVariableTempo = this.lastTickDur > 0 && tickDur !== this.lastTickDur;
+        if (isBoundaryOrReanchor || isVariableTempo) {
           this.anchorNoteTime = this.nextTickTime;
           this.anchorStep = this.schedulingStep;
           this.lastSchedulingMeasure = this.schedulingMeasure;
           this.mustReanchor = false;
         }
+        this.lastTickDur = tickDur;
         this.nextTickTime = this.anchorNoteTime + ((this.schedulingStep + 1 - this.anchorStep) * tickDur);
         if (this.nextTickTime <= prev) break;
       }

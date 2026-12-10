@@ -220,12 +220,14 @@ export function createLoadedWorkletProcessor(
     {
       type: 'LOAD_ASSET',
       assetKey: asset.assetKey,
-      sampleRate,
+      sampleRate: asset.sampleRate,
       pcm: asset.pcm,
       epochs: asset.epochs,
       epochPeriods: asset.epochPeriods,
+      epochVoiced: asset.epochVoiced,
       protectedSpanStarts: spanStarts,
       protectedSpanEnds: spanEnds,
+      isPolyphonic: asset.isPolyphonic,
     },
     sampleRate
   );

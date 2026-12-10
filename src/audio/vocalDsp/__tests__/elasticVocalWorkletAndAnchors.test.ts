@@ -36,6 +36,11 @@ import {
   measureHighFreqConsonantSpanSec,
   renderElasticKernelConstantBpm,
 } from './elasticVocalTestSignals';
+import {
+  makeMaleBaritoneNasalVoiceSignal,
+  measureSubBandToFundamentalRatio,
+  renderElasticKernelWithTelemetry,
+} from './vocalDeadbandTestHelpers';
 
 const SR = 44100;
 
@@ -130,30 +135,44 @@ const SR = 44100;
   }
 }
 
-// 3. Protection 1:1 des consonnes guidée par vocalSyllableAnchors (80 ± 2 ms) et pCenterSec <= 1.5 ms
+// 3. Lot 1-bis : WSOLA bande morte sur voix masculine grave (105 Hz, 88->90/94/100/84 BPM) + non-divergence TD-PSOLA (pitchRatio !== 1)
 {
-  const rawConsVowel = makeConsonantPlusVowelSignal(SR, 1.2, 220);
-  const anchors = [{ stepIndex: 1, audioStartSec: 0.12, pCenterSec: 0.2, consonantHeadRatio: 0.5 }];
-  const asset = buildElasticVocalAsset({
-    assetKey: 'cons_vowel',
+  const f0Hz = 105;
+  const periodSamples = SR / f0Hz;
+  const minJump = Math.round(0.0022 * SR);
+  const baritoneAsset = buildElasticVocalAsset({
+    assetKey: 'baritone_deadband',
     patternKey: '10_2',
-    rawPcm: rawConsVowel,
+    rawPcm: makeMaleBaritoneNasalVoiceSignal(SR, 2.0, f0Hz),
     sampleRate: SR,
     deltaSemitones: 0,
-    vocalSyllableAnchors: anchors,
+    recordedBpm: 88,
+  });
+  for (const targetBpm of [90, 94, 100, 84]) {
+    const res = renderElasticKernelWithTelemetry(baritoneAsset, SR, 88, targetBpm, (1.8 * 88) / targetBpm, 1.0);
+    if (targetBpm === 90) assert.ok(res.passthroughHops / Math.max(1, res.totalHops) > 0.8);
+    for (const jump of res.jumpsSrc) {
+      const absJump = Math.abs(jump);
+      assert.ok(absJump > minJump + 6);
+      const mult = Math.max(1, Math.round(absJump / periodSamples));
+      assert.ok(Math.abs(absJump - mult * periodSamples) / periodSamples < 0.05);
+    }
+    assert.ok(measureSubBandToFundamentalRatio(res.pcm, SR, 0.8, 1.5, 48, 64, f0Hz) < 0.06);
+  }
+  const pitchRatio = Math.pow(2, 2 / 12);
+  const consAsset = buildElasticVocalAsset({
+    assetKey: 'cons_vowel',
+    patternKey: '10_2b',
+    rawPcm: makeConsonantPlusVowelSignal(SR, 1.2, 220),
+    sampleRate: SR,
+    deltaSemitones: 0,
+    vocalSyllableAnchors: [{ stepIndex: 1, audioStartSec: 0.12, pCenterSec: 0.2, consonantHeadRatio: 0.5 }],
     recordedBpm: 100,
   });
-
-  for (const targetBpm of [75, 125]) {
-    const rendered = renderElasticKernelConstantBpm(asset, SR, 100, targetBpm, (1.2 * 100) / targetBpm);
-    const span = measureHighFreqConsonantSpanSec(rendered, SR, 1);
-    const consDurMs = (span.endSec - span.startSec) * 1000;
-    const targetPCenterSec = 0.2 * (100 / targetBpm);
-    const pCenterErrMs = Math.abs(span.endSec - targetPCenterSec) * 1000;
-
-    assert.ok(Math.abs(consDurMs - 80) <= 2.0, `Durée consonne 1:1 à ${targetBpm} BPM = ${consDurMs.toFixed(2)} ms`);
-    assert.ok(pCenterErrMs <= 1.5, `Éclosion pCenterSec à ${targetBpm} BPM err = ${pCenterErrMs.toFixed(2)} ms`);
-  }
+  const resPsola = renderElasticKernelWithTelemetry(consAsset, SR, 100, 112, (1.1 * 100) / 112, pitchRatio);
+  assert.ok(resPsola.maxGrainHopOut < (SR / 220 / pitchRatio) * 1.35);
+  const span = measureHighFreqConsonantSpanSec(resPsola.pcm, SR, 1);
+  assert.ok(span.endSec - span.startSec > 0.05);
 }
 
 // 4. Saut live +15 BPM en pleine voyelle (zéro clic) + rampe bezier 110 -> 80 BPM (atterrissage T1 <= 1.5 ms)

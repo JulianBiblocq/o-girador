@@ -4,7 +4,8 @@ import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import {
   areAllStudioWindowsHidden, flushVisualBuffers, purgeVisualTickBuffer, reanchorTimelineOnLiveTempoChange,
-  resetVisualTickBuffer, resolvePredictedNextMeasure, resolveVisualCursor, sampleVisualAudioClock, updateTimelineNextMeasure,
+  resetVisualTickBuffer, resolvePredictedNextMeasure, resolveVisualCursor, sampleVisualAudioClock,
+  syncTimelineFromReanchoredHorizon, updateTimelineNextMeasure,
 } from '../../audio/visualTickBuffer';
 import { rebuildWorkletHorizonFromNow } from '../../audio/worklet/horizon/percussionHorizonPusher';
 import { reanchorVocalWorkletHorizonNow } from '../../audio/vocal/vocalWorkletHorizonSync';
@@ -74,35 +75,56 @@ export function useAudioSyncSubscriptions({
         state.loopStartMeasure !== prev.loopStartMeasure || state.loopEndMeasure !== prev.loopEndMeasure ||
         state.isLooping !== prev.isLooping || state.loopMode !== prev.loopMode || state.isLoopBypassed !== prev.isLoopBypassed;
 
-      if (refs.isPlayingRef.current && (tempoChanged || routingChanged)) {
-        if (routingChanged) {
-          clearPendingEndStopTimer(refs.autoStopTimeoutRef);
-          if (refs.isPlaybackEndingRef?.current && state.loopMode !== 1 && state.isLooping !== false) {
-            refs.isPlaybackEndingRef.current = false;
-            getAudioEngine()?.forceReanchor();
+      if (tempoChanged) {
+        refs.measureBpmsRef.current = state.measureBpms;
+        if (state.isSpeedTrainerActive && state.speedTrainerCurrentBpm > 0 && refs.speedTrainerCurrentBpmRef) {
+          refs.speedTrainerCurrentBpmRef.current = state.speedTrainerCurrentBpm;
+        }
+      }
+
+      if (refs.isPlayingRef.current && routingChanged) {
+        clearPendingEndStopTimer(refs.autoStopTimeoutRef);
+        if (refs.isPlaybackEndingRef?.current && state.loopMode !== 1 && state.isLooping !== false) {
+          refs.isPlaybackEndingRef.current = false;
+          getAudioEngine()?.forceReanchor();
+        }
+      }
+
+      if (tempoChanged) {
+        const rebuilt = rebuildWorkletHorizonFromNow('bpm');
+        if (refs.isPlayingRef.current) {
+          const nowAud = sampleVisualAudioClock().audibleSec;
+          const tempoOverrides = {
+            fallbackBpm: state.bpm || 100, measureBpms: state.measureBpms,
+            measureBpmTransitions: state.measureBpmTransitions,
+            isSpeedTrainerActive: Boolean(state.isSpeedTrainerActive), speedTrainerBpm: state.speedTrainerCurrentBpm,
+          };
+          if (rebuilt) {
+            syncTimelineFromReanchoredHorizon(nowAud, {
+              seqId: rebuilt.audibleMeasure.seqId,
+              measureIdx: rebuilt.audibleMeasure.measureIdx,
+              nextMeasureIdx: rebuilt.nextMeasure ? rebuilt.nextMeasure.measureIdx : null,
+              startAudioSec: rebuilt.audibleMeasure.timing.startTimeSec,
+              overrides: tempoOverrides,
+            });
+          } else {
+            const cur = resolveVisualCursor(nowAud);
+            const totalM = Math.max(1, state.totalMeasures || 1);
+            const curM = cur.valid ? cur.measureIdx : ((refs.measureCountRef.current ?? 0) % totalM);
+            const nextM = resolvePredictedNextMeasure(curM, totalM, refs.soloPatternPlayIdRef?.current ?? null, state, refs.pendingMeasureRef?.current);
+            reanchorTimelineOnLiveTempoChange(nowAud, { nextMeasureIdx: nextM, ...tempoOverrides });
+            const eng = getAudioEngine();
+            reanchorVocalWorkletHorizonNow(eng ? eng.getCurrentTime() : nowAud, eng?.getSampleRate() ?? 48000);
           }
         }
+      } else if (state.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx || squadCountChanged) {
+        rebuildWorkletHorizonFromNow('groove');
+      } else if (refs.isPlayingRef.current && routingChanged) {
         const nowAud = sampleVisualAudioClock().audibleSec, cur = resolveVisualCursor(nowAud);
         const totalM = Math.max(1, state.totalMeasures || 1);
         const curM = cur.valid ? cur.measureIdx : ((refs.measureCountRef.current ?? 0) % totalM);
         const nextM = resolvePredictedNextMeasure(curM, totalM, refs.soloPatternPlayIdRef?.current ?? null, state, refs.pendingMeasureRef?.current);
-        if (tempoChanged) {
-          reanchorTimelineOnLiveTempoChange(nowAud, {
-            nextMeasureIdx: nextM, fallbackBpm: state.bpm || 100, measureBpms: state.measureBpms,
-            measureBpmTransitions: state.measureBpmTransitions, isSpeedTrainerActive: Boolean(state.isSpeedTrainerActive), speedTrainerBpm: state.speedTrainerCurrentBpm,
-          });
-        } else {
-          updateTimelineNextMeasure(nowAud, nextM, { measureTimeSigs: state.measureTimeSigs, measureBpms: state.measureBpms, tracks: state.tracks });
-        }
-      }
-      if (tempoChanged || state.ecoConfig?.disableFx !== prev.ecoConfig?.disableFx || squadCountChanged) {
-        rebuildWorkletHorizonFromNow('bpm');
-        if (refs.isPlayingRef.current && tempoChanged) {
-          const eng = getAudioEngine();
-          const nowAud = sampleVisualAudioClock().audibleSec;
-          reanchorVocalWorkletHorizonNow(eng ? eng.getCurrentTime() : nowAud, eng?.getSampleRate() ?? 48000);
-        }
-      } else if (refs.isPlayingRef.current && routingChanged) {
+        updateTimelineNextMeasure(nowAud, nextM, { measureTimeSigs: state.measureTimeSigs, measureBpms: state.measureBpms, tracks: state.tracks });
         rebuildWorkletHorizonFromNow('queued');
       }
     });

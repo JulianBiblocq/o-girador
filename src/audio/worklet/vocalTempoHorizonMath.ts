@@ -18,10 +18,16 @@ export interface HorizonMeasureInput {
   seqId?: number;
   measureIdx: number;
   startFrame: number;
+  endFrame?: number;
   beatsSpan: number;
   startBpm: number;
   endBpm: number;
   curve: VocalTempoCurveType;
+}
+
+export interface TempoHorizonEvalOut {
+  absBeats: number;
+  liveBpm: number;
 }
 
 function shapeCurveRatio(r: number, curve: VocalTempoCurveType): number {
@@ -72,23 +78,28 @@ export function compileTempoHorizonSegments(
 }
 
 /**
- * Évalue `(absBeats, liveBpm)` à un instant exact `frame` (sample-accurate).
+ * Évalue `(absBeats, liveBpm)` à un instant exact `frame` sans aucune allocation mémoire.
  */
-export function evaluateTempoHorizonAtFrame(
+export function evaluateTempoHorizonInto(
   segments: readonly CompiledVocalHorizonSegment[],
   frame: number,
-  sampleRate: number
-): { absBeats: number; liveBpm: number } {
+  sampleRate: number,
+  out: TempoHorizonEvalOut
+): void {
   const sr = sampleRate > 0 ? sampleRate : 48000;
   if (segments.length === 0) {
-    return { absBeats: (frame / sr) * (100 / 60), liveBpm: 100 };
+    out.absBeats = (frame / sr) * (100 / 60);
+    out.liveBpm = 100;
+    return;
   }
 
   const first = segments[0];
   if (frame <= first.startFrame) {
     const dt = (frame - first.startFrame) / sr;
     const b0 = first.bpms ? first.bpms[0] : first.startBpm;
-    return { absBeats: first.startAbsBeats + (dt * b0) / 60, liveBpm: b0 };
+    out.absBeats = first.startAbsBeats + (dt * b0) / 60;
+    out.liveBpm = b0;
+    return;
   }
 
   let seg = segments[segments.length - 1];
@@ -102,13 +113,17 @@ export function evaluateTempoHorizonAtFrame(
   if (frame >= seg.endFrame) {
     const dt = (frame - seg.endFrame) / sr;
     const bEnd = seg.bpms ? seg.bpms[CURVE_TABLE_STEPS] : seg.startBpm;
-    return { absBeats: seg.startAbsBeats + seg.beatsSpan + (dt * bEnd) / 60, liveBpm: bEnd };
+    out.absBeats = seg.startAbsBeats + seg.beatsSpan + (dt * bEnd) / 60;
+    out.liveBpm = bEnd;
+    return;
   }
 
   const spanFrames = Math.max(1, seg.endFrame - seg.startFrame);
   const tFrac = Math.max(0, Math.min(1, (frame - seg.startFrame) / spanFrames));
   if (!seg.timeFracs || !seg.bpms) {
-    return { absBeats: seg.startAbsBeats + tFrac * seg.beatsSpan, liveBpm: seg.startBpm };
+    out.absBeats = seg.startAbsBeats + tFrac * seg.beatsSpan;
+    out.liveBpm = seg.startBpm;
+    return;
   }
 
   let lo = 0;
@@ -122,12 +137,21 @@ export function evaluateTempoHorizonAtFrame(
   const t1 = seg.timeFracs[lo + 1];
   const localFrac = Math.max(0, Math.min(1, (tFrac - t0) / Math.max(1e-9, t1 - t0)));
   const beatFrac = (lo + localFrac) / CURVE_TABLE_STEPS;
-  const liveBpm = seg.bpms[lo] + (seg.bpms[lo + 1] - seg.bpms[lo]) * localFrac;
+  out.absBeats = seg.startAbsBeats + beatFrac * seg.beatsSpan;
+  out.liveBpm = seg.bpms[lo] + (seg.bpms[lo + 1] - seg.bpms[lo]) * localFrac;
+}
 
-  return {
-    absBeats: seg.startAbsBeats + beatFrac * seg.beatsSpan,
-    liveBpm,
-  };
+/**
+ * Évalue `(absBeats, liveBpm)` à un instant exact `frame` (sample-accurate).
+ */
+export function evaluateTempoHorizonAtFrame(
+  segments: readonly CompiledVocalHorizonSegment[],
+  frame: number,
+  sampleRate: number
+): TempoHorizonEvalOut {
+  const out: TempoHorizonEvalOut = { absBeats: 0, liveBpm: 100 };
+  evaluateTempoHorizonInto(segments, frame, sampleRate, out);
+  return out;
 }
 
 /**
@@ -174,8 +198,10 @@ export function buildWeldedHorizonSegmentsFromMeasures(
   for (let i = 0; i < measures.length; i++) {
     const m = measures[i];
     const startFrame = i === 0 ? m.startFrame : nextStartFrame;
-    const durSec = computeHorizonSegmentDurationSec(m.beatsSpan, m.startBpm, m.endBpm, m.curve, 0);
-    const endFrame = startFrame + Math.max(1, Math.round(durSec * sr));
+    const hasExactEnd = m.endFrame !== undefined && m.endFrame > startFrame;
+    const endFrame = hasExactEnd
+      ? m.endFrame!
+      : startFrame + Math.max(1, Math.round(computeHorizonSegmentDurationSec(m.beatsSpan, m.startBpm, m.endBpm, m.curve, 0) * sr));
     out.push({
       startFrame,
       endFrame,
@@ -223,6 +249,7 @@ export function reanchorHorizonSegmentsAtFrame(params: {
         endBpm: seg.endBpm,
         curve: seg.curve,
         curveStartRatio: seg.curveStartRatio,
+        isMidMeasureSplit: seg.isMidMeasureSplit,
         measureIdx: seg.measureIdx,
         seqId: seg.seqId,
       });
@@ -237,6 +264,7 @@ export function reanchorHorizonSegmentsAtFrame(params: {
         endBpm: seg.endBpm,
         curve: seg.curve,
         curveStartRatio: seg.curveStartRatio,
+        isMidMeasureSplit: seg.isMidMeasureSplit,
         measureIdx: seg.measureIdx,
         seqId: seg.seqId,
       });
@@ -262,6 +290,7 @@ export function reanchorHorizonSegmentsAtFrame(params: {
       endBpm: remainingMeasureInput.endBpm,
       curve: remainingMeasureInput.curve,
       curveStartRatio: remainingMeasureInput.curveStartRatio,
+      isMidMeasureSplit: true,
       measureIdx: remainingMeasureInput.measureIdx,
       seqId: remainingMeasureInput.seqId,
     },

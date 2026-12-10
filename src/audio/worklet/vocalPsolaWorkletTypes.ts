@@ -18,6 +18,7 @@ export interface VocalTempoHorizonSegment {
   endBpm: number;
   curve: VocalTempoCurveType;
   curveStartRatio?: number;
+  isMidMeasureSplit?: boolean;
   measureIdx?: number;
   seqId?: number;
 }
@@ -29,8 +30,10 @@ export interface LoadVocalAssetMessage {
   pcm: Float32Array;
   epochs: Float32Array;
   epochPeriods: Float32Array;
+  epochVoiced?: Uint8Array;
   protectedSpanStarts: Int32Array;
   protectedSpanEnds: Int32Array;
+  isPolyphonic?: boolean;
 }
 
 export interface EvictVocalAssetMessage {
@@ -61,6 +64,7 @@ export interface TriggerVocalVoiceMessage {
 export interface StopVocalVoiceMessage {
   type: 'STOP_VOICE';
   voiceId: number;
+  stopAtFrame?: number;
 }
 
 export interface StopVocalTrackVoicesMessage {

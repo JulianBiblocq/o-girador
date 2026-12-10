@@ -118,3 +118,52 @@ export function buildMeasureTimingTable(params: {
   const endFrame = startFrame + Math.round(accumSec * sr);
   return { measureIdx, timeSig, maxTicks, startFrame, endFrame, startTimeSec, durationSec: accumSec, tickOffsetsSec, instantTickDurSec };
 }
+
+/**
+ * Évalue la position musicale continue en ticks `[0, maxTicks]` à l'échantillon `frame`
+ * dans une table de timing de mesure (compatible tempo plat, `ramp` et `bezier`).
+ */
+export function evaluateTimingTickAtFrame(
+  timing: MeasureTimingTable,
+  frame: number,
+  sampleRate: number
+): number {
+  const sr = sampleRate > 0 ? sampleRate : 48000;
+  const elapsedSec = (frame - timing.startFrame) / sr;
+  if (elapsedSec <= 0) return 0;
+  if (elapsedSec >= timing.durationSec) return timing.maxTicks;
+
+  let lo = 0;
+  let hi = timing.maxTicks;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (timing.tickOffsetsSec[mid] <= elapsedSec) lo = mid;
+    else hi = mid;
+  }
+  const t0 = timing.tickOffsetsSec[lo];
+  const t1 = timing.tickOffsetsSec[lo + 1];
+  const frac = Math.max(0, Math.min(1, (elapsedSec - t0) / Math.max(1e-9, t1 - t0)));
+  return lo + frac;
+}
+
+/**
+ * Calcule le `startFrame` virtuel d'une mesure sous un nouveau BPM tel que le tick musical
+ * `anchorTick` reste verrouillé de façon continue `C⁰` sur `anchorFrame` avec `endFrame > anchorFrame`.
+ */
+export function computeReanchoredMeasureStartFrame(
+  newTiming: MeasureTimingTable,
+  anchorFrame: number,
+  anchorTick: number,
+  sampleRate: number
+): number {
+  const sr = sampleRate > 0 ? sampleRate : 48000;
+  const clampedTick = Math.max(0, Math.min(newTiming.maxTicks, anchorTick));
+  const lo = Math.min(Math.max(0, newTiming.maxTicks - 1), Math.floor(clampedTick));
+  const frac = clampedTick - lo;
+  const t0 = newTiming.tickOffsetsSec[lo];
+  const t1 = newTiming.tickOffsetsSec[lo + 1];
+  const elapsedSecAtAnchor = t0 + frac * (t1 - t0);
+  const durFrames = Math.max(1, Math.round(newTiming.durationSec * sr));
+  const rawStart = anchorFrame - Math.round(elapsedSecAtAnchor * sr);
+  return rawStart + durFrames <= anchorFrame ? anchorFrame + 1 - durFrames : rawStart;
+}

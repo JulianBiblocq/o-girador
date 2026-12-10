@@ -67,7 +67,6 @@ export function schedulePreRollVocals(p: PreRollVocalsParams): void {
 
     const preRollKey = `${track.id}_m${targetM}`;
     if (hasSampleAnacrusis && !activeSequencerVocals.has(preRollKey)) {
-      anticipatedMeasures.add(preRollKey);
       let handle: any = null;
       handle = vocalEngineService.playSequencerVocal(
         track.id,
@@ -83,7 +82,10 @@ export function schedulePreRollVocals(p: PreRollVocalsParams): void {
         false,
         targetM
       );
-      if (handle) activeSequencerVocals.set(preRollKey, handle);
+      if (handle) {
+        anticipatedMeasures.add(preRollKey);
+        activeSequencerVocals.set(preRollKey, handle);
+      }
     }
 
     schedulePreRollSyllables(

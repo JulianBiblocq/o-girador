@@ -7,7 +7,9 @@ import { AudioEngine } from '../../AudioEngine';
 import { safeResumeAudioContext } from '../../audio/audioContextSuspendManager';
 import { extractActiveInstrumentsFromTracks } from '../../audio/engine/activeTrackPreloadExtractor';
 import { prewarmVocalGraphForTracks } from '../../audio/vocal/vocalGraphPrewarmer';
+import { prewarmAndAwaitActiveElasticVocalAssets } from '../../audio/vocalDsp/vocalDspPrewarmer';
 import { vocalEngineService } from '../../audio/vocalEngineService';
+import { getVocalPsolaWorkletManager } from '../../audio/worklet/VocalPsolaWorkletManager';
 import { prewarmXiloAtlasForSongSync } from '../../components/circle-sequencer/prewarmXiloAtlasSync';
 import { resolveOrderedVisibleRodaTracks } from '../../components/circle-sequencer/resolveVisibleRodaTracks';
 import { instrumentsConfig } from '../../data';
@@ -81,9 +83,11 @@ export async function ensureTransportPlayReady(
 
     if (eng) {
       try { await eng.syncActiveInstrumentsMemory(extractActiveInstrumentsFromTracks(startTracks)); } catch (_) {}
+      const vocalCtx = eng.getAudioContext?.();
       await Promise.all([
         guardMs(eng.waitForWorkletReady(), 1500, false),
         guardMs(eng.waitForClockReady?.() ?? Promise.resolve(false), 1500, false),
+        vocalCtx ? guardMs(getVocalPsolaWorkletManager().init(vocalCtx), 1500, false) : Promise.resolve(false),
       ]);
       eng.syncTracksToWorklet(startTracks);
     }
@@ -101,6 +105,7 @@ export async function ensureTransportPlayReady(
     }
 
     if (startTracks && startTracks.length > 0) {
+      try { await prewarmAndAwaitActiveElasticVocalAssets(1200); } catch (_) {}
       prewarmVocalGraphForTracks(startTracks, eng);
       const st = useSequencerStore.getState();
       const visTracks = resolveOrderedVisibleRodaTracks(startTracks, { showLinkedTracksOnRoda: st.showLinkedTracksOnRoda }, st.rodaTrackOrder);

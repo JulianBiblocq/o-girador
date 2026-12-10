@@ -81,6 +81,56 @@ export function reanchorTimelineOnLiveTempoChange(nowAudibleSec: number, overrid
   recordMeasureSpan(merged);
 }
 
+/**
+ * Synchronise `MeasureTimeline` directement depuis la mesure audible ré-ancrée par
+ * `percussionHorizonPusher` en purgeant tout créneau futur `M+1` déjà enregistré dans les 350 ms.
+ */
+export function syncTimelineFromReanchoredHorizon(
+  nowAudibleSec: number,
+  params: {
+    seqId: number;
+    measureIdx: number;
+    nextMeasureIdx: number | null;
+    startAudioSec: number;
+    overrides: Partial<MeasureSpanRecordInput>;
+  }
+): void {
+  if (!lastRecordedInput || spanCount === 0) return;
+  const prevCur = resolveVisualCursor(nowAudibleSec);
+  if (prevCur.valid && prevCur.isPreRoll) return;
+  while (
+    spanCount > 0 &&
+    (spanRing[spanCount - 1].isProjected ||
+      spanRing[spanCount - 1].startAudioSec >= params.startAudioSec - 1e-3 ||
+      (params.seqId > 0 && spanRing[spanCount - 1].seqId >= params.seqId))
+  ) {
+    spanCount--;
+  }
+  const merged: MeasureSpanRecordInput = {
+    ...lastRecordedInput,
+    ...params.overrides,
+    isPreRoll: false,
+    preRollDurationSec: undefined,
+    seqId: params.seqId,
+    measureIdx: params.measureIdx,
+    nextMeasureIdx: params.nextMeasureIdx,
+    startAudioSec: params.startAudioSec,
+    iteration: prevCur.valid ? prevCur.iteration : lastRecordedInput.iteration,
+    loopIteration: prevCur.valid ? prevCur.loopIteration : lastRecordedInput.loopIteration,
+  };
+  const tmp = spanRing[RING_SIZE - 1];
+  fillMeasureSlotTiming(tmp, merged.measureIdx, merged.nextMeasureIdx, merged.startAudioSec, merged);
+  let clampFloor = Math.max(merged.startAudioSec, nowAudibleSec);
+  if (prevCur.valid && prevCur.seqId === params.seqId && prevCur.measureIdx === params.measureIdx) {
+    const monotoneSec = merged.startAudioSec + Math.min(0.9999, prevCur.progressRatio) * tmp.durationSec;
+    if (monotoneSec > clampFloor && monotoneSec - clampFloor < 0.08) {
+      clampFloor = monotoneSec;
+    }
+  }
+  merged.clampFloorAudioSec = clampFloor;
+  recordMeasureSpan(merged);
+}
+
 export function updateTimelineNextMeasure(nowAudibleSec: number, nextMeasureIdx: number | null, overrides?: Partial<MeasureSpanRecordInput>): void {
   if (!lastRecordedInput || spanCount === 0) return;
   let activeIdx = 0;

@@ -6,13 +6,17 @@
  * Filtre strictement les BPM cibles aux mesures assignées compatibles à <= 30 %
  * (ou `liveBpm` uniquement si non assigné et compatible à <= 30 %).
  */
+import { instrumentsConfig } from '../../data';
 import { useAudioStore } from '../../stores/useAudioStore';
 import type { Pattern } from '../../types/pattern.types';
 import {
   evaluateVocalTempoCompatibility,
   resolveEffectiveMeasureBpm,
 } from '../../utils/vocal/vocalTempoCompatibility';
-import { requestElasticVocalAssetAsync } from './elasticVocalAssetCache';
+import {
+  awaitPendingElasticVocalAssets,
+  requestElasticVocalAssetAsync,
+} from './elasticVocalAssetCache';
 import { requestVocalPatternDspAsync } from './vocalPatternBufferCache';
 
 let prewarmDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -75,6 +79,7 @@ function executeVocalDspPrewarm(overrideBpm?: number, overrideTranspositionSemit
     const packFallbackBpm = seqState.metadata?.officialBpm ?? null;
 
     for (const track of seqState.tracks || []) {
+      const isCoroTrack = instrumentsConfig[track.instrumentIdx]?.id === 'coro';
       for (const pat of track.patterns || []) {
         if (!pat || (!pat.hasVocalAudio && !pat.vocalClip)) continue;
         const clip = pat.vocalClip;
@@ -101,7 +106,14 @@ function executeVocalDspPrewarm(overrideBpm?: number, overrideTranspositionSemit
         if (targetBpms.length > 0) {
           const deltaSemitones = Math.round(patTranspose - packTransposition);
           const anchors = pat.vocalSyllableAnchors ?? clip?.vocalSyllableAnchors;
-          void requestElasticVocalAssetAsync(canonicalKey, baseBuffer, deltaSemitones, anchors, recordedBpm);
+          void requestElasticVocalAssetAsync(
+            canonicalKey,
+            baseBuffer,
+            deltaSemitones,
+            anchors,
+            recordedBpm,
+            isCoroTrack
+          );
         }
 
         const shouldPrewarmLegacyBuffers = typeof AudioWorkletNode === 'undefined';
@@ -144,4 +156,13 @@ export function prewarmProjectVocalDspBuffers(
     prewarmDebounceTimer = null;
     executeVocalDspPrewarm(overrideBpm, overrideTranspositionSemitones);
   }, 80);
+}
+
+/**
+ * Déclenche immédiatement le pré-calcul des assets élastiques actifs et attend leur disponibilité
+ * de manière bornée avant `engine.start()` afin d'éliminer toute course à froid vers `Tone.Player`.
+ */
+export async function prewarmAndAwaitActiveElasticVocalAssets(timeoutMs = 1200): Promise<void> {
+  executeVocalDspPrewarm();
+  await awaitPendingElasticVocalAssets(timeoutMs);
 }

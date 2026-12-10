@@ -121,6 +121,7 @@ export async function scheduleOfflineVocalTracks(params: {
         const rendered = renderOfflineElasticVocalPhrase({
           ctx: fxCtx, patternKey: `${track.id}_${ptn.id}`, rawBuffer: rawBuf, pattern: ptn, measureIdx: m,
           timing, compiledHorizon, deltaSemitones, nudgeMs: tCalc.nudgeMs, balancoOffsetSec: tCalc.balancoOffset,
+          isPolyphonic: isCoro,
         });
         if (rendered) {
           const src = fxCtx.createBufferSource(); src.buffer = rendered.buffer;

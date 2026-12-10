@@ -39,6 +39,7 @@ export interface PrepareElasticVocalAssetRequest {
   deltaSemitones: number;
   vocalSyllableAnchors?: VocalSyllableAnchor[];
   recordedBpm?: number;
+  isPolyphonic?: boolean;
 }
 
 export interface PrepareElasticVocalAssetResponse {
@@ -51,8 +52,10 @@ export interface PrepareElasticVocalAssetResponse {
   pcm: Float32Array;
   epochs: Float32Array;
   epochPeriods: Float32Array;
+  epochVoiced: Uint8Array;
   protectedSpanStarts: Int32Array;
   protectedSpanEnds: Int32Array;
+  isPolyphonic: boolean;
 }
 
 export type VocalDspWorkerAnyRequest = VocalDspWorkerRequest | PrepareElasticVocalAssetRequest;
@@ -90,6 +93,7 @@ export function processElasticVocalAssetRequest(
     deltaSemitones: req.deltaSemitones,
     vocalSyllableAnchors: req.vocalSyllableAnchors,
     recordedBpm: req.recordedBpm,
+    isPolyphonic: req.isPolyphonic,
   });
 
   const spanCount = asset.protectedSpans.length;
@@ -110,8 +114,10 @@ export function processElasticVocalAssetRequest(
     pcm: asset.pcm,
     epochs: asset.epochs,
     epochPeriods: asset.epochPeriods,
+    epochVoiced: asset.epochVoiced,
     protectedSpanStarts,
     protectedSpanEnds,
+    isPolyphonic: asset.isPolyphonic,
   };
 }
 
@@ -124,6 +130,7 @@ if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'functio
         res.pcm.buffer,
         res.epochs.buffer,
         res.epochPeriods.buffer,
+        res.epochVoiced.buffer,
         res.protectedSpanStarts.buffer,
         res.protectedSpanEnds.buffer,
       ];

@@ -161,6 +161,7 @@ export class VocalPsolaWorkletManager {
     const pcmCopy = new Float32Array(asset.pcm);
     const epochsCopy = new Float32Array(asset.epochs);
     const periodsCopy = new Float32Array(asset.epochPeriods);
+    const voicedCopy = new Uint8Array(asset.epochVoiced ?? 0);
     const spanStarts = new Int32Array(asset.protectedSpans.length);
     const spanEnds = new Int32Array(asset.protectedSpans.length);
     for (let i = 0; i < asset.protectedSpans.length; i++) {
@@ -175,14 +176,17 @@ export class VocalPsolaWorkletManager {
       pcm: pcmCopy,
       epochs: epochsCopy,
       epochPeriods: periodsCopy,
+      epochVoiced: voicedCopy,
       protectedSpanStarts: spanStarts,
       protectedSpanEnds: spanEnds,
+      isPolyphonic: asset.isPolyphonic,
     };
     try {
       this.workletNode!.port.postMessage(msg, [
         pcmCopy.buffer,
         epochsCopy.buffer,
         periodsCopy.buffer,
+        voicedCopy.buffer,
         spanStarts.buffer,
         spanEnds.buffer,
       ]);
@@ -202,9 +206,29 @@ export class VocalPsolaWorkletManager {
     this.postMessage({ type: 'SET_TEMPO_HORIZON', segments });
   }
 
-  public resolveAbsBeatsAtTimeSec(timeSec: number): number {
+  public resolveAbsBeatsAtTimeSec(timeSec: number, measureIdx?: number | null): number {
     const sr = this.getSampleRate();
     const frame = Math.round(timeSec * sr);
+    if (measureIdx !== undefined && measureIdx !== null && this.compiledHorizon.length > 0) {
+      const tolFrames = Math.round(0.2 * sr);
+      let bestSeg: CompiledVocalHorizonSegment | null = null;
+      let bestDist = Infinity;
+      for (let i = 0; i < this.compiledHorizon.length; i++) {
+        const s = this.compiledHorizon[i];
+        const isSplitContinuation =
+          Boolean(s.isMidMeasureSplit) ||
+          (i > 0 && s.seqId !== undefined && this.compiledHorizon[i - 1].seqId === s.seqId);
+        if (isSplitContinuation) continue;
+        if (s.measureIdx === measureIdx) {
+          const dist = Math.abs(s.startFrame - frame);
+          if (dist <= tolFrames && dist < bestDist) {
+            bestDist = dist;
+            bestSeg = s;
+          }
+        }
+      }
+      if (bestSeg) return bestSeg.startAbsBeats;
+    }
     return evaluateTempoHorizonAtFrame(this.compiledHorizon, frame, sr).absBeats;
   }
 
@@ -219,12 +243,17 @@ export class VocalPsolaWorkletManager {
     return voiceId;
   }
 
-  public stopVoice(voiceId: number): void {
-    const cb = this.voiceFinishedCallbacks.get(voiceId);
-    this.voiceFinishedCallbacks.delete(voiceId);
-    this.postMessage({ type: 'STOP_VOICE', voiceId });
-    if (cb) {
-      try { cb(); } catch (_) {}
+  public stopVoice(voiceId: number, atAudioSec?: number): void {
+    const stopAtFrame = atAudioSec !== undefined && Number.isFinite(atAudioSec)
+      ? Math.round(atAudioSec * this.getSampleRate())
+      : undefined;
+    this.postMessage({ type: 'STOP_VOICE', voiceId, stopAtFrame });
+    if (stopAtFrame === undefined) {
+      const cb = this.voiceFinishedCallbacks.get(voiceId);
+      this.voiceFinishedCallbacks.delete(voiceId);
+      if (cb) {
+        try { cb(); } catch (_) {}
+      }
     }
   }
 

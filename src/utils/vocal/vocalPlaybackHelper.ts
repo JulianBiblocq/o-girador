@@ -11,7 +11,6 @@ import type { Pattern, Track } from '../../types';
 import {
   type VocalPatternDspCacheEntry,
   buildVocalDspCacheKey,
-  computeScaledPatternTiming,
   getCachedVocalPatternDspEntry,
   getOrComputeVocalPatternDspSync,
   requestVocalPatternDspAsync,
@@ -81,18 +80,21 @@ export function resolveVocalPlaybackBuffer(
 
   if (!dspEntry) {
     if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
-      // Environnement navigateur : interdiction de bloquer le Main Thread UI -> lancement Worker asynchrone vers cache LRU
+      // Environnement navigateur : lancement Worker asynchrone ; le repli immédiat lit le buffer brut
+      // à `playbackRate = 1.0`, donc son ancre T1 doit rester cohérente avec les offsets non étirés.
       void requestVocalPatternDspAsync(
         canonicalPatternKey, baseAudioBuffer, recordedBpm, currentBpm,
         targetTranspositionSt, packTranspositionSt, timingMeta
       );
-      const scaled = computeScaledPatternTiming({ ...timingMeta, recordedBpm }, currentBpm, 0, baseAudioBuffer.duration);
+      const rawStart = Math.max(0, Number(clip?.trimStartSec ?? 0));
+      const rawEnd = Number(clip?.trimEndSec) > rawStart ? Number(clip?.trimEndSec) : baseAudioBuffer.duration;
+      const rawT1 = Number(clip?.t1OffsetSec ?? rawStart);
       const pendingKey = buildVocalDspCacheKey(canonicalPatternKey, currentBpm, targetTranspositionSt);
       dspEntry = {
-        cacheKey: pendingKey, audioBuffer: baseAudioBuffer, alpha: scaled.alpha, recordedBpm, liveBpm: currentBpm,
+        cacheKey: pendingKey, audioBuffer: baseAudioBuffer, alpha: 1.0, recordedBpm, liveBpm: currentBpm,
         transpositionSemitones: targetTranspositionSt, deltaSemitones: pitchShiftSemitones,
-        scaledT1OffsetSec: scaled.scaledT1OffsetSec, scaledTrimStartSec: scaled.scaledTrimStartSec,
-        scaledTrimEndSec: Math.min(baseAudioBuffer.duration, scaled.scaledTrimEndSec),
+        scaledT1OffsetSec: rawT1, scaledTrimStartSec: rawStart,
+        scaledTrimEndSec: Math.min(baseAudioBuffer.duration, rawEnd),
       };
     } else {
       dspEntry = getOrComputeVocalPatternDspSync(

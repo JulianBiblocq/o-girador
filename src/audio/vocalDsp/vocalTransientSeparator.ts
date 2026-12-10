@@ -7,8 +7,8 @@
 
 export interface VocalFrameClassification {
   frameIndex: number; startSample: number; endSample: number;
-  rms: number; zcr: number; hnr: number; onsetFlux: number;
-  isUnvoicedOrTransient: boolean; estimatedPeriodSamples: number;
+  rms: number; zcr: number; hfRatio: number; hnr: number; onsetFlux: number;
+  isUnvoicedOrTransient: boolean; isStrictTransient: boolean; estimatedPeriodSamples: number;
 }
 
 export interface TransientRegion {
@@ -56,20 +56,35 @@ export function analyzeVocalFrames(pcm: Float32Array, sampleRate: number, frameM
           const a = pcm[start + k], b = pcm[start + k + lag];
           num += a * b; e1 += a * a; e2 += b * b;
         }
-        const denom = Math.sqrt(e1 * e2), corr = denom > 1e-9 ? num / denom : 0;
+        const denom = Math.sqrt(e1 * e2);
+        let corr = denom > 1e-9 ? num / denom : 0;
+        // Corrélation arrière de repli en bord de consonne (évite de marquer non-voisée la fin d'une voyelle)
+        if (corr < 0.65 && start >= lag) {
+          let bNum = 0, bE1 = 0, bE2 = 0;
+          for (let k = 0; k < len; k += step) {
+            const a = pcm[start + k], b = pcm[start + k - lag];
+            bNum += a * b; bE1 += a * a; bE2 += b * b;
+          }
+          const bDen = Math.sqrt(bE1 * bE2);
+          const bCorr = bDen > 1e-9 ? bNum / bDen : 0;
+          if (bCorr > corr) corr = bCorr;
+        }
         const effCorr = corr * (1 - 0.035 * (lag / maxLag));
         if (effCorr > bestCorr) { bestCorr = effCorr; bestLag = lag; }
       }
     }
 
     const hnr = Math.max(0, Math.min(1, bestCorr));
+    const isStrictTransient =
+      rms >= 0.0025 &&
+      (zcr > 0.26 || (hfRatio > 0.68 && hnr < 0.45) || (onsetFlux > 2.80 && hnr < 0.45));
     const isUnvoicedOrTransient =
-      rms < 0.0025 || zcr > 0.22 || (hfRatio > 0.60 && hnr < 0.58) || (onsetFlux > 2.20 && hnr < 0.65) || hnr < 0.38;
-    if (!isUnvoicedOrTransient && bestCorr >= 0.38) lastValidLag = bestLag;
+      rms < 0.0025 || isStrictTransient || zcr > 0.24 || (hfRatio > 0.65 && hnr < 0.58) || hnr < 0.42;
+    if (!isUnvoicedOrTransient && bestCorr >= 0.42) lastValidLag = bestLag;
 
     frames.push({
-      frameIndex: idx, startSample: start, endSample: end, rms, zcr, hnr, onsetFlux,
-      isUnvoicedOrTransient, estimatedPeriodSamples: bestLag,
+      frameIndex: idx, startSample: start, endSample: end, rms, zcr, hfRatio, hnr, onsetFlux,
+      isUnvoicedOrTransient, isStrictTransient, estimatedPeriodSamples: bestLag,
     });
   }
   return frames;
@@ -82,25 +97,28 @@ export function extractTransientRegions(
   alpha: number
 ): TransientRegion[] {
   const regions: TransientRegion[] = [];
-  const maxConsonantSamples = Math.round(0.14 * sampleRate); // max 140 ms par attaque/consonne 1:1
+  const maxConsonantSamples = Math.round(0.055 * sampleRate); // max 55 ms par attaque consonantique acoustique
+  const minInterSpanGapSamples = Math.round(0.08 * sampleRate); // écart minimal 80 ms entre attaques acoustiques
+  let lastEndSample = -minInterSpanGapSamples;
   let i = 0;
   while (i < frames.length) {
-    if (!frames[i].isUnvoicedOrTransient || frames[i].rms < 0.0025) { i++; continue; }
+    if (!frames[i].isStrictTransient || frames[i].rms < 0.0025) { i++; continue; }
     const s0 = frames[i].startSample;
     let s1 = frames[i].endSample;
     i++;
-    while (i < frames.length && frames[i].isUnvoicedOrTransient && frames[i].rms >= 0.0025 && (frames[i].endSample - s0) <= maxConsonantSamples) {
+    while (i < frames.length && frames[i].isStrictTransient && frames[i].rms >= 0.0025 && (frames[i].endSample - s0) <= maxConsonantSamples) {
       s1 = frames[i].endSample;
       i++;
     }
     const len = Math.min(totalSamples - s0, s1 - s0);
-    if (len > 0) {
+    if (len > 0 && s0 - lastEndSample >= minInterSpanGapSamples) {
       regions.push({
         startSample: s0,
         endSample: s0 + len,
         targetStartSample: Math.max(0, Math.round(s0 * alpha)),
         lengthSamples: len,
       });
+      lastEndSample = s0 + len;
     }
   }
   return regions;

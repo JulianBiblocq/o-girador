@@ -22,7 +22,8 @@ import {
 import {
   type CompiledVocalHorizonSegment,
   compileTempoHorizonSegments,
-  evaluateTempoHorizonAtFrame,
+  evaluateTempoHorizonInto,
+  type TempoHorizonEvalOut,
 } from './vocalTempoHorizonMath';
 
 interface WorkletMessagePort {
@@ -53,6 +54,7 @@ interface ActiveWorkletVoice {
   targetT1AbsBeats: number;
   gainLinear: number;
   timeShiftFrames: number;
+  scheduledStopFrame: number;
   state: ElasticPsolaVoiceState;
 }
 
@@ -62,6 +64,7 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
   private compiledHorizon: CompiledVocalHorizonSegment[] = [];
   private relBeatsScratch = new Float64Array(VOCAL_WORKLET_RENDER_QUANTUM);
   private liveBpmScratch = new Float32Array(VOCAL_WORKLET_RENDER_QUANTUM);
+  private readonly horizonEvalScratch: TempoHorizonEvalOut = { absBeats: 0, liveBpm: 100 };
 
   constructor() {
     super();
@@ -91,7 +94,9 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
           sampleRate: msg.sampleRate > 0 ? msg.sampleRate : sr,
           epochs: msg.epochs,
           epochPeriods: msg.epochPeriods,
+          epochVoiced: msg.epochVoiced,
           protectedSpans,
+          isPolyphonic: Boolean(msg.isPolyphonic),
         });
         break;
       }
@@ -108,9 +113,18 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
         break;
       }
       case 'STOP_VOICE': {
+        const hasFutureStop = msg.stopAtFrame !== undefined && Number.isFinite(msg.stopAtFrame);
         for (let i = 0; i < this.voices.length; i++) {
-          if (this.voices[i].voiceId === msg.voiceId) {
-            requestElasticVoiceStop(this.voices[i].state, sr, 0.005);
+          const v = this.voices[i];
+          if (v.voiceId === msg.voiceId) {
+            if (hasFutureStop) {
+              const targetFrame = Math.round(msg.stopAtFrame!);
+              if (v.scheduledStopFrame < 0 || targetFrame < v.scheduledStopFrame) {
+                v.scheduledStopFrame = targetFrame;
+              }
+            } else {
+              requestElasticVoiceStop(v.state, sr, 0.005);
+            }
           }
         }
         break;
@@ -146,12 +160,14 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
       }
     }
 
+    const outputBusIndex: 0 | 1 = msg.outputBusIndex === 1 ? 1 : 0;
     const state = createElasticPsolaVoiceState(
       {
         recordedBpm: msg.recordedBpm,
         t1OffsetSec: msg.t1OffsetSec,
         trimStartSec: msg.trimStartSec,
         trimEndSec: msg.trimEndSec,
+        isPolyphonic: outputBusIndex === 1 || Boolean(asset.isPolyphonic),
       },
       asset,
       sr
@@ -160,11 +176,12 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
     this.voices.push({
       voiceId: msg.voiceId,
       trackId: msg.trackId,
-      outputBusIndex: msg.outputBusIndex === 1 ? 1 : 0,
+      outputBusIndex,
       assetKey: msg.assetKey,
       targetT1AbsBeats: msg.targetT1AbsBeats,
       gainLinear: Number.isFinite(msg.gainLinear) ? Math.max(0, msg.gainLinear) : 1.0,
       timeShiftFrames: Number.isFinite(msg.timeShiftFrames) ? Number(msg.timeShiftFrames) : 0,
+      scheduledStopFrame: -1,
       state,
     });
   }
@@ -197,10 +214,20 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
       }
 
       const shift = voice.timeShiftFrames;
+      const ev = this.horizonEvalScratch;
       for (let i = 0; i < blockLen; i++) {
-        const ev = evaluateTempoHorizonAtFrame(this.compiledHorizon, blockStartFrame + i - shift, sr);
+        evaluateTempoHorizonInto(this.compiledHorizon, blockStartFrame + i - shift, sr, ev);
         this.relBeatsScratch[i] = ev.absBeats - voice.targetT1AbsBeats;
         this.liveBpmScratch[i] = ev.liveBpm;
+      }
+
+      let stopAtBlockIdx = -1;
+      if (voice.scheduledStopFrame >= 0 && !voice.state.stopping) {
+        if (blockStartFrame >= voice.scheduledStopFrame) {
+          stopAtBlockIdx = 0;
+        } else if (blockStartFrame + blockLen > voice.scheduledStopFrame) {
+          stopAtBlockIdx = voice.scheduledStopFrame - blockStartFrame;
+        }
       }
 
       renderElasticTdPsolaFrames(
@@ -211,7 +238,8 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
         this.liveBpmScratch,
         blockLen,
         sr,
-        voice.gainLinear
+        voice.gainLinear,
+        stopAtBlockIdx
       );
 
       if (voice.state.finished) {

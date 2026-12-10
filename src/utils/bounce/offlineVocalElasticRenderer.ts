@@ -17,6 +17,7 @@ import {
   type CompiledVocalHorizonSegment,
   compileTempoHorizonSegments,
   evaluateTempoHorizonAtFrame,
+  evaluateTempoHorizonInto,
 } from '../../audio/worklet/vocalTempoHorizonMath';
 import type { BaqueCycleTimingResult } from '../baqueBounceTiming';
 
@@ -83,6 +84,7 @@ export function renderOfflineElasticVocalPhrase(params: {
   deltaSemitones: number;
   nudgeMs: number;
   balancoOffsetSec: number;
+  isPolyphonic?: boolean;
 }): { buffer: AudioBuffer; startSec: number } | null {
   const {
     ctx,
@@ -95,6 +97,7 @@ export function renderOfflineElasticVocalPhrase(params: {
     deltaSemitones,
     nudgeMs,
     balancoOffsetSec,
+    isPolyphonic,
   } = params;
 
   const sr = ctx.sampleRate > 0 ? ctx.sampleRate : rawBuffer.sampleRate;
@@ -111,6 +114,7 @@ export function renderOfflineElasticVocalPhrase(params: {
     deltaSemitones,
     vocalSyllableAnchors: anchors,
     recordedBpm: recBpm,
+    isPolyphonic: Boolean(isPolyphonic),
   });
 
   const trimStartSec = Math.max(0, Number(clip?.trimStartSec ?? 0));
@@ -131,19 +135,24 @@ export function renderOfflineElasticVocalPhrase(params: {
   const renderStartFrame = Math.max(0, Math.floor((approxStartSec - 0.15) * sr));
   const maxFrames = Math.max(OFFLINE_BLOCK_FRAMES, Math.ceil((Math.max(1, trimEndSec - trimStartSec) * 3.0 + 1.2) * sr));
 
-  const voice = createElasticPsolaVoiceState({ recordedBpm: recBpm, t1OffsetSec, trimStartSec, trimEndSec }, asset, sr);
+  const voice = createElasticPsolaVoiceState(
+    { recordedBpm: recBpm, t1OffsetSec, trimStartSec, trimEndSec, isPolyphonic: Boolean(isPolyphonic) },
+    asset,
+    sr
+  );
   const scratchOut = new Float32Array(OFFLINE_BLOCK_FRAMES);
   const relBeats = new Float64Array(OFFLINE_BLOCK_FRAMES);
   const liveBpms = new Float32Array(OFFLINE_BLOCK_FRAMES);
+  const horizonScratch = { absBeats: 0, liveBpm: recBpm };
   const chunks: Float32Array[] = [];
   let totalFrames = 0;
 
   for (let offset = 0; offset < maxFrames && !voice.finished; offset += OFFLINE_BLOCK_FRAMES) {
     const blockStart = renderStartFrame + offset;
     for (let i = 0; i < OFFLINE_BLOCK_FRAMES; i++) {
-      const ev = evaluateTempoHorizonAtFrame(compiledHorizon, blockStart + i - shiftFrames, sr);
-      relBeats[i] = ev.absBeats - targetT1AbsBeats;
-      liveBpms[i] = ev.liveBpm;
+      evaluateTempoHorizonInto(compiledHorizon, blockStart + i - shiftFrames, sr, horizonScratch);
+      relBeats[i] = horizonScratch.absBeats - targetT1AbsBeats;
+      liveBpms[i] = horizonScratch.liveBpm;
     }
     scratchOut.fill(0);
     renderElasticTdPsolaFrames(voice, asset, scratchOut, relBeats, liveBpms, OFFLINE_BLOCK_FRAMES, sr, 1.0);

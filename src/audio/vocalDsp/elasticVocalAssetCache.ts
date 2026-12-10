@@ -33,11 +33,14 @@ const elasticWorkerResolvers = new Map<string, (res: PrepareElasticVocalAssetRes
 export function buildElasticVocalAssetKey(
   patternKey: string | number,
   sampleRate: number,
-  deltaSemitones: number
+  deltaSemitones: number,
+  isPolyphonic = false
 ): string {
   const safeSr = Math.round(sampleRate > 0 ? sampleRate : 44100);
   const safeSt = Math.round((Number.isFinite(deltaSemitones) ? deltaSemitones : 0) * 100);
-  return `${String(patternKey)}__elastic_${safeSr}_${safeSt}`;
+  return isPolyphonic
+    ? `${String(patternKey)}__elastic_${safeSr}_${safeSt}_poly`
+    : `${String(patternKey)}__elastic_${safeSr}_${safeSt}`;
 }
 
 export function registerElasticAssetCallbacks(callbacks: {
@@ -66,9 +69,10 @@ function getLruElasticAsset(assetKey: string): ElasticVocalAsset | undefined {
 export function getCachedElasticVocalAsset(
   patternKey: string | number,
   sampleRate: number,
-  deltaSemitones: number
+  deltaSemitones: number,
+  isPolyphonic = false
 ): ElasticVocalAsset | undefined {
-  return getLruElasticAsset(buildElasticVocalAssetKey(patternKey, sampleRate, deltaSemitones));
+  return getLruElasticAsset(buildElasticVocalAssetKey(patternKey, sampleRate, deltaSemitones, isPolyphonic));
 }
 
 function setLruElasticAsset(asset: ElasticVocalAsset): void {
@@ -117,9 +121,10 @@ export function getOrComputeElasticVocalAssetSync(
   sourceBuffer: AudioBuffer,
   deltaSemitones: number,
   vocalSyllableAnchors?: readonly VocalSyllableAnchor[],
-  recordedBpm?: number
+  recordedBpm?: number,
+  isPolyphonic = false
 ): ElasticVocalAsset {
-  const assetKey = buildElasticVocalAssetKey(patternKey, sourceBuffer.sampleRate, deltaSemitones);
+  const assetKey = buildElasticVocalAssetKey(patternKey, sourceBuffer.sampleRate, deltaSemitones, isPolyphonic);
   const hit = getLruElasticAsset(assetKey);
   if (hit) return hit;
 
@@ -132,6 +137,7 @@ export function getOrComputeElasticVocalAssetSync(
     deltaSemitones,
     vocalSyllableAnchors,
     recordedBpm,
+    isPolyphonic,
   });
   setLruElasticAsset(asset);
   return asset;
@@ -142,16 +148,24 @@ export async function requestElasticVocalAssetAsync(
   sourceBuffer: AudioBuffer,
   deltaSemitones: number,
   vocalSyllableAnchors?: readonly VocalSyllableAnchor[],
-  recordedBpm?: number
+  recordedBpm?: number,
+  isPolyphonic = false
 ): Promise<ElasticVocalAsset> {
-  const assetKey = buildElasticVocalAssetKey(patternKey, sourceBuffer.sampleRate, deltaSemitones);
+  const assetKey = buildElasticVocalAssetKey(patternKey, sourceBuffer.sampleRate, deltaSemitones, isPolyphonic);
   const hit = getLruElasticAsset(assetKey);
   if (hit) return hit;
   if (pendingAssetPromises.has(assetKey)) return pendingAssetPromises.get(assetKey)!;
 
   const worker = getElasticDspWorker();
   if (!worker) {
-    return getOrComputeElasticVocalAssetSync(patternKey, sourceBuffer, deltaSemitones, vocalSyllableAnchors, recordedBpm);
+    return getOrComputeElasticVocalAssetSync(
+      patternKey,
+      sourceBuffer,
+      deltaSemitones,
+      vocalSyllableAnchors,
+      recordedBpm,
+      isPolyphonic
+    );
   }
 
   const requestId = `${assetKey}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -171,7 +185,9 @@ export async function requestElasticVocalAssetAsync(
         pcm: res.pcm,
         epochs: res.epochs,
         epochPeriods: res.epochPeriods,
+        epochVoiced: res.epochVoiced,
         protectedSpans,
+        isPolyphonic: Boolean(res.isPolyphonic),
         durationSec: res.pcm.length / Math.max(1, res.sampleRate),
       };
       setLruElasticAsset(asset);
@@ -188,12 +204,28 @@ export async function requestElasticVocalAssetAsync(
       deltaSemitones,
       vocalSyllableAnchors: vocalSyllableAnchors ? vocalSyllableAnchors.map((a) => ({ ...a })) : undefined,
       recordedBpm,
+      isPolyphonic,
     };
     worker.postMessage(req, [rawPcm.buffer]);
   });
 
   pendingAssetPromises.set(assetKey, promise);
   return promise;
+}
+
+/** Attend de manière bornée la fin des pré-calculs d'assets élastiques déjà en cours (barrière à froid). */
+export async function awaitPendingElasticVocalAssets(timeoutMs = 1500): Promise<void> {
+  if (pendingAssetPromises.size === 0) return;
+  const all = Promise.allSettled(Array.from(pendingAssetPromises.values())).then(() => undefined);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  await Promise.race([
+    all,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, Math.max(50, timeoutMs));
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
 }
 
 export function evictElasticVocalAssetsByPrefix(baseKeyOrPatternId: string | number): number {

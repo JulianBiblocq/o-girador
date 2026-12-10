@@ -19,18 +19,57 @@ export interface BuildVocalProtectedSpansParams {
   frames: VocalFrameClassification[];
   vocalSyllableAnchors?: readonly VocalSyllableAnchor[];
   recordedBpm?: number;
+  isPolyphonic?: boolean;
 }
 
 const MAX_INFERRED_HEAD_SEC = 0.09;
+const MAX_EXPLICIT_HEAD_SEC = 0.09;
 const MIN_INFERRED_HEAD_SEC = 0.01;
-const EXPLICIT_ANCHOR_GUARD_SEC = 0.025;
+const EXPLICIT_ANCHOR_GUARD_SEC = 0.08;
 
 function clampSample(val: number, maxSamples: number): number {
   return Math.max(0, Math.min(maxSamples, Math.round(val)));
 }
 
+/**
+ * Vérifie que la tête `[startSample, endSample]` d'une ancre syllabique explicite
+ * porte réellement un transitoire ou une consonne non voisée (exclut les liaisons vocaliques
+ * voisées telles que « Lu-an » au Temps 1 afin de ne jamais couper une voyelle).
+ */
+function hasConsonantOrTransientEvidence(
+  frames: readonly VocalFrameClassification[],
+  startSample: number,
+  endSample: number
+): boolean {
+  if (frames.length === 0) return true;
+  let count = 0;
+  let hnrSum = 0;
+  let maxZcr = 0;
+  let maxHfRatio = 0;
+  let maxOnsetFlux = 0;
+
+  for (let i = 0; i < frames.length; i++) {
+    const fr = frames[i];
+    if (fr.endSample <= startSample) continue;
+    if (fr.startSample >= endSample) break;
+    if (fr.rms < 0.0025) continue;
+    count++;
+    hnrSum += fr.hnr;
+    if (fr.zcr > maxZcr) maxZcr = fr.zcr;
+    if (fr.hfRatio > maxHfRatio) maxHfRatio = fr.hfRatio;
+    if (fr.onsetFlux > maxOnsetFlux) maxOnsetFlux = fr.onsetFlux;
+  }
+
+  if (count === 0) return false;
+  const meanHnr = hnrSum / count;
+  const isPureVoicedLiaison =
+    meanHnr >= 0.58 && maxZcr < 0.16 && maxHfRatio < 0.35 && maxOnsetFlux < 2.2;
+  return !isPureVoicedLiaison;
+}
+
 function extractExplicitAnchorSpans(
   anchors: readonly VocalSyllableAnchor[] | undefined,
+  frames: readonly VocalFrameClassification[],
   totalSamples: number,
   sampleRate: number,
   recordedBpm?: number
@@ -38,6 +77,7 @@ function extractExplicitAnchorSpans(
   if (!Array.isArray(anchors) || anchors.length === 0) return [];
   const safeBpm = recordedBpm && recordedBpm > 0 ? recordedBpm : 100;
   const sixteenthSec = 60 / (safeBpm * 4);
+  const maxExplicitSamples = Math.round(MAX_EXPLICIT_HEAD_SEC * sampleRate);
   const out: ProtectedConsonantSpan[] = [];
 
   for (let i = 0; i < anchors.length; i++) {
@@ -51,7 +91,10 @@ function extractExplicitAnchorSpans(
       const estSec = Math.min(MAX_INFERRED_HEAD_SEC, Math.max(MIN_INFERRED_HEAD_SEC, ratio * sixteenthSec));
       startSample = Math.max(0, endSample - Math.round(estSec * sampleRate));
     }
-    if (endSample > startSample) {
+    if (endSample - startSample > maxExplicitSamples) {
+      startSample = endSample - maxExplicitSamples;
+    }
+    if (endSample > startSample && hasConsonantOrTransientEvidence(frames, startSample, endSample)) {
       out.push({ startSample, endSample });
     }
   }
@@ -79,11 +122,11 @@ function mergeSortedSpans(spans: ProtectedConsonantSpan[]): ProtectedConsonantSp
  * Les ancres explicites font foi sur leur voisinage immédiat pour préserver l'instant exact `pCenterSec`.
  */
 export function buildVocalProtectedSpans(params: BuildVocalProtectedSpansParams): ProtectedConsonantSpan[] {
-  const { totalSamples, sampleRate, frames, vocalSyllableAnchors, recordedBpm } = params;
-  if (totalSamples <= 0 || sampleRate <= 0) return [];
+  const { totalSamples, sampleRate, frames, vocalSyllableAnchors, recordedBpm, isPolyphonic } = params;
+  if (totalSamples <= 0 || sampleRate <= 0 || isPolyphonic) return [];
 
   const explicitSpans = mergeSortedSpans(
-    extractExplicitAnchorSpans(vocalSyllableAnchors, totalSamples, sampleRate, recordedBpm)
+    extractExplicitAnchorSpans(vocalSyllableAnchors, frames, totalSamples, sampleRate, recordedBpm)
   );
   const guardSamples = Math.round(EXPLICIT_ANCHOR_GUARD_SEC * sampleRate);
   const rawTransients = extractTransientRegions(frames, totalSamples, sampleRate, 1.0);

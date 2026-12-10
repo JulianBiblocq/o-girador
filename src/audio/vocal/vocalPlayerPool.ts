@@ -12,6 +12,35 @@ import { ActiveVocal, activeVocals } from './vocalTypes';
 import { createHaasModule, disposeHaasNodes } from './vocalHaasModule';
 
 export class VocalPlayerPool {
+  /**
+   * Sélectionne un slot libre A/B (`vocalKey` ou `${vocalKey}__slotB`) pour permettre
+   * le chevauchement sans collision `_restart()` entre la chute +1T d'un bloc et
+   * l'anacrouse entrante du bloc suivant sur le même motif.
+   */
+  public static acquireSlot(
+    vocalKey: string,
+    audioBuffer: AudioBuffer,
+    outputNode: any,
+    isCoroTrack: boolean = false,
+    trackId?: string | number,
+    scheduleStartSec: number = 0
+  ): ActiveVocal {
+    const slotAKey = vocalKey;
+    const slotBKey = `${vocalKey}__slotB`;
+    const slotA = activeVocals.get(slotAKey);
+    const slotB = activeVocals.get(slotBKey);
+    const busyA = Boolean(slotA && (slotA.busyUntilSec ?? 0) > scheduleStartSec + 0.002);
+    const busyB = Boolean(slotB && (slotB.busyUntilSec ?? 0) > scheduleStartSec + 0.002);
+
+    let chosenKey = slotAKey;
+    if (busyA && !busyB) {
+      chosenKey = slotBKey;
+    } else if (busyA && busyB) {
+      chosenKey = (slotA!.busyUntilSec ?? 0) <= (slotB!.busyUntilSec ?? 0) ? slotAKey : slotBKey;
+    }
+    return this.getOrCreate(chosenKey, audioBuffer, outputNode, isCoroTrack, trackId, true);
+  }
+
   public static getOrCreate(
     vocalKey: string,
     audioBuffer: AudioBuffer,
@@ -60,6 +89,7 @@ export class VocalPlayerPool {
       mainPlayer,
       mainGain,
       currentBuffer: audioBuffer,
+      busyUntilSec: 0,
       haasNodes,
     };
     activeVocals.set(vocalKey, entry);
@@ -75,7 +105,9 @@ export class VocalPlayerPool {
     } else {
       const s = String(trackIdOrKey);
       keys.add(s);
-      activeVocals.forEach((_, k) => { if (k.endsWith(`_${s}`) || k === s || k.startsWith(`${s}__`)) keys.add(k); });
+      activeVocals.forEach((_, k) => {
+        if (k.endsWith(`_${s}`) || k.includes(`_${s}__`) || k === s || k.startsWith(`${s}__`)) keys.add(k);
+      });
     }
     keys.forEach((k) => {
       const e = activeVocals.get(k);
@@ -96,8 +128,13 @@ export class VocalPlayerPool {
 
   public static stopPattern(patternId: number | string, trackId?: string | number): void {
     const filter = trackId !== undefined ? `${trackId}_${patternId}` : null;
+    const patStr = String(patternId);
     activeVocals.forEach((entry, k) => {
-      if (filter ? (k === filter || k.startsWith(`${filter}__`)) : (k.endsWith(`_${patternId}`) || k === String(patternId))) {
+      const matches = filter
+        ? (k === filter || k.startsWith(`${filter}__`))
+        : (k.endsWith(`_${patStr}`) || k.includes(`_${patStr}__`) || k === patStr || k.startsWith(`${patStr}__`));
+      if (matches) {
+        entry.busyUntilSec = 0;
         try { entry.mainPlayer.stop(); } catch (_) {}
       }
     });
@@ -105,6 +142,7 @@ export class VocalPlayerPool {
 
   public static stopAll(): void {
     activeVocals.forEach((entry) => {
+      entry.busyUntilSec = 0;
       try { entry.mainPlayer.onstop = () => {}; entry.mainPlayer.stop(); } catch (_) {}
     });
   }

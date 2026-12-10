@@ -56,8 +56,7 @@ export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): voi
   });
   const currentKey = `${track.id}_m${phrase.blockStartMeasure}`;
 
-  if (isSolo && stepIdx === 0 && phrase.isBlockStart) {
-    anticipatedMeasures.delete(currentKey);
+  if (isSolo && stepIdx === 0 && phrase.isBlockStart && !anticipatedMeasures.has(currentKey)) {
     activeSequencerVocals.delete(currentKey);
   }
   if (stepIdx >= 4 && anticipatedMeasures.has(currentKey)) {

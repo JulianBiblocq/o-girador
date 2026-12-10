@@ -24,6 +24,7 @@ export {
   resolveEffectiveMeasureBpm,
   resolvePredictedNextMeasure,
   resolveVisualCursor,
+  syncTimelineFromReanchoredHorizon,
   updateTimelineNextMeasure,
 } from './clock/measureTimeline';
 export type { EffectiveBpmInput, MeasureSpanRecordInput, VisualTimelineCursor } from './clock/measureTimeline';

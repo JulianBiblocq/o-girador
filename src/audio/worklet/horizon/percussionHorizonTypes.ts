@@ -24,6 +24,8 @@ export interface HorizonPackerEngineDeps {
 
 export interface HorizonEngineLike extends HorizonPackerEngineDeps {
   readonly workletReady: boolean;
+  readonly schedulingStep?: number;
+  readonly schedulingMeasure?: number;
   getIsPlaying(): boolean;
   getCurrentTime(): number;
   getSampleRate(): number;
@@ -31,6 +33,7 @@ export interface HorizonEngineLike extends HorizonPackerEngineDeps {
   pushWorkletEvents(eventsData: Float64Array, eventCount: number): void;
   purgeWorkletFromFrame(fromFrame: number, measureSeqId?: number): void;
   purgeRoundRobinFromTime(fromTimeSec: number): void;
+  resyncClockToNextTickTime?(exactNextTickSec: number): void;
 }
 
 export interface HorizonPusherContext {

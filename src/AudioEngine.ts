@@ -92,6 +92,7 @@ export class AudioEngine implements HorizonEngineLike {
   public start(startTime?: number): void { safeResumeAudioContext(); this.clock.start(startTime); }
   public stop(): void { this.clock.stop(); this.purgeScheduledHits(); this.releaseAllVoices(); getVocalPsolaWorkletManager().stopAllVoices(); scheduleAudioContextAutoSuspend(500); }
   public forceReanchor(): void { this.clock.forceReanchor(); }
+  public resyncClockToNextTickTime(exactNextTickSec: number): void { this.clock.resyncNextTickTime(exactNextTickSec); }
   public getIsPlaying(): boolean { return this.clock.isPlaying; } public getCurrentTime(): number { return this.audioContext.currentTime; }
   public getSampleRate(): number { return this.audioContext.sampleRate; } public getAudioContext(): AudioContext { return this.audioContext; }
   public waitForWorkletReady(): Promise<boolean> { return this.workletManager.init(this.audioContext, this.configMap, useSequencerStore.getState().tracks, this.sampleLoader.bufferPool); } public waitForClockReady(): Promise<boolean> { return this.clock.waitForClockReady(); }

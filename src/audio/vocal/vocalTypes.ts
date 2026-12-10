@@ -8,6 +8,7 @@ export interface ActiveVocal {
   mainPlayer: Tone.Player;
   mainGain: Tone.Gain;
   currentBuffer: AudioBuffer | null;
+  busyUntilSec?: number;
   haasNodes?: {
     input: GainNode;
     delay: DelayNode;

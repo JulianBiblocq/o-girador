@@ -45,9 +45,10 @@ export function triggerVocalGrainAtStep0(p: VocalGrainTriggerParams): void {
   if (!hasVocalSample || stepIdx !== 0 || isAlreadyAnticipated || !canStartSampleHere) return;
 
   // Ne coupe pas un bloc précédent si celui-ci porte une chute +1T (`hasTailBeat`) résonnant sur le Temps 1
+  // Sinon, horodate l'arrêt exactement sur `time` (12h) pour ne jamais tronquer 350 ms trop tôt.
   activeSequencerVocals.forEach((handle, key) => {
     if (key.startsWith(`${track.id}_`) && key !== currentKey && !handle?.hasTailBeat) {
-      try { handle.stop(); } catch (_) {}
+      try { handle.stop(time); } catch (_) {}
       activeSequencerVocals.delete(key);
     }
   });

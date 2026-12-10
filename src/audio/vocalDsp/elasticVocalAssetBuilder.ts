@@ -19,7 +19,9 @@ export interface ElasticVocalAsset {
   pcm: Float32Array;
   epochs: Float32Array;
   epochPeriods: Float32Array;
+  epochVoiced: Uint8Array;
   protectedSpans: ProtectedConsonantSpan[];
+  isPolyphonic: boolean;
   durationSec: number;
 }
 
@@ -31,6 +33,7 @@ export interface BuildElasticVocalAssetParams {
   deltaSemitones: number;
   vocalSyllableAnchors?: readonly VocalSyllableAnchor[];
   recordedBpm?: number;
+  isPolyphonic?: boolean;
 }
 
 /**
@@ -53,9 +56,10 @@ export function extractMonoPcmFromAudioBuffer(buffer: AudioBuffer): Float32Array
  * Construit un asset vocal élastique indépendant du BPM (GCI + consonnes 1:1 + LPC optionnel).
  */
 export function buildElasticVocalAsset(params: BuildElasticVocalAssetParams): ElasticVocalAsset {
-  const { assetKey, patternKey, rawPcm, sampleRate, deltaSemitones, vocalSyllableAnchors, recordedBpm } = params;
+  const { assetKey, patternKey, rawPcm, sampleRate, deltaSemitones, vocalSyllableAnchors, recordedBpm, isPolyphonic } = params;
   const safeSr = sampleRate > 0 ? sampleRate : 44100;
   const safeDelta = Number.isFinite(deltaSemitones) ? deltaSemitones : 0;
+  const poly = Boolean(isPolyphonic);
 
   const pcm =
     Math.abs(safeDelta) >= 0.05
@@ -63,13 +67,16 @@ export function buildElasticVocalAsset(params: BuildElasticVocalAssetParams): El
       : new Float32Array(rawPcm);
 
   const frames = analyzeVocalFrames(pcm, safeSr, 10);
-  const { epochs, epochPeriods } = detectGlottalEpochs(pcm, safeSr, frames);
+  const { epochs, epochPeriods, epochVoiced } = poly
+    ? { epochs: new Float32Array(0), epochPeriods: new Float32Array(0), epochVoiced: new Uint8Array(0) }
+    : detectGlottalEpochs(pcm, safeSr, frames);
   const protectedSpans = buildVocalProtectedSpans({
     totalSamples: pcm.length,
     sampleRate: safeSr,
     frames,
     vocalSyllableAnchors,
     recordedBpm,
+    isPolyphonic: poly,
   });
 
   return {
@@ -80,7 +87,9 @@ export function buildElasticVocalAsset(params: BuildElasticVocalAssetParams): El
     pcm,
     epochs,
     epochPeriods,
+    epochVoiced,
     protectedSpans,
+    isPolyphonic: poly,
     durationSec: pcm.length / safeSr,
   };
 }

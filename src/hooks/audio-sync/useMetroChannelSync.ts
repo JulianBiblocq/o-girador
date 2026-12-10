@@ -52,7 +52,7 @@ export function useMetroChannelSync({
     const unsub = useTransportStore.subscribe((state, prev) => {
       syncTransport(state);
       if (state.globalSwing !== prev.globalSwing) {
-        rebuildWorkletHorizonFromNow('bpm');
+        rebuildWorkletHorizonFromNow('groove');
       }
     });
     return unsub;

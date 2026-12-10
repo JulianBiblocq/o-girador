@@ -105,16 +105,6 @@ export class VocalSequencerPlayer {
 
     const resolved = resolveVocalPlaybackBuffer(ptnRef, voiceTrack, effectiveBpm, recordedBpm, audioBuffer, store.vocalBuffers, vocalTr);
     const { buffer: activeAudioBuffer, effectiveTrimStart, effectiveTrimEnd, effectiveT1Offset } = resolved;
-    const when = clip?.t1OffsetSec !== undefined
-      ? slotMeasureT1Time + (effectiveTrimStart - effectiveT1Offset) + (timing.nudgeMs / 1000) + timing.balancoOffset
-      : timing.triggerTime;
-
-    const activeEntry = VocalPlayerPool.getOrCreate(canonicalKey, activeAudioBuffer, outputNode, isCoroTrack, trackId, true);
-    const { mainPlayer, mainGain } = activeEntry;
-
-    mainPlayer.playbackRate = 1.0;
-    if ('detune' in (mainPlayer as any)) (mainPlayer as any).detune = 0;
-    mainPlayer.loop = false;
 
     const baseGainLinear = faderPositionToGain(trackVolPct);
     const trimStart = Math.max(0, effectiveTrimStart);
@@ -139,16 +129,47 @@ export class VocalSequencerPlayer {
     });
     if (!compensated.playable) return null;
 
+    const activeEntry = VocalPlayerPool.acquireSlot(
+      canonicalKey,
+      activeAudioBuffer,
+      outputNode,
+      isCoroTrack,
+      trackId,
+      compensated.when
+    );
+    const { mainPlayer, mainGain } = activeEntry;
+
+    mainPlayer.playbackRate = 1.0;
+    if ('detune' in (mainPlayer as any)) (mainPlayer as any).detune = 0;
+    mainPlayer.loop = false;
+
+    activeEntry.busyUntilSec = compensated.when + compensated.playDuration;
     mainGain.gain.setValueAtTime(baseGainLinear, compensated.when);
     mainPlayer.start(compensated.when, compensated.internalTrimStart, compensated.playDuration);
 
-    mainPlayer.onstop = typeof onStop === 'function' ? () => { try { onStop(); } catch (_) {} } : () => {};
+    mainPlayer.onstop = () => {
+      activeEntry.busyUntilSec = 0;
+      if (typeof onStop === 'function') {
+        try { onStop(); } catch (_) {}
+      }
+    };
 
     return {
-      mainPlayer, patternId: patId, hasTailBeat: Boolean(ptnRef.hasTailBeat || clip?.hasTailBeat),
-      stop: () => {
-        try { mainPlayer.onstop = () => {}; mainPlayer.stop(); } catch (_) {}
-      }
+      mainPlayer,
+      patternId: patId,
+      hasTailBeat: Boolean(ptnRef.hasTailBeat || clip?.hasTailBeat),
+      stop: (atAudioSec?: number) => {
+        try {
+          if (atAudioSec !== undefined && Number.isFinite(atAudioSec)) {
+            activeEntry.busyUntilSec = Math.min(activeEntry.busyUntilSec ?? atAudioSec, atAudioSec);
+            mainPlayer.stop(atAudioSec);
+          } else {
+            activeEntry.busyUntilSec = 0;
+            mainPlayer.onstop = () => {};
+            mainPlayer.stop();
+          }
+        } catch (_) {}
+      },
     };
   }
 
