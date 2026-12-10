@@ -23,6 +23,7 @@ export interface NavigationContext {
   anchoredMeasureIdxRef?: { current: number };
   lastScheduledMeasureRef?: { current: number };
   tracksRef?: { current: any[] };
+  activeVariationsRef?: { current: Record<number, any> };
   soloPatternPlayIdRef?: { current: number | null };
   soloPatternVariationIdRef?: { current: string | null };
   activeSequencerVocalsRef: { current: Map<string, any> };

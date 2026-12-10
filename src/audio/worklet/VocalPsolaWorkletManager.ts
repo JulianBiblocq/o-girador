@@ -271,8 +271,9 @@ export class VocalPsolaWorkletManager {
     this.postMessage({ type: 'STOP_TRACK_VOICES', trackId });
   }
 
-  public stopAllVoices(): void {
+  public stopAllVoices(resetHorizon = false): void {
     this.voiceFinishedCallbacks.clear();
+    if (resetHorizon) this.setTempoHorizon([]);
     this.postMessage({ type: 'STOP_ALL_VOICES' });
   }
 

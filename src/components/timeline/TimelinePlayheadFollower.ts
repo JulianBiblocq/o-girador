@@ -56,11 +56,25 @@ export function usePlayheadFollower({
     scrollEl.addEventListener('scroll', onScroll, { passive: true });
     const getLiveScale = () => (measureWRef.current > 0 && livePlayheadZoomState.liveMeasureW > 0) ? livePlayheadZoomState.liveMeasureW / measureWRef.current : 1;
 
-    const applyStaticPos = (curM: number, ratioOffset = 0, showHighlight = true) => {
+    const applyStaticPos = (curM: number, ratioOffset = 0, showHighlight = true, ensureVisible = false) => {
       const scale = getLiveScale();
       const mLeft = (leftsRef.current?.[curM] ?? (curM * measureWRef.current)) * scale;
       const mW = Math.max(1, (widthsRef.current?.[curM] ?? measureWRef.current) * scale);
-      const curX = mLeft + ratioOffset * mW, isVis = curX >= layout.current.lastScrollX;
+      const curX = mLeft + ratioOffset * mW;
+      if (ensureVisible && layout.current.vw > 0) {
+        const vw = layout.current.vw;
+        if (curM === 0 && ratioOffset === 0) {
+          if (scrollEl.scrollLeft !== 0) {
+            scrollEl.scrollLeft = 0;
+            layout.current.lastScrollX = 0;
+          }
+        } else if (curX < layout.current.lastScrollX || curX > layout.current.lastScrollX + vw - mW * 0.5) {
+          const targetScroll = Math.max(0, curX - vw * 0.15);
+          scrollEl.scrollLeft = targetScroll;
+          layout.current.lastScrollX = targetScroll;
+        }
+      }
+      const isVis = curX >= layout.current.lastScrollX;
       lastExactXRef.current = curX; livePlayheadZoomState.measure = curM; livePlayheadZoomState.ratio = ratioOffset;
       if (playheadRef.current) Object.assign(playheadRef.current.style, { transition: 'none', display: 'block', visibility: isVis ? 'visible' : 'hidden', transform: `translate3d(${headerWidth + curX}px, 0, 0)` });
       if (measureHighlightRef.current) Object.assign(measureHighlightRef.current.style, { transition: 'none', display: showHighlight ? 'block' : 'none', visibility: isVis ? 'visible' : 'hidden', transform: `translate3d(${headerWidth + mLeft}px, 0, 0) scaleX(${mW})` });
@@ -75,8 +89,9 @@ export function usePlayheadFollower({
 
     const unsubStore = useSequencerStore.subscribe((state, prev) => {
       if (!state.isPlaying && (state.currentMeasure !== prev.currentMeasure || prev.isPlaying)) {
-        if (frozenPlaybackState.active) applyStaticPos(frozenPlaybackState.measure, frozenPlaybackState.progress, true);
-        else { anchorRef.current.step = -1; applyStaticPos(state.currentMeasure, 0, true); }
+        const shouldReveal = state.currentMeasure !== prev.currentMeasure;
+        if (frozenPlaybackState.active) applyStaticPos(frozenPlaybackState.measure, frozenPlaybackState.progress, true, shouldReveal);
+        else { anchorRef.current.step = -1; applyStaticPos(state.currentMeasure, 0, true, shouldReveal); }
       }
     });
 
@@ -87,7 +102,7 @@ export function usePlayheadFollower({
         const curM = frozenPlaybackState.active ? frozenPlaybackState.measure : ((isPaused && !isNavigation) ? (useSequencerStore.getState().currentMeasure ?? measure) : measure);
         const curRatio = step < 0 || isPreRoll ? 0 : (frozenPlaybackState.active ? frozenPlaybackState.progress : (isNavigation ? ratio : 0));
         anchorRef.current = { step: step < 0 ? -1 : step, measure: curM, ratio: curRatio, iteration: 1, time: 0, measureStartTime: 0, measureDuration: 0, isPreRoll: Boolean(isPreRoll), isPaused: Boolean(isPaused) };
-        livePlayheadZoomState.measureDuration = 0; applyStaticPos(curM, curRatio, true); return;
+        livePlayheadZoomState.measureDuration = 0; applyStaticPos(curM, curRatio, true, Boolean(isNavigation || step < 0)); return;
       }
       const prev = anchorRef.current;
       const isNewM = prev.measure !== measure || prev.iteration !== iteration || prev.step < 0 || !prev.measureStartTime;

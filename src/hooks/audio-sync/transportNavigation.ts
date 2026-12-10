@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { getMaxTicks } from '../../data';
 import { vocalEngineService } from '../../audio/vocalEngineService';
+import { getVocalPsolaWorkletManager } from '../../audio/worklet/VocalPsolaWorkletManager';
 import { stopAllNativeOscillators } from '../../audio/nativeSynths';
 import { clearMeasureTimeline, purgeVisualTickBuffer, resetDiscreteVisualStepKey, resetVisualAudioPll, resolveVisualCursor, sampleVisualAudioClock, setLastAudibleTick, updateTimelineNextMeasure } from '../../audio/visualTickBuffer';
 import { seedFirstPlayMeasureSpan } from './transportColdStartAnchor';
@@ -37,7 +38,7 @@ export function seekToMeasure(
   ctx.pendingIterationRef.current = null;
   if ((store as any).clearQueuedMeasure) (store as any).clearQueuedMeasure();
   store.resetFirstPassRegistry();
-  resetLiveVariationLookahead();
+  resetLiveVariationLookahead(ctx.activeVariationsRef);
   ctx.setCurrentMeasure(clampedM);
   ctx.hasFinishedRef.current = false;
   ctx.isPlaybackEndingRef.current = false;
@@ -61,6 +62,7 @@ export function seekToMeasure(
     ctx.audioEngine?.releaseAllVoices();
     stopAllNativeOscillators();
     vocalEngineService.stopAllVocalPlayback();
+    getVocalPsolaWorkletManager().stopAllVoices(true);
     ctx.activeSequencerVocalsRef.current.forEach((v) => { try { v.stop(); } catch (_) {} });
     ctx.activeSequencerVocalsRef.current.clear();
     ctx.anticipatedMeasuresRef.current.clear();

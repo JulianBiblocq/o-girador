@@ -77,7 +77,7 @@ export function useCirclePlayheadRaf(
       const cur = isPlayingNow ? resolveVisualCursor(clk.audibleSec) : null;
       const mIdx = !isPlayingNow && frozenPlaybackState.active
         ? frozenPlaybackState.measure
-        : (cur?.valid && !cur.isPreRoll ? cur.measureIdx : (pendingTargetMeasureRef.current ?? stCur.currentMeasure ?? 0));
+        : (cur?.valid && !cur.isPreRoll ? cur.measureIdx : (pendingTargetMeasureRef.current ?? stCur.explicitCurrentMeasure ?? storeSt.currentMeasure ?? 0));
       const cSig = stCur.measureTimeSigs?.[mIdx] || stCur.timeSig || '4/4';
       const predNext = resolvePredictedNextMeasure(mIdx, storeSt.totalMeasures || 1, stCur.soloPatternPlayId ?? null, storeSt);
       const nextM = predNext ?? ((mIdx + 1) % Math.max(1, storeSt.totalMeasures || 1));

@@ -96,7 +96,7 @@ export const CompassoSelector: React.FC<CompassoSelectorProps> = ({
           ref={labelSpanRef}
           className={`text-xs font-cactus font-bold leading-tight mt-0.5 transition-colors tabular-nums ${isArmed ? 'text-[var(--vu-level-clip)]' : ''}`}
         >
-          {displayMeasure} / {displayTotal}
+          {`${displayMeasure} / ${displayTotal}`}
         </span>
       </div>
       <button

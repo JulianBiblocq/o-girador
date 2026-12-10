@@ -95,6 +95,7 @@ export function useCircleSequencerState(props: CircleSequencerProps) {
     rhythmSignals, mestreSignals, songSections, isLeftHanded, songMarkers, measureTimeSigs, isLetraActive, vocalMode,
     activePatternIdByTrack: props.activePatternIdByTrack, activeCircleIdByInst: props.activeCircleIdByInst,
     explicitTracks: props.tracks, explicitRodaTrackOrder: props.rodaTrackOrder,
+    explicitCurrentMeasure: props.currentMeasure,
     explicitShowLinkedTracksOnRoda: props.showLinkedTracksOnRoda, rodaFilterProps,
   };
 

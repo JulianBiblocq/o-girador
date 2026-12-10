@@ -76,7 +76,8 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
   const isPlayingGrid = Boolean(useCursor || (isCurrentlyPlaying && (live as any)?.isPlaying !== false && !isPreRollNow && live.step >= 0));
   const isFrozen = !isPlayingGrid && frozenPlaybackState.active;
 
-  const measureIdx = isFrozen ? frozenPlaybackState.measure : useCursor ? cursor!.measureIdx : isPlayingGrid ? live.measure : (isPreRollNow && cursor?.valid ? cursor.measureIdx : (rt.pendingTargetMeasureRef.current ?? stCur.currentMeasure));
+  const liveStoreMeasure = stCur.explicitCurrentMeasure ?? storeSt.currentMeasure;
+  const measureIdx = isFrozen ? frozenPlaybackState.measure : useCursor ? cursor!.measureIdx : isPlayingGrid ? live.measure : (isPreRollNow && cursor?.valid ? cursor.measureIdx : (rt.pendingTargetMeasureRef.current ?? liveStoreMeasure));
   const localTimeSig = useCursor ? cursor!.currTimeSig : (stCur.measureTimeSigs?.[measureIdx] || stCur.timeSig || '4/4');
   const localTicks = getRodaMeasureGeometry(localTimeSig).maxTicks, totalM = storeSt.totalMeasures || 1, soloId = stCur.soloPatternPlayId ?? null;
   const predNext = resolvePredictedNextMeasure(measureIdx, totalM, soloId, storeSt);

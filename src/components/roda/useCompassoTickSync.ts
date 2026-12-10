@@ -15,7 +15,8 @@ interface UseCompassoTickSyncArgs {
 }
 
 /**
- * Synchronise l'affichage du numéro de mesure hors React (Zero Render Thrashing) en lecture.
+ * Synchronise l'affichage du numéro de mesure hors React (Zero Render Thrashing) en lecture,
+ * en pause et à l'arrêt, y compris sur les réinitialisations et navigations synchrones (`⏮ / Home`).
  */
 export function useCompassoTickSync({
   isActive,
@@ -31,19 +32,25 @@ export function useCompassoTickSync({
   useEffect(() => {
     if (isPlaying || queuedExpandedMeasureIdx !== null) return;
     const currentBase = expanded[currentExpandedMeasureIdx]?.baseMeasure;
+    let resolvedIdx = currentExpandedMeasureIdx;
     if (currentBase !== currentMeasure) {
       const firstMatch = expanded.findIndex((item) => item.baseMeasure === currentMeasure);
       if (firstMatch !== -1) {
-        liveExpandedIdxRef.current = firstMatch;
+        resolvedIdx = firstMatch;
         useSequencerStore.getState().setCurrentExpandedMeasureIdx(firstMatch);
+      } else {
+        resolvedIdx = currentMeasure;
       }
-    } else {
-      liveExpandedIdxRef.current = currentExpandedMeasureIdx;
     }
-  }, [currentMeasure, expanded, currentExpandedMeasureIdx, queuedExpandedMeasureIdx, isPlaying, liveExpandedIdxRef]);
+    liveExpandedIdxRef.current = resolvedIdx;
+    const nextText = `${resolvedIdx + 1} / ${displayTotal}`;
+    if (labelSpanRef.current && labelSpanRef.current.textContent !== nextText) {
+      labelSpanRef.current.textContent = nextText;
+    }
+  }, [currentMeasure, expanded, displayTotal, currentExpandedMeasureIdx, queuedExpandedMeasureIdx, isPlaying, labelSpanRef, liveExpandedIdxRef]);
 
   useEffect(() => {
-    if (!isActive || !isPlaying) return;
+    if (!isActive) return;
     const resolveExpIdx = (m: number, iter: number) => {
       if (expanded.length === 0) return m;
       const exact = expanded.findIndex((item) => item.baseMeasure === m && item.iteration === iter);
@@ -54,9 +61,9 @@ export function useCompassoTickSync({
     let lastM = -1;
     let lastIter = -1;
     let lastQ: number | null | undefined = undefined;
-    const updateDom = (m: number, iter: number) => {
+    const updateDom = (m: number, iter: number, forceSync = false) => {
       const qIdx = useSequencerStore.getState().queuedExpandedMeasureIdx;
-      if (m === lastM && iter === lastIter && qIdx === lastQ) return;
+      if (!forceSync && m === lastM && iter === lastIter && qIdx === lastQ) return;
       lastM = m;
       lastIter = iter;
       lastQ = qIdx;
@@ -70,11 +77,15 @@ export function useCompassoTickSync({
         }
       }
     };
-    const last = getLastAudibleTick();
-    if (last && last.step >= 0 && !last.isPreRoll) updateDom(last.measure, last.iteration || 1);
+    if (isPlaying) {
+      const last = getLastAudibleTick();
+      if (last && last.step >= 0 && !last.isPreRoll) updateDom(last.measure, last.iteration || 1);
+    }
     const handleTick = (evt: any) => {
-      if (!evt || evt.step < 0 || evt.isPreRoll) return;
-      updateDom(evt.measure ?? 0, evt.iteration || 1);
+      if (!evt || evt.isPreRoll) return;
+      const isResetOrNav = Boolean(evt.isNavigation) || evt.step <= 0;
+      if (!isPlaying && !isResetOrNav && !evt.isPaused) return;
+      updateDom(evt.measure ?? 0, evt.iteration || 1, isResetOrNav);
     };
     subscribeToTick(handleTick);
     return () => unsubscribeFromTick(handleTick);

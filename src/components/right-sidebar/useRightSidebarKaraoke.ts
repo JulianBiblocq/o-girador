@@ -131,11 +131,21 @@ export function useRightSidebarKaraoke(
 
       const snap = resolveLetraVoiceStateAtVisualFrame(ctxTimeSec, cursor);
       if (!snap.isPlayheadActive) {
-        if (lastStanzaKey !== 'stopped') {
-          lastStanzaKey = 'stopped';
+        const restMeasure = useSequencerStore.getState().currentMeasure ?? 0;
+        const restKey = `stopped:${restMeasure}`;
+        if (lastStanzaKey !== restKey) {
+          lastStanzaKey = restKey;
           clearActiveLines();
-          if ((useSequencerStore.getState().currentMeasure ?? 0) === 0 && container.scrollTop > 0) {
-            container.scrollTop = 0;
+          if (restMeasure === 0) {
+            if (container.scrollTop > 0) container.scrollTop = 0;
+          } else {
+            const lines = container.querySelectorAll<HTMLElement>('[data-folheto-line="true"]');
+            for (let i = 0; i < lines.length; i++) {
+              if (parseNumberList(lines[i].dataset.measures).includes(restMeasure)) {
+                applySmoothFolhetoScroll(container, lines[i], i === 0, false);
+                break;
+              }
+            }
           }
         }
         return;
@@ -214,7 +224,18 @@ export function useRightSidebarKaraoke(
       if (st.isPlaying !== prev.isPlaying) syncFolhetoAtFrame(0, null);
     });
 
+    const handlePlaybackStopped = () => {
+      lastStanzaKey = '';
+      syncFolhetoAtFrame(0, null);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('o-girador-playback-stopped', handlePlaybackStopped);
+    }
+
     return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('o-girador-playback-stopped', handlePlaybackStopped);
+      }
       unsubscribeFromVisualFrame(handleVisualFrame);
       unsubSeq();
       unsubTr();

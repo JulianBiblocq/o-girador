@@ -141,7 +141,7 @@ export class AudioEngine implements HorizonEngineLike {
   public isStrokeLoaded(instId: string, stroke: string): boolean { return EngineSampleActions.isStrokeLoaded(this.sampleLoader, this.configMap, instId, stroke); }
   public async syncActiveInstrumentsMemory(activeInstruments: ActiveInstrumentData[]): Promise<void> { return EngineSampleActions.syncActiveInstrumentsMemory(this.audioContext, this.sampleLoader, this.configMap, activeInstruments); }
   public stopBarulho(instId: string, time?: number): void { this.barulho.stopBarulho(instId, time); } public stopAllBarulho(): void { this.barulho.stopAllBarulho(); }
-  public purgeScheduledHits(): void { this.workletManager.purgeAll(); getVocalPsolaWorkletManager().stopAllVoices(); resetWorkletHorizonState(); EnginePurge.purgeScheduledHits(this.audioContext, this.scheduledHits, this.activeGainNodes, (inst, g) => this.channels.releaseGainNode(this.audioContext, inst, g), (inst, s) => this.voiceGuard.removeActiveVoice(inst, s), this.barulho); }
+  public purgeScheduledHits(): void { this.workletManager.purgeAll(); getVocalPsolaWorkletManager().stopAllVoices(true); resetWorkletHorizonState(); EnginePurge.purgeScheduledHits(this.audioContext, this.scheduledHits, this.activeGainNodes, (inst, g) => this.channels.releaseGainNode(this.audioContext, inst, g), (inst, s) => this.voiceGuard.removeActiveVoice(inst, s), this.barulho); }
   public dispose(): void {
     if (this.sampleRebuildTimer) { clearTimeout(this.sampleRebuildTimer); this.sampleRebuildTimer = null; }
     this.workletManager.dispose(); getVocalPsolaWorkletManager().dispose(); resetWorkletHorizonState();
