@@ -10,9 +10,18 @@ const sanitizeStepNote = (rawNote: string, rawSyl: string, ignorePitch?: boolean
   return (n === '───' || n === '-' || s === '───') ? '───' : '';
 };
 
+export interface SeparateVoiceMultiMeasureOpts {
+  puxStepOffset?: number;
+  coroStepOffset?: number;
+  nextPuxIsBlockStart?: boolean;
+  nextCoroIsBlockStart?: boolean;
+  prevPuxIsBlockEnd?: boolean;
+  prevCoroIsBlockEnd?: boolean;
+}
+
 export function extractSeparateVoiceStep(
   i: number,
-  effectiveStepCount: number,
+  _effectiveStepCount: number,
   puxPattern: Pattern | null,
   coroPattern: Pattern | null,
   nextPuxPattern: Pattern | null,
@@ -22,50 +31,77 @@ export function extractSeparateVoiceStep(
   soloPlayId: number | null | undefined,
   prevPuxPattern: Pattern | null = null,
   prevCoroPattern: Pattern | null = null,
-  currentStep: number = -1,
+  _currentStep: number = -1,
   stepsInFirstBeat: number = 4,
-  stepsInLastBeat: number = 4
-): { pActive: boolean; pNote: string; pSyl: string; pAnacrusis: boolean; cActive: boolean; cNote: string; cSyl: string; cAnacrusis: boolean } {
-  let pActive = false, pNote = '', pSyl = '', pAnacrusis = false;
-  let cActive = false, cNote = '', cSyl = '', cAnacrusis = false;
+  _stepsInLastBeat: number = 4,
+  multiMeasureOpts?: SeparateVoiceMultiMeasureOpts
+): {
+  pActive: boolean;
+  pNote: string;
+  pSyl: string;
+  pAnacrusis: boolean;
+  cActive: boolean;
+  cNote: string;
+  cSyl: string;
+  cAnacrusis: boolean;
+} {
+  let pActive = false;
+  let pNote = '';
+  let pSyl = '';
+  let pAnacrusis = false;
+  let cActive = false;
+  let cNote = '';
+  let cSyl = '';
+  let cAnacrusis = false;
 
-  if (puxPattern && puxPlayingSteps && isStepValActive(puxPlayingSteps[i])) {
+  const puxOffset = multiMeasureOpts?.puxStepOffset ?? 0;
+  const coroOffset = multiMeasureOpts?.coroStepOffset ?? 0;
+  const nextPuxIsBlockStart = multiMeasureOpts?.nextPuxIsBlockStart ?? Boolean(nextPuxPattern);
+  const nextCoroIsBlockStart = multiMeasureOpts?.nextCoroIsBlockStart ?? Boolean(nextCoroPattern);
+  const prevPuxIsBlockEnd = multiMeasureOpts?.prevPuxIsBlockEnd ?? Boolean(prevPuxPattern);
+  const prevCoroIsBlockEnd = multiMeasureOpts?.prevCoroIsBlockEnd ?? Boolean(prevCoroPattern);
+
+  const puxIdx = puxOffset + i;
+  const coroIdx = coroOffset + i;
+
+  if (puxPattern && puxPlayingSteps && isStepValActive(puxPlayingSteps[puxIdx])) {
     pActive = true;
-    pSyl = (puxPattern.lyrics?.[i] || '').trim();
-    pNote = sanitizeStepNote(puxPattern.notes?.[i] || '', pSyl, puxPattern.ignoreMelodyPitch);
+    pSyl = (puxPattern.lyrics?.[puxIdx] || '').trim();
+    pNote = sanitizeStepNote(puxPattern.notes?.[puxIdx] || '', pSyl, puxPattern.ignoreMelodyPitch);
   }
-  if (coroPattern && coroPlayingSteps && isStepValActive(coroPlayingSteps[i])) {
+  if (coroPattern && coroPlayingSteps && isStepValActive(coroPlayingSteps[coroIdx])) {
     cActive = true;
-    cSyl = (coroPattern.lyrics?.[i] || '').trim();
-    cNote = sanitizeStepNote(coroPattern.notes?.[i] || '', cSyl, coroPattern.ignoreMelodyPitch);
+    cSyl = (coroPattern.lyrics?.[coroIdx] || '').trim();
+    cNote = sanitizeStepNote(coroPattern.notes?.[coroIdx] || '', cSyl, coroPattern.ignoreMelodyPitch);
   }
 
-  const tailWindow = Math.max(1, stepsInFirstBeat);
-  if (i < tailWindow) {
-    const preferPrev = currentStep >= 0 && currentStep < tailWindow && (soloPlayId === undefined || soloPlayId === null);
+  const isSolo = soloPlayId !== undefined && soloPlayId !== null;
+  const beatOneSpan = Math.max(1, stepsInFirstBeat);
+
+  if (i < beatOneSpan) {
     if (!pActive) {
-      const pTailPat = preferPrev
-        ? (isStepValActive(prevPuxPattern?.tailActiveSteps?.[i]) ? prevPuxPattern : puxPattern)
-        : (isStepValActive(puxPattern?.tailActiveSteps?.[i]) ? puxPattern : prevPuxPattern);
-      if (isStepValActive(pTailPat?.tailActiveSteps?.[i])) {
+      const pTailPat = isSolo
+        ? (isStepValActive(puxPattern?.tailActiveSteps?.[i]) ? puxPattern : null)
+        : (prevPuxIsBlockEnd && isStepValActive(prevPuxPattern?.tailActiveSteps?.[i]) ? prevPuxPattern : null);
+      if (pTailPat) {
         pActive = true;
-        pSyl = (pTailPat?.tailLyrics?.[i] || '').trim();
-        pNote = sanitizeStepNote(pTailPat?.tailNotes?.[i] || '', pSyl, pTailPat?.ignoreMelodyPitch);
+        pSyl = (pTailPat.tailLyrics?.[i] || '').trim();
+        pNote = sanitizeStepNote(pTailPat.tailNotes?.[i] || '', pSyl, pTailPat.ignoreMelodyPitch);
       }
     }
     if (!cActive) {
-      const cTailPat = preferPrev
-        ? (isStepValActive(prevCoroPattern?.tailActiveSteps?.[i]) ? prevCoroPattern : coroPattern)
-        : (isStepValActive(coroPattern?.tailActiveSteps?.[i]) ? coroPattern : prevCoroPattern);
-      if (isStepValActive(cTailPat?.tailActiveSteps?.[i])) {
+      const cTailPat = isSolo
+        ? (isStepValActive(coroPattern?.tailActiveSteps?.[i]) ? coroPattern : null)
+        : (prevCoroIsBlockEnd && isStepValActive(prevCoroPattern?.tailActiveSteps?.[i]) ? prevCoroPattern : null);
+      if (cTailPat) {
         cActive = true;
-        cSyl = (cTailPat?.tailLyrics?.[i] || '').trim();
-        cNote = sanitizeStepNote(cTailPat?.tailNotes?.[i] || '', cSyl, cTailPat?.ignoreMelodyPitch);
+        cSyl = (cTailPat.tailLyrics?.[i] || '').trim();
+        cNote = sanitizeStepNote(cTailPat.tailNotes?.[i] || '', cSyl, cTailPat.ignoreMelodyPitch);
       }
     }
   }
 
-  if (soloPlayId !== undefined && soloPlayId !== null) {
+  if (isSolo) {
     if (!pActive && isStepValActive(puxPattern?.preRollActiveSteps?.[i])) {
       pActive = true;
       pSyl = (puxPattern?.preRollLyrics?.[i] || '').trim();
@@ -78,22 +114,18 @@ export function extractSeparateVoiceStep(
       cNote = sanitizeStepNote(coroPattern?.preRollNotes?.[i] || '', cSyl, coroPattern?.ignoreMelodyPitch);
       cAnacrusis = true;
     }
-  } else {
-    const pickupSpan = Math.max(1, stepsInLastBeat);
-    const isPickupWindow = i >= effectiveStepCount - pickupSpan;
-    if (isPickupWindow && !pActive && !cActive) {
-      if (isStepValActive(nextPuxPattern?.preRollActiveSteps?.[i])) {
-        pActive = true;
-        pSyl = (nextPuxPattern?.preRollLyrics?.[i] || '').trim();
-        pNote = sanitizeStepNote(nextPuxPattern?.preRollNotes?.[i] || '', pSyl, nextPuxPattern?.ignoreMelodyPitch);
-        pAnacrusis = true;
-      }
-      if (isStepValActive(nextCoroPattern?.preRollActiveSteps?.[i])) {
-        cActive = true;
-        cSyl = (nextCoroPattern?.preRollLyrics?.[i] || '').trim();
-        cNote = sanitizeStepNote(nextCoroPattern?.preRollNotes?.[i] || '', cSyl, nextCoroPattern?.ignoreMelodyPitch);
-        cAnacrusis = true;
-      }
+  } else if (i >= beatOneSpan) {
+    if (!pActive && nextPuxIsBlockStart && isStepValActive(nextPuxPattern?.preRollActiveSteps?.[i])) {
+      pActive = true;
+      pSyl = (nextPuxPattern?.preRollLyrics?.[i] || '').trim();
+      pNote = sanitizeStepNote(nextPuxPattern?.preRollNotes?.[i] || '', pSyl, nextPuxPattern?.ignoreMelodyPitch);
+      pAnacrusis = true;
+    }
+    if (!cActive && nextCoroIsBlockStart && isStepValActive(nextCoroPattern?.preRollActiveSteps?.[i])) {
+      cActive = true;
+      cSyl = (nextCoroPattern?.preRollLyrics?.[i] || '').trim();
+      cNote = sanitizeStepNote(nextCoroPattern?.preRollNotes?.[i] || '', cSyl, nextCoroPattern?.ignoreMelodyPitch);
+      cAnacrusis = true;
     }
   }
 

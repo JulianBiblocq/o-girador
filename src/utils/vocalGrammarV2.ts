@@ -97,8 +97,10 @@ export function normalizeVocalStepsV1ToV2<T extends {
       return { ...s, note: '───', syllable: sp ? '─── ' : '', isTie: true, isMelisma: false, syllableAttack: false };
     }
     if (s.note && s.note !== '───') lastPitch = s.note;
-    const isTie = Boolean(s.isTie || s.note === '───' || trimmed === '───');
-    return { ...s, syllable: trimmed === '───' ? '' : syl, isTie, isMelisma: Boolean(s.isMelisma), syllableAttack: isTie || s.isMelisma ? false : (s.syllableAttack ?? Boolean(trimmed)) };
+    const hasRealSyllable = Boolean(trimmed && !/^[-─–—_~\s]+$/.test(trimmed));
+    const isTie = !hasRealSyllable && Boolean(s.isTie || s.note === '───' || trimmed === '───');
+    const isMelisma = !hasRealSyllable && Boolean(s.isMelisma);
+    return { ...s, syllable: trimmed === '───' ? '' : syl, isTie, isMelisma, syllableAttack: isTie || isMelisma ? false : (s.syllableAttack ?? Boolean(trimmed)) };
   });
 }
 

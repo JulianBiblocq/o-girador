@@ -99,7 +99,16 @@ export interface OverlayCacheState {
   fontSize: string;
 }
 
-export interface ThemeColors {
+export interface VoiceThemeColors {
+  voicePuxador: string;
+  voiceCoro: string;
+  voicePuxadorRim: string;
+  voiceCoroRim: string;
+  voiceAnacrusisRim: string;
+  voiceInkOnFill: string;
+}
+
+export interface ThemeColors extends VoiceThemeColors {
   themeBg: string;
   themeText: string;
   themeBorder: string;

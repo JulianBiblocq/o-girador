@@ -1,123 +1,218 @@
 /**
- * rodaToadaSweepPainter.ts — Rendu Balai sans `ctx.clip()` de la couronne `Toada` (`stepsCanvas` `z-[2]` + `hitCanvas` `z-[3]`, < 125 L).
+ * rodaToadaSweepPainter.ts — Rendu Balai sans `ctx.clip()` de la couronne `Toada` (`stepsCanvas` `z-[2]` + `hitCanvas` `z-[3]`).
+ * Intègre le double arc concentrique `Puxador + Coro`, les jetons CSS sémantiques et les tampons Xilogravura de l'atlas.
  */
 import { angleToNormalizedRodaRatio } from '../../utils/rodaTimeSigGeometry';
-import { buildCandidateAnglesForSweep } from './rodaDiscreteStepState';
+import { VoiceThemeColors } from './circleSequencerTypes';
 import { drawGouacheRibbon } from './drawGouacheRibbon';
 import { drawSingleVoicePastille } from './drawSingleVoicePastille';
 import { evaluateBroomWindowAtP } from './rodaBroomFadeMath';
+import { buildCandidateAnglesForSweep } from './rodaDiscreteStepState';
 import { recordHitDirtyBox, recordHitDirtyRect, RodaHitBounceState } from './rodaHitBounceDirtyBuffer';
 import {
-  areVoicePastillesIdentical, computeVoiceBlockArc, hasMatchingVoiceBlock,
-  ResolvedToadaSweepBundle, ResolvedToadaSweepSlot, resolveToadaSlotWeightAtTheta,
+  buildBundleRibbonSegments,
+  classifyRibbonSegmentBroomState,
+} from './rodaToadaRibbonBroomClassifier';
+import { ToadaRibbonSegment } from './rodaToadaRibbonLayout';
+import {
+  areVoicePastillesIdentical,
+  ResolvedToadaSweepBundle,
+  ResolvedToadaSweepSlot,
+  resolveToadaSlotWeightAtTheta,
 } from './rodaToadaSweepMath';
-import { VoiceBlock } from './voiceBlockHelpers';
+import { resolveVoiceThemeColors } from './useThemeColors';
 
 const EMPTY_VOICE = { active: false, note: '', syl: '', isProlongation: false, isAnacrusis: false };
 
+export interface PaintToadaBroomLayerParams {
+  ctx: CanvasRenderingContext2D;
+  targetLayer: 'steps' | 'hit';
+  bundle: ResolvedToadaSweepBundle;
+  tRad: number;
+  trkAlpha: number;
+  dynamicScale: number;
+  themeBorder: string;
+  voiceColors?: VoiceThemeColors;
+  isCurrentlyPlaying: boolean;
+  isPlayheadActive: boolean;
+  playheadRatio: number;
+  rodaSweepMode: 'sweep6h' | 'fullMeasure';
+  canSweepN: boolean;
+  canSweepP: boolean;
+  disableSmoothBroomFade: boolean;
+  hitState?: RodaHitBounceState;
+  scaleFactor?: number;
+}
+
 function drawSweptRibbonSlices(
-  ctx: CanvasRenderingContext2D, tRad: number, thetaStart: number, thetaEnd: number, color: string,
-  dScale: number, trkAlpha: number, slotKind: 0 | 1 | 2, playheadRatio: number, isPlayheadActive: boolean,
-  rodaSweepMode: 'sweep6h' | 'fullMeasure', canSweepN: boolean, canSweepP: boolean, discreteOnly: boolean,
-  hitState?: RodaHitBounceState, scaleFactor = 1
+  ctx: CanvasRenderingContext2D,
+  seg: ToadaRibbonSegment,
+  color: string,
+  trkAlpha: number,
+  slotKind: 0 | 1 | 2,
+  p: PaintToadaBroomLayerParams
 ): void {
-  const slices = 16, dTheta = (thetaEnd - thetaStart) / slices, taperStart = thetaEnd - (thetaEnd - thetaStart) * 0.15;
-  const mainW = 9 * dScale, ext = 7 * dScale;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, drew = false;
-  ctx.save(); ctx.strokeStyle = color; ctx.lineCap = 'butt';
+  const slices = 16;
+  const span = seg.thetaEnd - seg.thetaStart;
+  const dTheta = span / slices;
+  const taperStart = seg.applyEndTaper ? seg.thetaEnd - span * 0.15 : seg.thetaEnd + 1;
+  const anacMul = seg.isAnacrusis ? 0.72 : 1.0;
+  const ext = seg.lineWidth * 0.75 + 2;
+  const scaleFactor = p.scaleFactor ?? 1;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let drew = false;
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'butt';
   for (let s = 0; s < slices; s++) {
-    const a0 = thetaStart + s * dTheta, a1 = a0 + dTheta, aMid = (a0 + a1) * 0.5;
-    const w = resolveToadaSlotWeightAtTheta(slotKind, aMid, playheadRatio, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP, discreteOnly);
+    const a0 = seg.thetaStart + s * dTheta;
+    const a1 = a0 + dTheta;
+    const aMid = (a0 + a1) * 0.5;
+    const w = resolveToadaSlotWeightAtTheta(
+      slotKind,
+      aMid,
+      p.playheadRatio,
+      p.isPlayheadActive,
+      p.rodaSweepMode,
+      p.canSweepN,
+      p.canSweepP,
+      p.disableSmoothBroomFade
+    );
     if (w <= 0.01) continue;
-    const taper = aMid >= taperStart ? Math.max(0.1, 1 - (aMid - taperStart) / Math.max(1e-4, thetaEnd - taperStart)) : 1;
-    ctx.lineWidth = Math.max(0.5, mainW * taper); ctx.globalAlpha = trkAlpha * w * taper;
-    ctx.beginPath(); ctx.arc(600, 600, tRad, a0, a1 + 0.003, false); ctx.stroke();
+    const taper = seg.applyEndTaper && aMid >= taperStart
+      ? Math.max(0.1, 1 - (aMid - taperStart) / Math.max(1e-4, seg.thetaEnd - taperStart))
+      : 1;
+    ctx.lineWidth = Math.max(0.5, seg.lineWidth * taper);
+    ctx.globalAlpha = trkAlpha * anacMul * w * taper;
+    ctx.beginPath();
+    ctx.arc(600, 600, seg.radius, a0, a1 + 0.003, false);
+    ctx.stroke();
     drew = true;
-    if (hitState) {
+    if (p.hitState) {
       for (const ang of [a0, aMid, a1]) {
-        const cx = 600 + Math.cos(ang) * tRad, cy = 600 + Math.sin(ang) * tRad;
-        minX = Math.min(minX, cx - ext); minY = Math.min(minY, cy - ext);
-        maxX = Math.max(maxX, cx + ext); maxY = Math.max(maxY, cy + ext);
+        const cx = 600 + Math.cos(ang) * seg.radius;
+        const cy = 600 + Math.sin(ang) * seg.radius;
+        minX = Math.min(minX, cx - ext);
+        minY = Math.min(minY, cy - ext);
+        maxX = Math.max(maxX, cx + ext);
+        maxY = Math.max(maxY, cy + ext);
       }
     }
   }
   ctx.restore();
-  if (drew && hitState && minX <= maxX) recordHitDirtyBox(hitState, minX, minY, maxX, maxY, scaleFactor);
+  if (drew && p.hitState && minX <= maxX) {
+    recordHitDirtyBox(p.hitState, minX, minY, maxX, maxY, scaleFactor);
+  }
 }
 
-function classifyRibbonBroomState(
-  b: VoiceBlock, slot: ResolvedToadaSweepSlot, slotKind: 0 | 1 | 2, bundle: ResolvedToadaSweepBundle,
-  isPux: boolean, playheadRatio: number, isPlayheadActive: boolean, rodaSweepMode: 'sweep6h' | 'fullMeasure',
-  canSweepN: boolean, canSweepP: boolean, discreteOnly: boolean
-) {
-  const { thetaStart, thetaEnd, thetaFilEnd } = computeVoiceBlockArc(b, slot.stepAngles, slot.stepCount);
-  const w0 = evaluateBroomWindowAtP(angleToNormalizedRodaRatio(thetaStart), playheadRatio, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP, discreteOnly);
-  const counterpart = w0.pair === 1 ? (slotKind === 2 ? bundle.curr : bundle.prev) : (w0.pair === 2 ? (slotKind === 0 ? bundle.next : bundle.curr) : null);
-  if (counterpart && slot !== counterpart && hasMatchingVoiceBlock(b, slot.stepAngles, slot.stepCount, isPux ? counterpart.geom.puxBlocks : counterpart.geom.coroBlocks, counterpart.stepAngles, counterpart.stepCount)) {
-    return { state: (slotKind === 0 ? 2 : 0) as 0 | 1 | 2, thetaStart, thetaEnd, thetaFilEnd };
-  }
-  let minW = 1, maxW = 0;
-  for (let j = 0; j <= 8; j++) {
-    const w = resolveToadaSlotWeightAtTheta(slotKind, thetaStart + (j / 8) * (thetaEnd - thetaStart), playheadRatio, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP, discreteOnly);
-    minW = Math.min(minW, w); maxW = Math.max(maxW, w);
-  }
-  return { state: (maxW <= 0.01 ? 0 : (minW >= 0.99 ? 2 : 1)) as 0 | 1 | 2, thetaStart, thetaEnd, thetaFilEnd };
-}
+export function paintToadaBroomLayer(p: PaintToadaBroomLayerParams): void {
+  const { ctx, targetLayer, bundle, tRad, trkAlpha, dynamicScale, themeBorder } = p;
+  const scaleFactor = p.scaleFactor ?? 1;
+  const colors = resolveVoiceThemeColors(p.voiceColors);
+  const liveSmooth = p.isCurrentlyPlaying && !p.disableSmoothBroomFade;
 
-export function paintToadaBroomLayer(params: {
-  ctx: CanvasRenderingContext2D; targetLayer: 'steps' | 'hit'; bundle: ResolvedToadaSweepBundle;
-  tRad: number; trkAlpha: number; dynamicScale: number; themeBorder: string;
-  isCurrentlyPlaying: boolean; isPlayheadActive: boolean; playheadRatio: number;
-  rodaSweepMode: 'sweep6h' | 'fullMeasure'; canSweepN: boolean; canSweepP: boolean;
-  disableSmoothBroomFade: boolean; hitState?: RodaHitBounceState; scaleFactor?: number;
-}): void {
-  const { ctx, targetLayer, bundle, tRad, trkAlpha, dynamicScale, themeBorder, isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, canSweepN, canSweepP, disableSmoothBroomFade, hitState, scaleFactor = 1 } = params;
-  const liveSmooth = isCurrentlyPlaying && !disableSmoothBroomFade;
-  const slots: Array<[0 | 1 | 2, ResolvedToadaSweepSlot]> = [[0, bundle.curr]];
-  if (canSweepN && bundle.next !== bundle.curr) slots.push([1, bundle.next]);
-  if (canSweepP && bundle.prev !== bundle.curr) slots.push([2, bundle.prev]);
+  const segmentsBySlot = buildBundleRibbonSegments(bundle, tRad, dynamicScale);
+  const slots: Array<[0 | 1 | 2, ResolvedToadaSweepSlot, ToadaRibbonSegment[]]> = [
+    [0, bundle.curr, segmentsBySlot.curr],
+  ];
+  if (p.canSweepN && bundle.next !== bundle.curr) slots.push([1, bundle.next, segmentsBySlot.next]);
+  if (p.canSweepP && bundle.prev !== bundle.curr) slots.push([2, bundle.prev, segmentsBySlot.prev]);
 
-  for (const [slotKind, slot] of slots) {
-    for (const [isPux, blocks] of [[true, slot.geom.puxBlocks], [false, slot.geom.coroBlocks]] as const) {
-      for (let bi = 0; bi < blocks.length; bi++) {
-        const b = blocks[bi];
-        if (b.endIndex <= b.startIndex) continue;
-        const cls = classifyRibbonBroomState(b, slot, slotKind, bundle, isPux, playheadRatio, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP, disableSmoothBroomFade);
-        if (cls.state === 0) continue;
-        const col = isPux ? (b.isAnacrusis ? 'rgba(194, 94, 56, 0.72)' : '#c25e38') : (b.isAnacrusis ? 'rgba(42, 157, 143, 0.72)' : '#2a9d8f');
-        if (targetLayer === 'steps' && cls.state === 2) {
-          ctx.save(); ctx.globalAlpha = trkAlpha; drawGouacheRibbon(ctx, 600, 600, tRad, cls.thetaStart, cls.thetaEnd, cls.thetaFilEnd, col, dynamicScale); ctx.restore();
-        } else if (cls.state === 1 && ((targetLayer === 'hit' && liveSmooth) || (targetLayer === 'steps' && !liveSmooth))) {
-          drawSweptRibbonSlices(ctx, tRad, cls.thetaStart, cls.thetaEnd, col, dynamicScale, trkAlpha, slotKind, playheadRatio, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP, disableSmoothBroomFade, hitState, scaleFactor);
-        }
+  for (const [slotKind, slot, segs] of slots) {
+    for (let si = 0; si < segs.length; si++) {
+      const seg = segs[si];
+      const state = classifyRibbonSegmentBroomState(
+        seg,
+        slot,
+        slotKind,
+        bundle,
+        segmentsBySlot,
+        p.playheadRatio,
+        p.isPlayheadActive,
+        p.rodaSweepMode,
+        p.canSweepN,
+        p.canSweepP,
+        p.disableSmoothBroomFade
+      );
+      if (state === 0) continue;
+      const col = seg.voice === 'puxador' ? colors.voicePuxador : colors.voiceCoro;
+      if (targetLayer === 'steps' && state === 2) {
+        ctx.save();
+        ctx.globalAlpha = trkAlpha * (seg.isAnacrusis ? 0.72 : 1.0);
+        drawGouacheRibbon(ctx, 600, 600, seg.radius, seg.thetaStart, seg.thetaEnd, seg.thetaFilEnd, col, dynamicScale, {
+          mainWidth: seg.lineWidth,
+          filWidth: seg.filWidth,
+          filOffset: seg.filOffset,
+          applyEndTaper: seg.applyEndTaper,
+        });
+        ctx.restore();
+      } else if (state === 1 && ((targetLayer === 'hit' && liveSmooth) || (targetLayer === 'steps' && !liveSmooth))) {
+        drawSweptRibbonSlices(ctx, seg, col, trkAlpha, slotKind, p);
       }
     }
   }
 
-  const cands = buildCandidateAnglesForSweep(bundle.curr.stepAngles, bundle.next.stepAngles, bundle.prev.stepAngles, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP);
+  const cands = buildCandidateAnglesForSweep(
+    bundle.curr.stepAngles,
+    bundle.next.stepAngles,
+    bundle.prev.stepAngles,
+    p.isPlayheadActive,
+    p.rodaSweepMode,
+    p.canSweepN,
+    p.canSweepP
+  );
   const vRad = 22 * dynamicScale;
-  const pickAt = (slot: ResolvedToadaSweepSlot, p: number) => {
-    const i = slot.stepAngles.findIndex((a) => { const d = Math.abs(angleToNormalizedRodaRatio(a) - p); return d < 1e-4 || Math.abs(d - 1) < 1e-4; });
-    return i >= 0 ? { pS: slot.geom.puxSteps[i] || EMPTY_VOICE, cS: slot.geom.coroSteps[i] || EMPTY_VOICE } : { pS: EMPTY_VOICE, cS: EMPTY_VOICE };
+  const pickAt = (slot: ResolvedToadaSweepSlot, normP: number) => {
+    const idx = slot.stepAngles.findIndex((a) => {
+      const d = Math.abs(angleToNormalizedRodaRatio(a) - normP);
+      return d < 1e-4 || Math.abs(d - 1) < 1e-4;
+    });
+    return idx >= 0
+      ? { pS: slot.geom.puxSteps[idx] || EMPTY_VOICE, cS: slot.geom.coroSteps[idx] || EMPTY_VOICE }
+      : { pS: EMPTY_VOICE, cS: EMPTY_VOICE };
   };
 
   for (let k = 0; k < cands.length; k++) {
-    const { p, angle } = cands[k], x = 600 + Math.cos(angle) * tRad, y = 600 + Math.sin(angle) * tRad;
-    const win = evaluateBroomWindowAtP(p, playheadRatio, isPlayheadActive, rodaSweepMode, canSweepN, canSweepP, disableSmoothBroomFade);
-    const oldV = pickAt(win.pair === 1 ? bundle.prev : bundle.curr, p), newV = pickAt(win.pair === 2 ? bundle.next : bundle.curr, p);
+    const { p: normP, angle } = cands[k];
+    const x = 600 + Math.cos(angle) * tRad;
+    const y = 600 + Math.sin(angle) * tRad;
+    const win = evaluateBroomWindowAtP(
+      normP,
+      p.playheadRatio,
+      p.isPlayheadActive,
+      p.rodaSweepMode,
+      p.canSweepN,
+      p.canSweepP,
+      p.disableSmoothBroomFade
+    );
+    const oldV = pickAt(win.pair === 1 ? bundle.prev : bundle.curr, normP);
+    const newV = pickAt(win.pair === 2 ? bundle.next : bundle.curr, normP);
     const same = areVoicePastillesIdentical(oldV.pS, oldV.cS, newV.pS, newV.cS);
     const drawOne = (v: typeof oldV, a: number) => {
-      if (a <= 0.01 || (!((v.pS.active && !v.pS.isProlongation) || (v.cS.active && !v.cS.isProlongation)))) return false;
-      ctx.save(); ctx.globalAlpha = trkAlpha * a; drawSingleVoicePastille(ctx, x, y, vRad, v.pS, v.cS, dynamicScale, themeBorder); ctx.restore();
+      if (a <= 0.01 || (!((v.pS.active && !v.pS.isProlongation) || (v.cS.active && !v.cS.isProlongation)))) {
+        return false;
+      }
+      ctx.save();
+      ctx.globalAlpha = trkAlpha * a;
+      drawSingleVoicePastille(ctx, x, y, vRad, v.pS, v.cS, dynamicScale, themeBorder, colors);
+      ctx.restore();
       return true;
     };
     if (targetLayer === 'steps') {
       if (same || win.phase === 0) drawOne(oldV, 1);
       else if (win.phase === 2) drawOne(newV, 1);
-      else if (!liveSmooth) { drawOne(oldV, 1 - win.smoothAlpha); drawOne(newV, win.smoothAlpha); }
+      else if (!liveSmooth) {
+        drawOne(oldV, 1 - win.smoothAlpha);
+        drawOne(newV, win.smoothAlpha);
+      }
     } else if (liveSmooth && !same && win.phase === 1) {
-      const d1 = drawOne(oldV, 1 - win.smoothAlpha), d2 = drawOne(newV, win.smoothAlpha);
-      if ((d1 || d2) && hitState) recordHitDirtyRect(hitState, x, y, vRad + 6, scaleFactor);
+      const d1 = drawOne(oldV, 1 - win.smoothAlpha);
+      const d2 = drawOne(newV, win.smoothAlpha);
+      if ((d1 || d2) && p.hitState) recordHitDirtyRect(p.hitState, x, y, vRad + 6, scaleFactor);
     }
   }
 }

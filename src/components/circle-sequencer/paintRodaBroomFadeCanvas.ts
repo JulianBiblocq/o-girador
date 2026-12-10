@@ -7,6 +7,7 @@ import { getEffectiveMuteState, isToadaBus } from '../../stores/useSequencerStor
 import { TrackGroup } from '../../types';
 import { SlaveFocusContext } from '../../utils/slaveStepOpacityResolver';
 import { getTrackRadius } from './circleGeometry';
+import { VoiceThemeColors } from './circleSequencerTypes';
 import { RodaHitBounceState } from './rodaHitBounceDirtyBuffer';
 import { paintPercussionTrackBroomLayer } from './rodaPercussionBroomPainter';
 import { resolveToadaSweepBundle } from './rodaToadaSweepMath';
@@ -21,14 +22,16 @@ export function paintRodaBroomFadeCanvas(params: {
   hasPrevMeasure: boolean; hasNextMeasure: boolean;
   canSweepN: boolean; canSweepP: boolean; currTimeSig: string;
   soloId: number | null; dynamicScale: number; isEco: boolean; isLeftHanded: boolean;
-  themeWood: string; themeBorder: string; focusCtx: SlaveFocusContext;
+  themeWood: string; themeBorder: string; voiceColors?: VoiceThemeColors; focusCtx: SlaveFocusContext;
   currMap: Record<number, any> | null | undefined;
   nextMap: Record<number, any> | null | undefined;
   prevMap: Record<number, any> | null | undefined;
   measureTimeSigs: Record<number, string> | undefined; defaultTimeSig: string | undefined;
+  usePreRollVirtualPrev?: boolean;
 }): void {
-  const { ctx, state, scaleFactor, rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, dynamicScale, isEco, isLeftHanded, themeWood, themeBorder, focusCtx, currMap, nextMap, prevMap, measureTimeSigs, defaultTimeSig } = params;
-  if (disableSmoothBroomFade || !isCurrentlyPlaying || !isPlayheadActive || (!canSweepN && !canSweepP)) return;
+  const { ctx, state, scaleFactor, rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, dynamicScale, isEco, isLeftHanded, themeWood, themeBorder, voiceColors, focusCtx, currMap, nextMap, prevMap, measureTimeSigs, defaultTimeSig, usePreRollVirtualPrev = false } = params;
+  const canSweepPVocal = Boolean(canSweepP || (isPlayheadActive && rodaSweepMode !== 'fullMeasure' && usePreRollVirtualPrev));
+  if (disableSmoothBroomFade || !isCurrentlyPlaying || !isPlayheadActive || (!canSweepN && !canSweepP && !canSweepPVocal)) return;
 
   const totalRings = rodaTracks.length;
   for (let i = 0; i < totalRings; i++) {
@@ -38,13 +41,13 @@ export function paintRodaBroomFadeCanvas(params: {
     const trkAlpha = soloId == null && getEffectiveMuteState(rawTracks, track.id) ? 0.26 : 1.0;
 
     if (isToadaBus(track) || inst.type === 'voice') {
-      const bundle = resolveToadaSweepBundle({ track, inst, rawTracks, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, currMap, nextMap, prevMap });
+      const bundle = resolveToadaSweepBundle({ track, inst, rawTracks, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP: canSweepPVocal, currTimeSig, soloId, currMap, nextMap, prevMap, isPlayheadActive, isPreRollNow: false, usePreRollVirtualPrev });
       paintToadaBroomLayer({
-        ctx, targetLayer: 'hit', bundle, tRad, trkAlpha, dynamicScale, themeBorder,
-        isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, canSweepN, canSweepP,
+        ctx, targetLayer: 'hit', bundle, tRad, trkAlpha, dynamicScale, themeBorder, voiceColors,
+        isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, canSweepN, canSweepP: canSweepPVocal,
         disableSmoothBroomFade, hitState: state, scaleFactor,
       });
-    } else {
+    } else if (canSweepN || canSweepP) {
       paintPercussionTrackBroomLayer({
         ctx, targetLayer: 'hit', track, inst, rawTracks, totalRings, tRad, trkAlpha,
         isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode,

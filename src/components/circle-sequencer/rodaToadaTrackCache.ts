@@ -1,5 +1,6 @@
 /**
- * rodaToadaTrackCache.ts — Cache O(1) 3-slots (`curr | next | prev`) des syllabes et rubans `Toada` (< 120 L).
+ * rodaToadaTrackCache.ts — Cache O(1) 3-slots (`curr | next | prev`) des syllabes et rubans `Toada`.
+ * Intègre `puxStepOffset`, `coroStepOffset` et les frontières multi-mesures pour éliminer tout faux cache-hit.
  */
 import { InstrumentConfig, Pattern } from '../../types';
 import { extractVoiceSteps, VoiceStepData } from './voiceStepExtraction';
@@ -27,9 +28,14 @@ interface ToadaCacheEntry {
   coroPlayingSteps: any;
   activePlayingSteps: any;
   soloPlayId: number | null | undefined;
-  inTailWindow: boolean;
   stepsInFirstBeat: number;
   stepsInLastBeat: number;
+  puxStepOffset: number;
+  coroStepOffset: number;
+  nextPuxIsBlockStart: boolean;
+  nextCoroIsBlockStart: boolean;
+  prevPuxIsBlockEnd: boolean;
+  prevCoroIsBlockEnd: boolean;
   result: CachedToadaGeometry;
 }
 
@@ -60,10 +66,21 @@ export function resolveCachedToadaStepsAndBlocks(params: {
   currentStep: number;
   stepsInFirstBeat: number;
   stepsInLastBeat: number;
+  puxStepOffset?: number;
+  coroStepOffset?: number;
+  nextPuxIsBlockStart?: boolean;
+  nextCoroIsBlockStart?: boolean;
+  prevPuxIsBlockEnd?: boolean;
+  prevCoroIsBlockEnd?: boolean;
 }): CachedToadaGeometry {
   const { slotIdx = 0, trackId, effectiveStepCount, currentStep } = params;
-  const tailWindow = Math.max(1, params.stepsInFirstBeat);
-  const inTailWindow = currentStep >= 0 && currentStep < tailWindow && (params.soloPlayId === undefined || params.soloPlayId === null);
+  const puxStepOffset = params.puxStepOffset ?? 0;
+  const coroStepOffset = params.coroStepOffset ?? 0;
+  const nextPuxIsBlockStart = params.nextPuxIsBlockStart ?? Boolean(params.nextPuxPattern);
+  const nextCoroIsBlockStart = params.nextCoroIsBlockStart ?? Boolean(params.nextCoroPattern);
+  const prevPuxIsBlockEnd = params.prevPuxIsBlockEnd ?? Boolean(params.prevPuxPattern);
+  const prevCoroIsBlockEnd = params.prevCoroIsBlockEnd ?? Boolean(params.prevCoroPattern);
+
   let slots = toadaCacheByTrack.get(trackId);
   if (!slots) {
     if (toadaCacheByTrack.size > 16) toadaCacheByTrack.clear();
@@ -88,33 +105,74 @@ export function resolveCachedToadaStepsAndBlocks(params: {
     prev.coroPlayingSteps === params.coroPlayingSteps &&
     prev.activePlayingSteps === params.activePlayingSteps &&
     prev.soloPlayId === params.soloPlayId &&
-    prev.inTailWindow === inTailWindow &&
     prev.stepsInFirstBeat === params.stepsInFirstBeat &&
-    prev.stepsInLastBeat === params.stepsInLastBeat
+    prev.stepsInLastBeat === params.stepsInLastBeat &&
+    prev.puxStepOffset === puxStepOffset &&
+    prev.coroStepOffset === coroStepOffset &&
+    prev.nextPuxIsBlockStart === nextPuxIsBlockStart &&
+    prev.nextCoroIsBlockStart === nextCoroIsBlockStart &&
+    prev.prevPuxIsBlockEnd === prevPuxIsBlockEnd &&
+    prev.prevCoroIsBlockEnd === prevCoroIsBlockEnd
   ) {
     return prev.result;
   }
 
   const { puxSteps, coroSteps } = extractVoiceSteps(
-    effectiveStepCount, params.hasSeparateVoiceTracks, params.puxPattern, params.coroPattern,
-    params.nextPuxPattern, params.nextCoroPattern, params.activePattern as any, params.currentInst,
-    params.puxPlayingSteps, params.coroPlayingSteps, params.activePlayingSteps, params.soloPlayId,
-    params.prevPuxPattern, params.prevCoroPattern, currentStep, params.stepsInFirstBeat, params.stepsInLastBeat
+    effectiveStepCount,
+    params.hasSeparateVoiceTracks,
+    params.puxPattern,
+    params.coroPattern,
+    params.nextPuxPattern,
+    params.nextCoroPattern,
+    params.activePattern as any,
+    params.currentInst,
+    params.puxPlayingSteps,
+    params.coroPlayingSteps,
+    params.activePlayingSteps,
+    params.soloPlayId,
+    params.prevPuxPattern,
+    params.prevCoroPattern,
+    currentStep,
+    params.stepsInFirstBeat,
+    params.stepsInLastBeat,
+    {
+      puxStepOffset,
+      coroStepOffset,
+      nextPuxIsBlockStart,
+      nextCoroIsBlockStart,
+      prevPuxIsBlockEnd,
+      prevCoroIsBlockEnd,
+    }
   );
   const result: CachedToadaGeometry = {
-    puxSteps, coroSteps,
+    puxSteps,
+    coroSteps,
     puxBlocks: buildVoiceBlocks(puxSteps, effectiveStepCount),
     coroBlocks: buildVoiceBlocks(coroSteps, effectiveStepCount),
   };
   slots[slotIdx] = {
-    effectiveStepCount, hasSeparateVoiceTracks: params.hasSeparateVoiceTracks,
-    puxPattern: params.puxPattern, coroPattern: params.coroPattern,
-    nextPuxPattern: params.nextPuxPattern, nextCoroPattern: params.nextCoroPattern,
-    prevPuxPattern: params.prevPuxPattern, prevCoroPattern: params.prevCoroPattern,
-    activePattern: params.activePattern, instId: params.currentInst.id,
-    puxPlayingSteps: params.puxPlayingSteps, coroPlayingSteps: params.coroPlayingSteps,
-    activePlayingSteps: params.activePlayingSteps, soloPlayId: params.soloPlayId,
-    inTailWindow, stepsInFirstBeat: params.stepsInFirstBeat, stepsInLastBeat: params.stepsInLastBeat,
+    effectiveStepCount,
+    hasSeparateVoiceTracks: params.hasSeparateVoiceTracks,
+    puxPattern: params.puxPattern,
+    coroPattern: params.coroPattern,
+    nextPuxPattern: params.nextPuxPattern,
+    nextCoroPattern: params.nextCoroPattern,
+    prevPuxPattern: params.prevPuxPattern,
+    prevCoroPattern: params.prevCoroPattern,
+    activePattern: params.activePattern,
+    instId: params.currentInst.id,
+    puxPlayingSteps: params.puxPlayingSteps,
+    coroPlayingSteps: params.coroPlayingSteps,
+    activePlayingSteps: params.activePlayingSteps,
+    soloPlayId: params.soloPlayId,
+    stepsInFirstBeat: params.stepsInFirstBeat,
+    stepsInLastBeat: params.stepsInLastBeat,
+    puxStepOffset,
+    coroStepOffset,
+    nextPuxIsBlockStart,
+    nextCoroIsBlockStart,
+    prevPuxIsBlockEnd,
+    prevCoroIsBlockEnd,
     result,
   };
   return result;

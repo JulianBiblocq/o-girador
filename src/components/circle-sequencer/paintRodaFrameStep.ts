@@ -22,6 +22,7 @@ import { buildVisibleRodaSignature, resolveOrderedVisibleRodaTracks } from './re
 import { RodaHitBounceState } from './rodaHitBounceDirtyBuffer';
 import { invalidateKaraokeLayerCache, KaraokeLayerCache, syncKaraokeOverlayLayer } from './rodaKaraokeLayer';
 import { invalidateRodaStepsCanvasState, RodaStepsCanvasState, syncRodaStepsCanvas } from './rodaStepsCanvasPainter';
+import { computePreRollVoiceRatio, hasAnyVisibleVocalAnacrusis } from './rodaToadaPreRollHelpers';
 import { RodaHitDomCache, syncRodaHitAndHaloDom } from './syncRodaHitAndHaloDom';
 import { RodaRotorCache, syncRodaTwinRotor } from './syncRodaTwinRotor';
 
@@ -41,6 +42,7 @@ export interface RodaFrameRuntime {
   frozenStickAngleRef: React.MutableRefObject<number>; rotorCache: RodaRotorCache;
   stepsState: RodaStepsCanvasState; haloState: MetronomeHaloState; karaokeCache: KaraokeLayerCache;
   isBgCached: boolean; lastBgSig: string; lastVisSig: string;
+  preRollTargetMeasureIdx: number | null;
   stateRef: React.MutableRefObject<any>; livePlaybackRef: React.MutableRefObject<LivePlaybackState>;
   pendingTargetMeasureRef: React.MutableRefObject<number | null>;
   themeRef: React.MutableRefObject<any>; getLiveActivePatternId: (t: any) => number | null;
@@ -74,7 +76,7 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
   const isPlayingGrid = Boolean(useCursor || (isCurrentlyPlaying && (live as any)?.isPlaying !== false && !isPreRollNow && live.step >= 0));
   const isFrozen = !isPlayingGrid && frozenPlaybackState.active;
 
-  const measureIdx = isFrozen ? frozenPlaybackState.measure : useCursor ? cursor!.measureIdx : isPlayingGrid ? live.measure : (rt.pendingTargetMeasureRef.current ?? stCur.currentMeasure);
+  const measureIdx = isFrozen ? frozenPlaybackState.measure : useCursor ? cursor!.measureIdx : isPlayingGrid ? live.measure : (isPreRollNow && cursor?.valid ? cursor.measureIdx : (rt.pendingTargetMeasureRef.current ?? stCur.currentMeasure));
   const localTimeSig = useCursor ? cursor!.currTimeSig : (stCur.measureTimeSigs?.[measureIdx] || stCur.timeSig || '4/4');
   const localTicks = getRodaMeasureGeometry(localTimeSig).maxTicks, totalM = storeSt.totalMeasures || 1, soloId = stCur.soloPatternPlayId ?? null;
   const predNext = resolvePredictedNextMeasure(measureIdx, totalM, soloId, storeSt);
@@ -83,16 +85,33 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
   const effPrevM = useCursor ? cursor!.prevMeasureIdx : snaps.prevMeasureIdx, effHasPrev = useCursor ? cursor!.hasPrevMeasure : snaps.hasPrevMeasure;
   const prevSig = useCursor ? cursor!.prevTimeSig : (effPrevM !== null ? (stCur.measureTimeSigs?.[effPrevM] || stCur.timeSig || '4/4') : localTimeSig);
   const sweepMode = storeSt.rodaSweepMode || 'sweep6h';
+  const audibleSec = Math.max(0, ctxTime - getLockedVisualDelaySec());
+
+  const activeVisibleTracks = resolveOrderedVisibleRodaTracks(liveRawTracks, { ...(stCur.rodaFilterProps || {}), isMobile: isMobileDevice, showLinkedTracksOnRoda: stCur.explicitShowLinkedTracksOnRoda ?? storeSt.showLinkedTracksOnRoda }, liveRodaOrder);
+  if (!isCurrentlyPlaying) rt.preRollTargetMeasureIdx = null;
+  else if (isPreRollNow) rt.preRollTargetMeasureIdx = measureIdx;
+
+  const hasVisibleAnacForPreRoll = Boolean(
+    rt.preRollTargetMeasureIdx === measureIdx &&
+    !effHasPrev &&
+    hasAnyVisibleVocalAnacrusis(activeVisibleTracks, liveRawTracks, measureIdx, localTimeSig, soloId)
+  );
+  const rawProbeRatio = useCursor ? cursor!.progressRatio : (isPlayingGrid ? (live?.ratio ?? 0) : -1);
+  const usePreRollVirtualPrev = Boolean(
+    isCurrentlyPlaying && !isPreRollNow && isPlayingGrid && hasVisibleAnacForPreRoll && rawProbeRatio >= 0 && rawProbeRatio < 0.56
+  );
+  if (isCurrentlyPlaying && !isPreRollNow && rt.preRollTargetMeasureIdx !== null && !usePreRollVirtualPrev) {
+    rt.preRollTargetMeasureIdx = null;
+  }
 
   const rotor = syncRodaTwinRotor({
     needleEl: rt.needleGroupRef.current, broomEl: rt.broomGroupRef.current, isCurrentlyPlaying, isEco, rodaSweepMode: sweepMode, cursor, live,
-    visualCtxSec: ctxTime, audibleSec: Math.max(0, ctxTime - getLockedVisualDelaySec()), isAudioAdvancing: isVisualClockAdvancing(),
-    currTimeSig: localTimeSig, nextTimeSig: nextSig, prevTimeSig: prevSig, hasPrevMeasure: effHasPrev, hasNextMeasure, frozenStickAngleRef: rt.frozenStickAngleRef, rotorCache: rt.rotorCache,
+    visualCtxSec: ctxTime, audibleSec, isAudioAdvancing: isVisualClockAdvancing(),
+    currTimeSig: localTimeSig, nextTimeSig: nextSig, prevTimeSig: prevSig, hasPrevMeasure: effHasPrev || usePreRollVirtualPrev, hasNextMeasure, frozenStickAngleRef: rt.frozenStickAngleRef, rotorCache: rt.rotorCache,
   });
   const isPlayheadActive = isPlayingGrid || isFrozen, playheadRatio = isFrozen ? frozenPlaybackState.progress : (isPlayingGrid ? rotor.progressRatio : -1);
   syncLiveVariationRodaVisualFrame(isPlayheadActive, measureIdx, Math.max(0, playheadRatio), rt.activeVariationsRef, useCursor ? cursor!.seqId : (isPlayingGrid ? (live?.measureSeqId ?? 0) : 0));
 
-  const activeVisibleTracks = resolveOrderedVisibleRodaTracks(liveRawTracks, { ...(stCur.rodaFilterProps || {}), isMobile: isMobileDevice, showLinkedTracksOnRoda: stCur.explicitShowLinkedTracksOnRoda ?? storeSt.showLinkedTracksOnRoda }, liveRodaOrder);
   const visSig = buildVisibleRodaSignature(activeVisibleTracks), isHeavyDisabled = isEco || isMobileDevice;
   if (rt.lastVisSig !== visSig) { rt.lastVisSig = visSig; rt.clearStepCaches(); }
 
@@ -108,18 +127,20 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
     recordPerfCanvasDraw(1); rt.isBgCached = true;
   }
 
+  const preRollBpm = (stCur.measureBpms?.[measureIdx] || stCur.bpm || storeSt.bpm || 100);
+  const preRollInfo = computePreRollVoiceRatio({ isPreRollNow, cursor, live, audibleSec, timeSig: localTimeSig, bpm: preRollBpm });
   const nVis = activeVisibleTracks.length, dynamicScale = nVis === 0 ? 1 : (nVis <= 2 ? 1.95 : 1 + ((10 - Math.min(nVis, 10)) * 0.08));
   syncRodaStepsCanvas({
     ctx, canvasPx: canvas.width, scaleFactor, state: stepsState, visibleTracks: activeVisibleTracks, rawTracks: liveRawTracks, visSig,
-    isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode: sweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx: effPrevM, hasPrevMeasure: effHasPrev, hasNextMeasure,
+    isCurrentlyPlaying, isPlayheadActive, isPreRollNow, usePreRollVirtualPrev, disableSmoothBroomFade, playheadRatio, rodaSweepMode: sweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx: effPrevM, hasPrevMeasure: effHasPrev, hasNextMeasure,
     currTimeSig: localTimeSig, nextTimeSig: nextSig, prevTimeSig: prevSig, soloId, soloVarId, dynamicScale, isEco, isDark: Boolean(theme.isDark),
-    isLeftHanded: Boolean(stCur.isLeftHanded), themeWood: theme.skinWood, themeBorder: theme.skinBorder, themeText: theme.skinInk, activeVariationsRef: rt.activeVariationsRef,
+    isLeftHanded: Boolean(stCur.isLeftHanded), themeWood: theme.skinWood, themeBorder: theme.skinBorder, themeText: theme.skinInk, voiceColors: theme, activeVariationsRef: rt.activeVariationsRef,
   });
   paintRodaHitBounceCanvas({
     hitCanvas: rt.hitDomRefs.hitCanvasRef.current, targetPx, scaleFactor, state: hitBounceState, visibleTracks: activeVisibleTracks, rawTracks: liveRawTracks,
-    isCurrentlyPlaying, isPlayheadActive, isPreRollNow, disableAnimations, disableSmoothBroomFade, isEco, playheadRatio, rodaSweepMode: sweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx: effPrevM,
+    isCurrentlyPlaying, isPlayheadActive, isPreRollNow, preRollVoiceRatio: preRollInfo.isLastPreRollBar ? preRollInfo.ratio : -1, usePreRollVirtualPrev, disableAnimations, disableSmoothBroomFade, isEco, playheadRatio, rodaSweepMode: sweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx: effPrevM,
     hasPrevMeasure: effHasPrev, hasNextMeasure, currTimeSig: localTimeSig, nextTimeSig: nextSig, prevTimeSig: prevSig, soloId, dynamicScale,
-    isLeftHanded: Boolean(stCur.isLeftHanded), themeWood: theme.skinWood, themeBorder: theme.skinBorder, activeVariationsRef: rt.activeVariationsRef,
+    isLeftHanded: Boolean(stCur.isLeftHanded), themeWood: theme.skinWood, themeBorder: theme.skinBorder, voiceColors: theme, activeVariationsRef: rt.activeVariationsRef,
   });
   syncRodaHitAndHaloDom({ haloGroupEl: rt.hitDomRefs.haloGroupRef.current, haloOuterEl: rt.hitDomRefs.haloOuterRef.current, haloInnerEl: rt.hitDomRefs.haloInnerRef.current, cache: rt.hitDomCache, haloState, isCurrentlyPlaying, disableAnimations, live, localTimeSig, playheadRatio });
   syncKaraokeOverlayLayer(rt.karaokeCanvasRef.current, targetPx, isCurrentlyPlaying, localTicks, live, { ...stCur, tracks: activeVisibleTracks, rawTracks: liveRawTracks }, dynamicScale, isHeavyDisabled, karaokeCache);

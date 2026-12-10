@@ -1,10 +1,12 @@
 import { TrackGroup, Pattern, InstrumentConfig } from '../../types';
 import { instrumentsConfig } from '../../data';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { VoiceThemeColors } from './circleSequencerTypes';
 import { resolvePatternForMeasure } from './measurePatternHelpers';
 import { resolveCachedToadaStepsAndBlocks } from './rodaToadaTrackCache';
 import { drawVoiceRibbons } from './drawVoiceRibbons';
 import { drawVoicePastilles } from './drawVoicePastilles';
+import { resolveVoiceMeasureWindowMeta } from './voiceMultiMeasureHelpers';
 
 export const drawToadaTrack = (
   ctx: CanvasRenderingContext2D,
@@ -33,10 +35,9 @@ export const drawToadaTrack = (
   themeBorder: string,
   themeText: string,
   beatResolutions?: readonly number[],
-  opts?: { skipLabel?: boolean; skipCurrentRing?: boolean }
+  opts?: { skipLabel?: boolean; skipCurrentRing?: boolean; voiceColors?: VoiceThemeColors }
 ): void => {
   ctx.save();
-  ctx.globalAlpha = 1.0;
   ctx.globalCompositeOperation = 'source-over';
   let puxTrackObj = currentRawTracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
   let coroTrackObj = currentRawTracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
@@ -49,9 +50,15 @@ export const drawToadaTrack = (
     else puxPattern = activePattern;
   } else if (!isToada) {
     if (currentInst.id === 'coro') {
-      coroPattern = activePattern; coroTrackObj = track; puxTrackObj = undefined; puxPattern = null;
+      coroPattern = activePattern;
+      coroTrackObj = track;
+      puxTrackObj = undefined;
+      puxPattern = null;
     } else {
-      puxPattern = activePattern; puxTrackObj = track; coroTrackObj = undefined; coroPattern = null;
+      puxPattern = activePattern;
+      puxTrackObj = track;
+      coroTrackObj = undefined;
+      coroPattern = null;
     }
   }
 
@@ -91,22 +98,89 @@ export const drawToadaTrack = (
   const stepsInFirstBeat = beatResolutions?.[0] || 4;
   const stepsInLastBeat = beatResolutions?.[beatResolutions.length - 1] || stepsInFirstBeat;
 
-  const { puxSteps, coroSteps, puxBlocks, coroBlocks } = resolveCachedToadaStepsAndBlocks({
-    trackId: track.id, effectiveStepCount, hasSeparateVoiceTracks,
-    puxPattern, coroPattern, nextPuxPattern, nextCoroPattern, prevPuxPattern, prevCoroPattern,
-    activePattern, currentInst, puxPlayingSteps, coroPlayingSteps, activePlayingSteps, soloPlayId,
-    currentStep, stepsInFirstBeat, stepsInLastBeat,
+  const puxMeta = resolveVoiceMeasureWindowMeta({
+    track: puxTrackObj,
+    currPattern: puxPattern,
+    nextPattern: nextPuxPattern,
+    prevPattern: prevPuxPattern,
+    measureIdx,
+    nextMeasureIdx,
+    prevMeasureIdx: prevMeasureIdx >= 0 ? prevMeasureIdx : null,
+    effectiveStepCount,
+    soloPlayId,
   });
-  drawVoiceRibbons(ctx, centerX, centerY, tRad, stepAngles, effectiveStepCount, puxBlocks, coroBlocks, dynamicScale);
+  const coroMeta = resolveVoiceMeasureWindowMeta({
+    track: coroTrackObj,
+    currPattern: coroPattern,
+    nextPattern: nextCoroPattern,
+    prevPattern: prevCoroPattern,
+    measureIdx,
+    nextMeasureIdx,
+    prevMeasureIdx: prevMeasureIdx >= 0 ? prevMeasureIdx : null,
+    effectiveStepCount,
+    soloPlayId,
+  });
+
+  const { puxSteps, coroSteps, puxBlocks, coroBlocks } = resolveCachedToadaStepsAndBlocks({
+    trackId: track.id,
+    effectiveStepCount,
+    hasSeparateVoiceTracks,
+    puxPattern,
+    coroPattern,
+    nextPuxPattern,
+    nextCoroPattern,
+    prevPuxPattern,
+    prevCoroPattern,
+    activePattern,
+    currentInst,
+    puxPlayingSteps,
+    coroPlayingSteps,
+    activePlayingSteps,
+    soloPlayId,
+    currentStep,
+    stepsInFirstBeat,
+    stepsInLastBeat,
+    puxStepOffset: puxMeta.stepOffset,
+    coroStepOffset: coroMeta.stepOffset,
+    nextPuxIsBlockStart: puxMeta.nextIsBlockStart,
+    nextCoroIsBlockStart: coroMeta.nextIsBlockStart,
+    prevPuxIsBlockEnd: puxMeta.prevIsBlockEnd,
+    prevCoroIsBlockEnd: coroMeta.prevIsBlockEnd,
+  });
+  drawVoiceRibbons(
+    ctx,
+    centerX,
+    centerY,
+    tRad,
+    stepAngles,
+    effectiveStepCount,
+    puxBlocks,
+    coroBlocks,
+    dynamicScale,
+    opts?.voiceColors
+  );
 
   const isPauseMeasure = !puxPattern && !coroPattern;
   const trackLabel = isPauseMeasure ? 'Baque' : (track.customName || currentInst.name || (isToada ? 'Toada' : 'Voix'));
   drawVoicePastilles(
-    ctx, centerX, centerY, tRad, stepAngles, effectiveStepCount, currentStep,
-    puxSteps, coroSteps, dynamicScale, isEco, themeWood, themeBorder, themeText, trackLabel, opts
+    ctx,
+    centerX,
+    centerY,
+    tRad,
+    stepAngles,
+    effectiveStepCount,
+    currentStep,
+    puxSteps,
+    coroSteps,
+    dynamicScale,
+    isEco,
+    themeWood,
+    themeBorder,
+    themeText,
+    trackLabel,
+    opts
   );
 
   ctx.setLineDash([]);
-  ctx.globalAlpha = 1.0;
   ctx.restore();
 };

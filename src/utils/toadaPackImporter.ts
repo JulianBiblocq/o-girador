@@ -72,7 +72,7 @@ export async function importToadaPackIntoSequencer(
 
   for (let i = 0; i < pack.patterns.length; i++) {
     const p = pack.patterns[i];
-    const role: 'puxador' | 'coro' = p.role === 'coro' ? 'coro' : 'puxador';
+    const role: 'puxador' | 'coro' = String(p.role || '').trim().toLowerCase() === 'coro' ? 'coro' : 'puxador';
     const matchedExisting = reimportMatches.get(i);
     let numId: number;
     if (matchedExisting) {

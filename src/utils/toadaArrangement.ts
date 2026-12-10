@@ -42,8 +42,12 @@ export function buildToadaConductorSlots(
   patIdMap: Map<string, number>
 ): ToadaConductorSlot[] {
   return rawSlots.map((s) => {
-    const pPat = rawPatterns.find((x: any) => x.id === s.puxadorPatternId);
-    const cPat = rawPatterns.find((x: any) => x.id === s.coroPatternId);
+    const pPat = rawPatterns.find(
+      (x: any) => s.puxadorPatternId !== undefined && s.puxadorPatternId !== null && String(x.id) === String(s.puxadorPatternId)
+    );
+    const cPat = rawPatterns.find(
+      (x: any) => s.coroPatternId !== undefined && s.coroPatternId !== null && String(x.id) === String(s.coroPatternId)
+    );
     const explicitAdv = Number(s.advanceMeasures || 0);
     const patMeasures = Math.max(pPat?.measuresCount || 0, cPat?.measuresCount || 0);
     const measuresCount = Math.max(
@@ -52,8 +56,12 @@ export function buildToadaConductorSlots(
     );
     const isSilenceSlot = Boolean(s.isSilenceSlot) || (!s.puxadorPatternId && !s.coroPatternId);
     return {
-      puxadorPatternId: s.puxadorPatternId ? patIdMap.get(s.puxadorPatternId) : undefined,
-      coroPatternId: s.coroPatternId ? patIdMap.get(s.coroPatternId) : undefined,
+      puxadorPatternId: s.puxadorPatternId !== undefined && s.puxadorPatternId !== null
+        ? (patIdMap.get(s.puxadorPatternId) ?? patIdMap.get(String(s.puxadorPatternId)))
+        : undefined,
+      coroPatternId: s.coroPatternId !== undefined && s.coroPatternId !== null
+        ? (patIdMap.get(s.coroPatternId) ?? patIdMap.get(String(s.coroPatternId)))
+        : undefined,
       measuresCount,
       advanceMeasures: measuresCount,
       isSilenceSlot,

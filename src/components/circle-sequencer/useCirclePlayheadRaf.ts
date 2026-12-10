@@ -65,7 +65,7 @@ export function useCirclePlayheadRaf(
       hitDomRefs, hitDomCache: createRodaHitDomCache(), hitBounceState: createRodaHitBounceState(),
       frozenStickAngleRef, rotorCache: { lastTransform: '', lastBroomVisible: false } as RodaRotorCache,
       stepsState, haloState: createMetronomeHaloState(), karaokeCache: createKaraokeLayerCache(),
-      isBgCached: false, lastBgSig: '', lastVisSig: '',
+      isBgCached: false, lastBgSig: '', lastVisSig: '', preRollTargetMeasureIdx: null,
       stateRef, livePlaybackRef, pendingTargetMeasureRef, themeRef,
       getLiveActivePatternId, activeVariationsRef, clearStepCaches, scheduleIdleRedraw: () => {},
     };

@@ -1,6 +1,7 @@
-
-import { VoiceStepData } from './voiceStepExtraction';
+import { VoiceThemeColors } from './circleSequencerTypes';
 import { drawSingleVoicePastille } from './drawSingleVoicePastille';
+import { resolveVoiceThemeColors } from './useThemeColors';
+import { VoiceStepData } from './voiceStepExtraction';
 
 export const drawVoicePastilles = (
   ctx: CanvasRenderingContext2D,
@@ -18,10 +19,10 @@ export const drawVoicePastilles = (
   themeBorder: string,
   themeText: string,
   trackLabel: string,
-  opts?: { skipLabel?: boolean; skipCurrentRing?: boolean }
+  opts?: { skipLabel?: boolean; skipCurrentRing?: boolean; voiceColors?: VoiceThemeColors }
 ): void => {
   ctx.setLineDash([]);
-  ctx.globalAlpha = 1.0;
+  const colors = resolveVoiceThemeColors(opts?.voiceColors);
   const voicePastilleRadius = 22 * dynamicScale;
 
   for (let i = 0; i < effectiveStepCount; i++) {
@@ -37,21 +38,28 @@ export const drawVoicePastilles = (
     if (!showPux && !showCoro) continue;
 
     if (!isEco && !opts?.skipCurrentRing && i === currentStep) {
+      const isAnac = Boolean(pStep.isAnacrusis || cStep.isAnacrusis);
+      const ringColor = isAnac
+        ? (pStep.isAnacrusis && !cStep.isAnacrusis
+            ? colors.voicePuxador
+            : cStep.isAnacrusis && !pStep.isAnacrusis
+              ? colors.voiceCoro
+              : themeWood)
+        : themeWood;
       ctx.beginPath();
       ctx.arc(x, y, voicePastilleRadius + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = (pStep.isAnacrusis || cStep.isAnacrusis) ? '#f59e0b' : themeWood;
-      ctx.lineWidth = (pStep.isAnacrusis || cStep.isAnacrusis) ? 3.0 : 2.5;
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = isAnac ? 3.0 : 2.5;
       ctx.stroke();
     }
 
-    drawSingleVoicePastille(ctx, x, y, voicePastilleRadius, pStep, cStep, dynamicScale, themeBorder);
+    drawSingleVoicePastille(ctx, x, y, voicePastilleRadius, pStep, cStep, dynamicScale, themeBorder, colors);
   }
 
   if (!isEco && !opts?.skipLabel) {
     const x0 = centerX + Math.cos(stepAngles[0]) * tRad;
     const y0 = centerY + Math.sin(stepAngles[0]) * tRad;
     ctx.save();
-    ctx.globalAlpha = 1.0;
     ctx.fillStyle = themeText;
     ctx.font = 'bold 10px serif';
     ctx.textAlign = 'left';

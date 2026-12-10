@@ -11,6 +11,7 @@ import { TrackGroup } from '../../types';
 import { angleToNormalizedRodaRatio, getStepAngularSpan, normalizeTimeSig } from '../../utils/rodaTimeSigGeometry';
 import { areStepValuesEqual, resolveSlaveStepOpacity, SlaveFocusContext } from '../../utils/slaveStepOpacityResolver';
 import { getTrackRadius } from './circleGeometry';
+import { VoiceThemeColors } from './circleSequencerTypes';
 import { drawRasSubStep } from './drawRasSubStep';
 import { drawSplitStepPastille } from './drawSplitStepPastille';
 import { paintRodaBroomFadeCanvas } from './paintRodaBroomFadeCanvas';
@@ -28,6 +29,7 @@ export function paintRodaHitBounceCanvas(params: {
   hitCanvas: HTMLCanvasElement | null; targetPx: number; scaleFactor: number; state: RodaHitBounceState;
   visibleTracks: TrackGroup[]; rawTracks: TrackGroup[];
   isCurrentlyPlaying: boolean; isPlayheadActive: boolean; isPreRollNow: boolean;
+  preRollVoiceRatio?: number; usePreRollVirtualPrev?: boolean;
   disableAnimations: boolean; disableSmoothBroomFade?: boolean; isEco?: boolean;
   playheadRatio: number; rodaSweepMode: 'sweep6h' | 'fullMeasure';
   measureIdx: number; nextMeasureIdx: number; prevMeasureIdx: number | null;
@@ -35,9 +37,10 @@ export function paintRodaHitBounceCanvas(params: {
   currTimeSig: string; nextTimeSig: string; prevTimeSig: string;
   soloId: number | null; dynamicScale: number; isLeftHanded: boolean;
   themeWood: string; themeBorder: string;
+  voiceColors?: VoiceThemeColors;
   activeVariationsRef?: React.MutableRefObject<{ [trackId: number]: any }>;
 }): void {
-  const { hitCanvas, targetPx, scaleFactor: sf, state, visibleTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, isPreRollNow, disableAnimations, disableSmoothBroomFade = disableAnimations, isEco = false, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, currTimeSig, nextTimeSig, prevTimeSig, soloId, dynamicScale, isLeftHanded, themeWood, themeBorder, activeVariationsRef } = params;
+  const { hitCanvas, targetPx, scaleFactor: sf, state, visibleTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, isPreRollNow, preRollVoiceRatio = -1, usePreRollVirtualPrev = false, disableAnimations, disableSmoothBroomFade = disableAnimations, isEco = false, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, currTimeSig, nextTimeSig, prevTimeSig, soloId, dynamicScale, isLeftHanded, themeWood, themeBorder, voiceColors, activeVariationsRef } = params;
   if (!hitCanvas) return;
 
   if (hitCanvas.width !== targetPx || hitCanvas.height !== targetPx) {
@@ -48,7 +51,8 @@ export function paintRodaHitBounceCanvas(params: {
   if (!ctx) return;
 
   clearPreviousHitDirtyRects(ctx, targetPx, state);
-  if (disableAnimations || !isCurrentlyPlaying || !isPlayheadActive || isPreRollNow || playheadRatio < 0) return;
+  const canBouncePreRollVoice = Boolean(isPreRollNow && isCurrentlyPlaying && !disableAnimations && preRollVoiceRatio >= 0);
+  if (disableAnimations || !isCurrentlyPlaying || (!canBouncePreRollVoice && (!isPlayheadActive || isPreRollNow || playheadRatio < 0))) return;
 
   const rodaTracks = visibleTracks.filter(isRodaDrawableTrack), totalRings = rodaTracks.length;
   if (totalRings === 0) return;
@@ -70,13 +74,15 @@ export function paintRodaHitBounceCanvas(params: {
   ctx.setTransform(sf, 0, 0, sf, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
 
-  paintRodaBroomFadeCanvas({
-    ctx, state, scaleFactor: sf, rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive,
-    disableSmoothBroomFade: Boolean(disableSmoothBroomFade || disableAnimations), playheadRatio, rodaSweepMode,
-    measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP,
-    currTimeSig, soloId, dynamicScale, isEco, isLeftHanded, themeWood, themeBorder, focusCtx,
-    currMap, nextMap, prevMap, measureTimeSigs: st.measureTimeSigs, defaultTimeSig: st.timeSig,
-  });
+  if (!canBouncePreRollVoice) {
+    paintRodaBroomFadeCanvas({
+      ctx, state, scaleFactor: sf, rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive,
+      disableSmoothBroomFade: Boolean(disableSmoothBroomFade || disableAnimations), playheadRatio, rodaSweepMode,
+      measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP,
+      currTimeSig, soloId, dynamicScale, isEco, isLeftHanded, themeWood, themeBorder, voiceColors, focusCtx,
+      currMap, nextMap, prevMap, measureTimeSigs: st.measureTimeSigs, defaultTimeSig: st.timeSig, usePreRollVirtualPrev,
+    });
+  }
 
   for (let i = 0; i < totalRings; i++) {
     const track = rodaTracks[i], inst = instrumentsConfig[track.instrumentIdx];
@@ -84,9 +90,10 @@ export function paintRodaHitBounceCanvas(params: {
     const tRad = getTrackRadius(i, totalRings);
 
     if (isToadaBus(track) || inst.type === 'voice') {
-      paintRodaVoiceTrackBounce({ ctx, state, scaleFactor: sf, track, inst, rawTracks, tRad, r, measureIdx, nextMeasureIdx, prevMeasureIdx, currTimeSig, soloId, dynamicScale, themeWood, themeBorder, currMap });
+      paintRodaVoiceTrackBounce({ ctx, state, scaleFactor: sf, track, inst, rawTracks, tRad, r: canBouncePreRollVoice ? preRollVoiceRatio : r, measureIdx, nextMeasureIdx, prevMeasureIdx, hasNextMeasure, hasPrevMeasure, isPreRollNow: canBouncePreRollVoice, currTimeSig, soloId, dynamicScale, themeWood, themeBorder, voiceColors, currMap });
       continue;
     }
+    if (canBouncePreRollVoice) continue;
 
     const curr = resolveCachedTrackStepsForMeasure(0, track, rawTracks, measureIdx, soloId, currMap, st.measureTimeSigs, st.timeSig);
     const next = canSweepN ? resolveCachedTrackStepsForMeasure(1, track, rawTracks, nextMeasureIdx, soloId, nextMap, st.measureTimeSigs, st.timeSig) : curr;

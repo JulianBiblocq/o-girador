@@ -42,9 +42,17 @@ function processSteps(rawSteps: any[], count: number, roleSymbol: string, ignore
     const noteRaw = typeof s.note === 'string' ? s.note.trim() : '';
     const sylStr = typeof (s.syllable ?? s.lyricSyllable) === 'string' ? (s.syllable ?? s.lyricSyllable) : '';
     const sylRaw = sylStr.trim(), trailingSpace = sylStr.endsWith(' ') ? ' ' : '';
-    const isIsoHold = Boolean(s.isTie) || noteRaw === '───' || noteRaw === '-' || sylRaw === '───' ||
-      ((sylRaw === '-' || sylRaw === '_') && (!noteRaw || noteRaw === '───' || noteRaw === '-' || noteRaw === lastActivePitch));
-    const isMelisma = !isIsoHold && (Boolean(s.isMelisma) || sylRaw === '_') && Boolean(lastActivePitch);
+    const hasRealSyllable = Boolean(
+      sylRaw &&
+      sylRaw !== '0' &&
+      sylRaw !== '𝄽' &&
+      !/^[-─–—_~\s]+$/.test(sylRaw)
+    );
+    const isIsoHold = !hasRealSyllable && (
+      Boolean(s.isTie) || noteRaw === '───' || noteRaw === '-' || sylRaw === '───' ||
+      ((sylRaw === '-' || sylRaw === '_') && (!noteRaw || noteRaw === '───' || noteRaw === '-' || noteRaw === lastActivePitch))
+    );
+    const isMelisma = !hasRealSyllable && !isIsoHold && (Boolean(s.isMelisma) || sylRaw === '_') && Boolean(lastActivePitch);
 
     if (isIsoHold) {
       if (!lastActivePitch && (!noteRaw || noteRaw === '───' || noteRaw === '-' || noteRaw === '0')) { finalizeHold(); continue; }

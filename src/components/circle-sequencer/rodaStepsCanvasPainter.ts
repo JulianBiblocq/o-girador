@@ -11,6 +11,7 @@ import { TrackGroup } from '../../types';
 import { normalizeTimeSig } from '../../utils/rodaTimeSigGeometry';
 import { SlaveFocusContext } from '../../utils/slaveStepOpacityResolver';
 import { getTrackRadius } from './circleGeometry';
+import { VoiceThemeColors } from './circleSequencerTypes';
 import { paintPercussionTrackBroomLayer } from './rodaPercussionBroomPainter';
 import { computeQuantizedSweepKey, computeRodaDisplayedStepsHash } from './rodaStepsStateHash';
 import { resolveToadaSweepBundle } from './rodaToadaSweepMath';
@@ -36,7 +37,7 @@ export function invalidateRodaStepsCanvasState(state: RodaStepsCanvasState): voi
 export function syncRodaStepsCanvas(params: {
   ctx: CanvasRenderingContext2D; canvasPx: number; scaleFactor: number; state: RodaStepsCanvasState;
   visibleTracks: TrackGroup[]; rawTracks: TrackGroup[]; visSig: string;
-  isCurrentlyPlaying?: boolean; isPlayheadActive: boolean; disableSmoothBroomFade?: boolean;
+  isCurrentlyPlaying?: boolean; isPlayheadActive: boolean; isPreRollNow?: boolean; usePreRollVirtualPrev?: boolean; disableSmoothBroomFade?: boolean;
   playheadRatio: number; rodaSweepMode: 'sweep6h' | 'fullMeasure';
   measureIdx: number; nextMeasureIdx: number; prevMeasureIdx: number | null;
   hasPrevMeasure: boolean; hasNextMeasure: boolean;
@@ -44,12 +45,13 @@ export function syncRodaStepsCanvas(params: {
   soloId: number | null; soloVarId: string | null; dynamicScale: number;
   isEco: boolean; isDark: boolean; isLeftHanded: boolean;
   themeWood: string; themeBorder: string; themeText: string;
+  voiceColors?: VoiceThemeColors;
   activeVariationsRef?: React.MutableRefObject<{ [trackId: number]: any }>;
 }): boolean {
-  const { ctx, canvasPx: px, scaleFactor: sf, state, visibleTracks, rawTracks, visSig, isPlayheadActive, isCurrentlyPlaying = isPlayheadActive, disableSmoothBroomFade = false, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, currTimeSig, nextTimeSig, prevTimeSig, soloId, soloVarId, dynamicScale, isEco, isDark, isLeftHanded, themeWood, themeBorder, activeVariationsRef } = params;
+  const { ctx, canvasPx: px, scaleFactor: sf, state, visibleTracks, rawTracks, visSig, isPlayheadActive, isCurrentlyPlaying = isPlayheadActive, isPreRollNow = false, usePreRollVirtualPrev = false, disableSmoothBroomFade = false, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, currTimeSig, nextTimeSig, prevTimeSig, soloId, soloVarId, dynamicScale, isEco, isDark, isLeftHanded, themeWood, themeBorder, voiceColors, activeVariationsRef } = params;
 
   const st = useSequencerStore.getState();
-  const baseSig = `${px}|${st.tracksVersion}|${visSig}|${isEco ? 1 : 0}|${isDark ? 1 : 0}|${isLeftHanded ? 1 : 0}|${soloId ?? ''}|${soloVarId ?? ''}|${rodaSweepMode}|${isCurrentlyPlaying ? 1 : 0}:${disableSmoothBroomFade ? 1 : 0}|${st.isFocusActive ? 1 : 0}:${st.focusTrackId ?? ''}:${st.referenceTrackId ?? ''}:${st.activeAoVivoTrackId ?? ''}:${st.editingTrackId ?? ''}:${st.mobileViewMode}|${dynamicScale.toFixed(3)}`;
+  const baseSig = `${px}|${st.tracksVersion}|${visSig}|${isEco ? 1 : 0}|${isDark ? 1 : 0}|${isLeftHanded ? 1 : 0}|${soloId ?? ''}|${soloVarId ?? ''}|${rodaSweepMode}|${isCurrentlyPlaying ? 1 : 0}:${isPreRollNow ? 1 : 0}:${usePreRollVirtualPrev ? 1 : 0}:${disableSmoothBroomFade ? 1 : 0}|${st.isFocusActive ? 1 : 0}:${st.focusTrackId ?? ''}:${st.referenceTrackId ?? ''}:${st.activeAoVivoTrackId ?? ''}:${st.editingTrackId ?? ''}:${st.mobileViewMode}|${dynamicScale.toFixed(3)}`;
   const rodaTracks = visibleTracks.filter(isRodaDrawableTrack), totalRings = rodaTracks.length;
   const snaps = getLiveVariationRodaSnapshots(nextMeasureIdx);
   const currMap = snaps.currentStepsByTrackId || activeVariationsRef?.current;
@@ -58,8 +60,9 @@ export function syncRodaStepsCanvas(params: {
   const cSig = normalizeTimeSig(currTimeSig);
   const canSweepN = Boolean(isPlayheadActive && rodaSweepMode !== 'fullMeasure' && hasNextMeasure && cSig === normalizeTimeSig(nextTimeSig));
   const canSweepP = Boolean(isPlayheadActive && rodaSweepMode !== 'fullMeasure' && hasPrevMeasure && prevMeasureIdx !== null && cSig === normalizeTimeSig(prevTimeSig));
+  const canSweepPVocal = Boolean(canSweepP || (isPlayheadActive && !isPreRollNow && rodaSweepMode !== 'fullMeasure' && usePreRollVirtualPrev));
   const curEpoch = getXiloAtlasEpoch();
-  const quantKey = computeQuantizedSweepKey(baseSig, isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, canSweepN, canSweepP);
+  const quantKey = computeQuantizedSweepKey(baseSig, isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, canSweepN, canSweepPVocal);
   if (quantKey === state.lastQuantKey && curEpoch === state.lastAtlasEpoch && !currMap && !nextMap && !prevMap) return false;
 
   const focusCtx: SlaveFocusContext = {
@@ -70,6 +73,7 @@ export function syncRodaStepsCanvas(params: {
     rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode,
     measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig,
     soloId, dynamicScale, isLeftHanded, currMap, nextMap, prevMap, measureTimeSigs: st.measureTimeSigs, defaultTimeSig: st.timeSig, focusCtx,
+    isPreRollNow, usePreRollVirtualPrev,
   });
   state.lastQuantKey = quantKey;
   if (baseSig === state.lastBaseSig && stepHash === state.lastStepHash && curEpoch === state.lastAtlasEpoch) return false;
@@ -82,8 +86,8 @@ export function syncRodaStepsCanvas(params: {
       if (!inst) continue;
       const tRad = getTrackRadius(i, totalRings), trkAlpha = soloId == null && getEffectiveMuteState(rawTracks, track.id) ? 0.26 : 1.0;
       if (isToadaBus(track) || inst.type === 'voice') {
-        const bundle = resolveToadaSweepBundle({ track, inst, rawTracks, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, currMap, nextMap, prevMap });
-        paintToadaBroomLayer({ ctx, targetLayer: 'steps', bundle, tRad, trkAlpha, dynamicScale, themeBorder, isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, canSweepN, canSweepP, disableSmoothBroomFade });
+        const bundle = resolveToadaSweepBundle({ track, inst, rawTracks, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP: canSweepPVocal, currTimeSig, soloId, currMap, nextMap, prevMap, isPlayheadActive, isPreRollNow, usePreRollVirtualPrev });
+        paintToadaBroomLayer({ ctx, targetLayer: 'steps', bundle, tRad, trkAlpha, dynamicScale, themeBorder, voiceColors, isCurrentlyPlaying, isPlayheadActive, playheadRatio, rodaSweepMode, canSweepN, canSweepP: canSweepPVocal, disableSmoothBroomFade });
       } else {
         paintPercussionTrackBroomLayer({
           ctx, targetLayer: 'steps', track, inst, rawTracks, totalRings, tRad, trkAlpha,

@@ -47,6 +47,7 @@ export function buildVoiceBlocks(
       step0.active &&
       stepLast.active &&
       step0.isProlongation &&
+      Boolean(step0.isAnacrusis) === Boolean(stepLast.isAnacrusis) &&
       isVoiceHoldSyllable(step0.syl) &&
       (step0.note !== '' && stepLast.note !== '' ? step0.note === stepLast.note : true)
     ) {

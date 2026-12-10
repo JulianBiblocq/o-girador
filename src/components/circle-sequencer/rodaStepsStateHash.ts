@@ -62,8 +62,10 @@ export function computeRodaDisplayedStepsHash(params: {
   prevMap: Record<number, any> | null | undefined;
   measureTimeSigs: Record<number, string> | undefined; defaultTimeSig: string | undefined;
   focusCtx: SlaveFocusContext;
+  isPreRollNow?: boolean;
+  usePreRollVirtualPrev?: boolean;
 }): number {
-  const { rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, dynamicScale, isLeftHanded, currMap, nextMap, prevMap, measureTimeSigs, defaultTimeSig, focusCtx } = params;
+  const { rodaTracks, rawTracks, isCurrentlyPlaying, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, dynamicScale, isLeftHanded, currMap, nextMap, prevMap, measureTimeSigs, defaultTimeSig, focusCtx, isPreRollNow = false, usePreRollVirtualPrev = false } = params;
   const totalRings = rodaTracks.length, liveSmooth = isCurrentlyPlaying && !disableSmoothBroomFade;
   const hasVarCtx = Boolean(isPlayheadActive || currMap || soloId !== null);
   let h = 2166136261;
@@ -76,7 +78,8 @@ export function computeRodaDisplayedStepsHash(params: {
     h = fnvMixInt(fnvMixInt(h, track.id), muted ? 1 : 0);
 
     if (isToadaBus(track) || inst.type === 'voice') {
-      h = mixToadaTrackSweepHash({ h, track, inst, rawTracks, liveSmooth, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP, currTimeSig, soloId, currMap, nextMap, prevMap });
+      const canSweepPVocal = Boolean(canSweepP || (isPlayheadActive && !isPreRollNow && rodaSweepMode !== 'fullMeasure' && usePreRollVirtualPrev));
+      h = mixToadaTrackSweepHash({ h, track, inst, rawTracks, liveSmooth, isPlayheadActive, disableSmoothBroomFade, playheadRatio, rodaSweepMode, measureIdx, nextMeasureIdx, prevMeasureIdx, hasPrevMeasure, hasNextMeasure, canSweepN, canSweepP: canSweepPVocal, currTimeSig, soloId, currMap, nextMap, prevMap, isPreRollNow, usePreRollVirtualPrev });
       continue;
     }
 
