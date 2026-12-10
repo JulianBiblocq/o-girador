@@ -6,6 +6,8 @@ import { SettingsPrensaMetadata } from './SettingsPrensaMetadata';
 import { SettingsPrensaPreview } from './SettingsPrensaPreview';
 import { usePrensaGenerator } from './usePrensaGenerator';
 import { RodaSheetContainer } from '../tablature/roda-sheet/RodaSheetContainer';
+import { ScoreSheetContainer } from '../tablature/score-sheet/ScoreSheetContainer';
+import { tScoreSheet } from '../../i18n/scoreSheetTranslations';
 
 interface SettingsPrensaTabProps {
   lang: string;
@@ -24,7 +26,7 @@ export const SettingsPrensaTab: React.FC<SettingsPrensaTabProps> = ({
   onLetrasChange = () => {},
   measureBpms,
 }) => {
-  const [activePrensaMode, setActivePrensaMode] = useState<'linear' | 'roda-sheet'>('linear');
+  const [activePrensaMode, setActivePrensaMode] = useState<'linear' | 'roda-sheet' | 'score-sheet'>('linear');
   const [bodyFontSize, setBodyFontSize] = useState<number>(13);
   const [containerWidthPx, setContainerWidthPx] = useState<number>(786);
   const {
@@ -35,7 +37,7 @@ export const SettingsPrensaTab: React.FC<SettingsPrensaTabProps> = ({
 
   return (
     <div className="flex flex-col gap-6 text-left">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           type="button"
           data-testid="prensa-mode-linear-btn"
@@ -60,9 +62,25 @@ export const SettingsPrensaTab: React.FC<SettingsPrensaTabProps> = ({
         >
           {isFr ? '[ Planche de Mini-Rodas (8 à 12 / page A4) ]' : '[ Prancha de Mini-Rodas (8 a 12 / página A4) ]'}
         </button>
+        <button
+          type="button"
+          data-testid="prensa-mode-score-sheet-btn"
+          onClick={() => setActivePrensaMode('score-sheet')}
+          className={`py-2.5 px-4 border-2 font-cactus font-bold text-xs md:text-sm uppercase tracking-wider cursor-pointer transition-colors ${
+            activePrensaMode === 'score-sheet'
+              ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-[var(--cordel-border-strong)] shadow-[3px_3px_0px_var(--cordel-shadow-color)]'
+              : 'bg-[var(--cordel-surface)] text-[var(--cordel-text)] border-[var(--cordel-border)] hover:bg-[var(--cordel-surface-elevated)]'
+          }`}
+        >
+          {tScoreSheet(isFr ? 'fr' : 'pt', 'tabPrensaLabel')}
+        </button>
       </div>
 
-      {activePrensaMode === 'roda-sheet' ? (
+      {activePrensaMode === 'score-sheet' ? (
+        <div className="border-2 border-[var(--cordel-border)] rounded-[3px_6px_4px_8px] p-4 bg-[var(--cordel-surface)] text-[var(--cordel-text)] shadow-[3px_3px_0px_var(--cordel-shadow-color)] min-h-[65vh] flex flex-col">
+          <ScoreSheetContainer lang={isFr ? 'fr' : 'pt'} />
+        </div>
+      ) : activePrensaMode === 'roda-sheet' ? (
         <div className="border-2 border-[var(--cordel-border)] rounded-[3px_6px_4px_8px] p-4 bg-[var(--cordel-surface)] text-[var(--cordel-text)] shadow-[3px_3px_0px_var(--cordel-shadow-color)] min-h-[65vh] flex flex-col">
           <RodaSheetContainer lang={isFr ? 'fr' : 'pt'} />
         </div>

@@ -6,6 +6,8 @@ import { ExportTrackSelectionList } from './export/ExportTrackSelectionList';
 import { ExportBaqueBounceButton } from './ExportBaqueBounceButton';
 import { ExportFullSongBounceButton } from './ExportFullSongBounceButton';
 import { RodaSheetContainer } from './tablature/roda-sheet/RodaSheetContainer';
+import { ScoreSheetContainer } from './tablature/score-sheet/ScoreSheetContainer';
+import { tScoreSheet } from '../i18n/scoreSheetTranslations';
 
 interface ExportMenuModalProps {
   onClose: () => void;
@@ -29,14 +31,14 @@ export const ExportMenuModal: React.FC<ExportMenuModalProps> = ({
   lang,
 }) => {
   const tracks = useSequencerStore((state) => state.tracks);
-  const [activeTab, setActiveTab] = useState<'linear' | 'roda-sheet'>('linear');
+  const [activeTab, setActiveTab] = useState<'linear' | 'roda-sheet' | 'score-sheet'>('linear');
   const isFr = lang === 'fr';
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--cordel-ink-dark)]/80 backdrop-blur-sm select-none p-2 sm:p-4">
       <div
         className={`bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-4 border-[var(--cordel-border)] shadow-[8px_8px_0_var(--cordel-border)] p-4 sm:p-6 w-full flex flex-col gap-4 transition-all ${
-          activeTab === 'roda-sheet' ? 'max-w-5xl max-h-[92dvh] h-[92dvh]' : 'max-w-md'
+          activeTab !== 'linear' ? 'max-w-5xl max-h-[92dvh] h-[92dvh]' : 'max-w-md'
         }`}
       >
         <div className="flex items-center justify-between border-b-2 border-[var(--cordel-border)] pb-2 shrink-0">
@@ -51,7 +53,7 @@ export const ExportMenuModal: React.FC<ExportMenuModalProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 shrink-0">
+        <div className="grid grid-cols-3 gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('linear')}
@@ -74,9 +76,23 @@ export const ExportMenuModal: React.FC<ExportMenuModalProps> = ({
           >
             {isFr ? 'Planche de Rodas (A4)' : 'Prancha de Rodas (A4)'}
           </button>
+          <button
+            type="button"
+            data-testid="export-tab-score-sheet-btn"
+            onClick={() => setActiveTab('score-sheet')}
+            className={`py-2 px-3 border-2 font-cactus font-bold text-xs sm:text-sm uppercase tracking-wider cursor-pointer transition-all ${
+              activeTab === 'score-sheet'
+                ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-ink-dark)]'
+                : 'bg-[var(--cordel-surface)] text-[var(--cordel-text)] border-[var(--cordel-border)]'
+            }`}
+          >
+            {tScoreSheet(isFr ? 'fr' : 'pt', 'tabModalLabel')}
+          </button>
         </div>
 
-        {activeTab === 'roda-sheet' ? (
+        {activeTab === 'score-sheet' ? (
+          <ScoreSheetContainer lang={isFr ? 'fr' : 'pt'} onClose={onClose} />
+        ) : activeTab === 'roda-sheet' ? (
           <RodaSheetContainer lang={isFr ? 'fr' : 'pt'} onClose={onClose} />
         ) : (
           <>
