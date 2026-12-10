@@ -1,11 +1,29 @@
+/**
+ * rodaKaraokeLayer.ts — Calque Letra central de la Roda (`z-[8]`), piloté directement
+ * par le curseur continu `VisualTimelineCursor` (`measureIdx`, `playheadRatio`, `isPreRollNow`, `isPlayheadActive`).
+ */
+import type { ThemeColors } from './circleSequencerTypes';
 import { drawCenterKaraoke } from './drawCenterKaraoke';
-import { resolveActiveVoiceState } from './resolveActiveVoiceState';
-import { frozenPlaybackState } from '../../hooks/audio-sync/frozenPlaybackState';
-import { LivePlaybackState } from './circleSequencerTypes';
+import { resolveActiveVoiceState, type VoiceCursorInput } from './resolveActiveVoiceState';
 
 export interface KaraokeLayerCache {
   lastRenderKey: string;
   wasVisible: boolean;
+}
+
+export interface LetraOverlayFrameInput {
+  karaokeCanvas: HTMLCanvasElement | null;
+  targetPx: number;
+  measureIdx: number;
+  playheadRatio: number;
+  preRollVoiceRatio: number;
+  isPreRollNow: boolean;
+  isPlayheadActive: boolean;
+  stateVal: any;
+  dynamicScale: number;
+  isHeavyDisabled: boolean;
+  theme?: Partial<ThemeColors>;
+  cache: KaraokeLayerCache;
 }
 
 export function createKaraokeLayerCache(): KaraokeLayerCache {
@@ -17,20 +35,25 @@ export function invalidateKaraokeLayerCache(cache: KaraokeLayerCache): void {
 }
 
 /**
- * Peint le médaillon central Karaoké sur son calque dédié (`z-[8]`, au-dessus de `CircleDrumstickOverlay` `z-[5]`)
- * UNIQUEMENT lorsque la syllabe/mesure/échelle change réellement (0 coût par trame le reste du temps).
+ * Peint le médaillon central Letra UNIQUEMENT lorsque la syllabe, la mesure, le rôle ou le thème change
+ * (`0` coût par trame le reste du temps).
  */
-export function syncKaraokeOverlayLayer(
-  karaokeCanvas: HTMLCanvasElement | null,
-  targetPx: number,
-  isCurrentlyPlaying: boolean,
-  localTicks: number,
-  live: LivePlaybackState,
-  stateVal: any,
-  dynamicScale: number,
-  isHeavyDisabled: boolean,
-  cache: KaraokeLayerCache
-): void {
+export function syncKaraokeOverlayLayer(input: LetraOverlayFrameInput): void {
+  const {
+    karaokeCanvas,
+    targetPx,
+    measureIdx,
+    playheadRatio,
+    preRollVoiceRatio,
+    isPreRollNow,
+    isPlayheadActive,
+    stateVal,
+    dynamicScale,
+    isHeavyDisabled,
+    theme,
+    cache,
+  } = input;
+
   if (!karaokeCanvas) return;
 
   if (!stateVal.isLetraActive) {
@@ -53,12 +76,16 @@ export function syncKaraokeOverlayLayer(
     cache.lastRenderKey = '';
   }
 
-  const karaokeLive = !isCurrentlyPlaying && frozenPlaybackState.active
-    ? { ...live, step: frozenPlaybackState.tick, measure: frozenPlaybackState.measure, maxTicks: localTicks, ratio: frozenPlaybackState.progress, isPreRoll: false }
-    : live;
+  const cursorInput: VoiceCursorInput = {
+    measureIdx,
+    playheadRatio,
+    preRollVoiceRatio,
+    isPreRollNow,
+    isPlayheadActive,
+  };
 
   const voiceState = resolveActiveVoiceState(
-    karaokeLive,
+    cursorInput,
     stateVal.rawTracks,
     stateVal.totalMeasures,
     stateVal.isLoopRegionActive,
@@ -69,7 +96,14 @@ export function syncKaraokeOverlayLayer(
     stateVal.measureTimeSigs
   );
 
-  const renderKey = `${targetPx}_${karaokeLive.measure}_${voiceState.activePattern?.id ?? 0}_${voiceState.activeRole}_${voiceState.currentStep}_${voiceState.isAnacrusis ? 1 : 0}_${dynamicScale.toFixed(2)}`;
+  const puxKey = voiceState.puxador
+    ? `${voiceState.puxador.pattern.id}:${voiceState.puxador.source}:${voiceState.puxador.globalStep}:${voiceState.puxador.isActiveNow ? 1 : 0}`
+    : '0';
+  const coroKey = voiceState.coro
+    ? `${voiceState.coro.pattern.id}:${voiceState.coro.source}:${voiceState.coro.globalStep}:${voiceState.coro.isActiveNow ? 1 : 0}`
+    : '0';
+  const themeKey = `${theme?.skinBg || ''}_${theme?.voicePuxador || ''}_${theme?.voiceCoro || ''}`;
+  const renderKey = `${targetPx}_${voiceState.measureIdx}_${voiceState.activeRole}_${puxKey}_${coroKey}_${dynamicScale.toFixed(2)}_${themeKey}`;
   if (renderKey === cache.lastRenderKey) return;
   cache.lastRenderKey = renderKey;
 
@@ -83,9 +117,23 @@ export function syncKaraokeOverlayLayer(
 
   kCtx.setTransform(scaleFactor, 0, 0, scaleFactor, 0, 0);
   drawCenterKaraoke(
-    kCtx, 600, 600, karaokeLive, stateVal.tracks, stateVal.rawTracks, stateVal.totalMeasures,
-    stateVal.isLoopRegionActive, stateVal.loopStartMeasure, stateVal.loopEndMeasure,
-    stateVal.soloPatternPlayId, dynamicScale, stateVal.timeSig, stateVal.measureTimeSigs, isHeavyDisabled, voiceState
+    kCtx,
+    600,
+    600,
+    cursorInput,
+    stateVal.tracks,
+    stateVal.rawTracks,
+    stateVal.totalMeasures,
+    stateVal.isLoopRegionActive,
+    stateVal.loopStartMeasure,
+    stateVal.loopEndMeasure,
+    stateVal.soloPatternPlayId,
+    dynamicScale,
+    stateVal.timeSig,
+    stateVal.measureTimeSigs,
+    isHeavyDisabled,
+    voiceState,
+    theme
   );
   kCtx.setTransform(1, 0, 0, 1, 0, 0);
 }

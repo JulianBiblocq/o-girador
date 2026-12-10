@@ -83,8 +83,8 @@ export function normalizeToadaTextV1ToV2(
 export function normalizeVocalStepsV1ToV2<T extends {
   active: boolean; note: string; midiNumber: number | null; syllable: string;
   isTie?: boolean; isMelisma?: boolean; syllableAttack?: boolean;
-}>(steps: T[] = [], grammarVersion = 1): T[] {
-  let lastPitch: string | null = null;
+}>(steps: T[] = [], grammarVersion = 1, initialLastPitch: string | null = null): T[] {
+  let lastPitch: string | null = initialLastPitch || null;
   return steps.map((s) => {
     const syl = normalizeElisionApostrophes(s.syllable || ''), trimmed = syl.trim();
     if (isExplicitRestToken(trimmed) || !s.active) {

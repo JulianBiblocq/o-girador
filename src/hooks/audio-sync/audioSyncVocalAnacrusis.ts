@@ -108,14 +108,20 @@ export function evaluateIncomingAnacrusis(p: VocalAnacrusisParams): void {
       if (ahead === 0) {
         targetPattern = nextPattern;
       } else {
-        const rawPat = track.patterns.find((pt) => pt.measureAssignments?.[targetM]) || null;
+        const overrideId = track.patternOverrides?.[targetM];
+        const rawPat = overrideId !== undefined
+          ? (overrideId !== null ? (track.patterns.find((pt) => pt.id === overrideId) || null) : null)
+          : (track.patterns.find((pt) => pt.measureAssignments?.[targetM]) || null);
         if (rawPat) {
+          const targetSig = measureTimeSigs[targetM] || '4/4';
           const phrase = resolveVocalPhraseInfo({
             pattern: rawPat,
             measureIdx: targetM,
-            beatsPerMeasure: getBeatsPerMeasure(measureTimeSigs[targetM] || '4/4'),
+            beatsPerMeasure: getBeatsPerMeasure(targetSig),
             isSolo: false,
             soloMeasureCounter: (p.soloPhraseMeasure ?? 0) + ahead + 1,
+            timeSig: targetSig,
+            patternOverrides: track.patternOverrides,
           });
           if (phrase.isBlockStart) targetPattern = rawPat;
         }

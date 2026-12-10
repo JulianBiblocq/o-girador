@@ -1,6 +1,12 @@
+/**
+ * audioSyncActivePatternEvaluator.ts — Évaluation d'un motif vocal actif :
+ * - Aligne la géométrie de phrase (`timeSig`, `patternOverrides`, `6/8`, `12/8`).
+ * - Délègue les pas actifs à `playActiveVoiceStep` et les pas libres (`+1T` / anacrouse `M-1`) à `evaluateFreeStepAnacrusis`.
+ */
 import * as Tone from 'tone';
 import { Track, Pattern, GlobalSwing } from '../../types';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
+import { resolveActiveBeatResolutions } from '../../utils/rodaTimeSigGeometry';
 import { resolveVocalPhraseInfo } from '../../utils/vocalPhraseBlock';
 import { matchVocalStepAtTick } from '../../utils/vocalTimingUtils';
 import { triggerVocalGrainAtStep0 } from './audioSyncVocalGrainTrigger';
@@ -16,6 +22,7 @@ export interface ActivePatternEvaluatorParams {
   track: Track;
   activePattern: Pattern;
   nextPattern: Pattern | null;
+  prevPattern?: Pattern | null;
   canPlay: boolean;
   isSolo: boolean;
   soloPatternPlayId: number | null;
@@ -40,19 +47,23 @@ export interface ActivePatternEvaluatorParams {
 
 export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): void {
   const {
-    track, activePattern, nextPattern, canPlay, isSolo, soloPatternPlayId,
+    track, activePattern, nextPattern, prevPattern, canPlay, isSolo, soloPatternPlayId,
     soloPatternVariationId, soloLoopCycle, soloPhraseMeasure,
     currentMeasureLocal, stepIdx, currentTicks, time, tracks,
     measureTimeSigs, globalSwing, isDocHidden, anticipatedMeasures,
-    activeSequencerVocals, trackInputs, channels, busChannels, masterVolumeNode
+    activeSequencerVocals, trackInputs, channels, busChannels, masterVolumeNode,
   } = p;
 
+  const localSig = measureTimeSigs[currentMeasureLocal] || '4/4';
+  const beatsInMeasure = getBeatsPerMeasure(localSig);
   const phrase = resolveVocalPhraseInfo({
     pattern: activePattern,
     measureIdx: currentMeasureLocal,
-    beatsPerMeasure: getBeatsPerMeasure(measureTimeSigs[currentMeasureLocal] || '4/4'),
+    beatsPerMeasure: beatsInMeasure,
     isSolo,
     soloMeasureCounter: soloPhraseMeasure,
+    timeSig: localSig,
+    patternOverrides: track.patternOverrides,
   });
   const currentKey = `${track.id}_m${phrase.blockStartMeasure}`;
 
@@ -78,7 +89,7 @@ export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): voi
     track, activePattern, currentKey, stepIdx, time, tracks,
     currentMeasureLocal, soloPatternPlayId, anticipatedMeasures,
     activeSequencerVocals, phrase, trackInputs, channels,
-    busChannels, masterVolumeNode
+    busChannels, masterVolumeNode,
   });
 
   let effectivePatternForSteps: Pattern = activePattern;
@@ -87,7 +98,7 @@ export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): voi
     if (isSpecificSoloVariationId(soloPatternVariationId)) {
       matchedVar = resolveTargetedSoloVariation(activePattern, tracks, soloPatternPlayId, soloPatternVariationId);
     } else if (soloPatternVariationId !== 'base' && soloLoopCycle === 0) {
-      matchedVar = activePattern.variations.find(v => v.playFirstTimeOnly);
+      matchedVar = activePattern.variations.find((v) => v.playFirstTimeOnly);
     }
     if (matchedVar) {
       const sculpt = getVariationSculptArrays(activePattern, matchedVar);
@@ -104,9 +115,10 @@ export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): voi
     }
   }
 
-  const beatsInMeasure = getBeatsPerMeasure(measureTimeSigs[currentMeasureLocal] || '4/4');
   const currentMeasureBpm = useSequencerStore.getState().measureBpms[currentMeasureLocal] || useSequencerStore.getState().bpm;
-  const vocalStepMatch = matchVocalStepAtTick(stepIdx, effectivePatternForSteps.beatResolutions, beatsInMeasure, currentTicks, currentMeasureBpm);
+  const vocalStepMatch = matchVocalStepAtTick(
+    stepIdx, effectivePatternForSteps.beatResolutions, beatsInMeasure, currentTicks, currentMeasureBpm
+  );
   if (vocalStepMatch === null) return;
 
   const localCell = vocalStepMatch.localCell;
@@ -125,15 +137,31 @@ export function evaluateActiveVocalPattern(p: ActivePatternEvaluatorParams): voi
       track, effectivePattern: effectivePatternForSteps, cellIdx, localCell,
       singleStepSec, phrase, time, tracks, soloPatternPlayId, globalSwing,
       currentMeasureBpm, currentVocalMode, hasVocalSample, isDocHidden,
-      busChannels, channels
+      busChannels, channels,
     });
   } else {
     const isPreRolling = useSequencerStore.getState().isPreRolling || currentMeasureLocal < 0;
+    const stepsInFirstBeat = resolveActiveBeatResolutions(localSig, effectivePatternForSteps)[0] || 4;
     evaluateFreeStepAnacrusis({
-      track, targetAnacrusisPat: nextPattern || null, cellIdx: localCell,
-      stepCount: phrase.cellsPerMeasure, singleStepSec, time, tracks,
-      globalSwing, currentMeasureBpm, currentVocalMode, isDocHidden,
-      isPreRolling, busChannels, channels
+      track,
+      targetAnacrusisPat: nextPattern || null,
+      nextIsBlockStart: Boolean(nextPattern),
+      prevTailPat: prevPattern || null,
+      prevIsBlockEnd: Boolean(prevPattern),
+      stepsInFirstBeat,
+      localCell,
+      cellIdx: localCell,
+      stepCount: phrase.cellsPerMeasure,
+      singleStepSec,
+      time,
+      tracks,
+      globalSwing,
+      currentMeasureBpm,
+      currentVocalMode,
+      isDocHidden,
+      isPreRolling,
+      busChannels,
+      channels,
     });
   }
 }

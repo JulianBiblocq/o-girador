@@ -22,13 +22,19 @@ export function isStepActive(s: any): boolean {
 }
 
 interface ConvertedSteps {
-  activeSteps: any[]; notes: string[]; lyrics: string[]; volumes: number[]; decays: number[];
+  activeSteps: any[]; notes: string[]; lyrics: string[]; volumes: number[]; decays: number[]; lastActivePitch: string;
 }
 
-function processSteps(rawSteps: any[], count: number, roleSymbol: string, ignoreMelodyPitch = false): ConvertedSteps {
+function processSteps(
+  rawSteps: any[],
+  count: number,
+  roleSymbol: string,
+  ignoreMelodyPitch = false,
+  initialLastPitch = ''
+): ConvertedSteps {
   const activeSteps: any[] = Array(count).fill(0), notes: string[] = Array(count).fill('');
   const lyrics: string[] = Array(count).fill(''), volumes: number[] = Array(count).fill(70), decays: number[] = Array(count).fill(10);
-  let lastActivePitch = '', attackHeadIdx = -1, spanSteps = 0;
+  let lastActivePitch = initialLastPitch, attackHeadIdx = -1, spanSteps = 0;
   const finalizeHold = () => {
     if (attackHeadIdx >= 0) {
       decays[attackHeadIdx] = Math.min(100, Math.max(10, spanSteps * 10));
@@ -77,7 +83,7 @@ function processSteps(rawSteps: any[], count: number, roleSymbol: string, ignore
     }
   }
   finalizeHold();
-  return { activeSteps, notes, lyrics, volumes, decays };
+  return { activeSteps, notes, lyrics, volumes, decays, lastActivePitch };
 }
 
 function fillMissingAttackLyrics(activeSteps: any[], lyrics: string[], assignedText?: string): void {
@@ -88,14 +94,20 @@ function fillMissingAttackLyrics(activeSteps: any[], lyrics: string[], assignedT
   for (let k = 0; k < attackIdxs.length; k++) {
     const idx = attackIdxs[k], curSyl = lyrics[idx];
     if (curSyl) {
-      let pos = full.toLowerCase().indexOf(curSyl.toLowerCase(), cursor);
-      if (pos < 0 && curSyl.includes("'")) pos = full.toLowerCase().indexOf(curSyl.replace(/'/g, ' ').toLowerCase(), cursor);
-      if (pos >= 0) cursor = pos + curSyl.length;
+      const curTrim = curSyl.trim();
+      let pos = full.toLowerCase().indexOf(curTrim.toLowerCase(), cursor);
+      if (pos < 0 && curTrim.includes("'")) pos = full.toLowerCase().indexOf(curTrim.replace(/'/g, ' ').toLowerCase(), cursor);
+      if (pos >= 0) cursor = pos + curTrim.length;
     } else if (k + 1 < attackIdxs.length && lyrics[attackIdxs[k + 1]]) {
-      const nextPos = full.toLowerCase().indexOf(lyrics[attackIdxs[k + 1]].toLowerCase(), cursor);
+      const nextTrim = lyrics[attackIdxs[k + 1]].trim();
+      const nextPos = full.toLowerCase().indexOf(nextTrim.toLowerCase(), cursor);
       if (nextPos > cursor) {
-        const gap = full.slice(cursor, nextPos).trim();
-        if (gap) { lyrics[idx] = gap; cursor = nextPos; }
+        const rawGap = full.slice(cursor, nextPos);
+        const gapTrim = rawGap.trim();
+        if (gapTrim) {
+          lyrics[idx] = /\s$/.test(rawGap) ? `${gapTrim} ` : gapTrim;
+          cursor = nextPos;
+        }
       }
     }
   }
@@ -117,10 +129,12 @@ export function convertToadaPattern(
   } else if (mainRaw.length > stepsCount) {
     tailRaw = mainRaw.slice(stepsCount, stepsCount + 4); mainRaw = mainRaw.slice(0, stepsCount);
   }
-  const normMain = normalizeVocalStepsV1ToV2([...mainRaw, ...tailRaw], gVer);
-  const fullMain = processSteps(normMain, stepsCount + 4, roleSymbol, ignoreMelodyPitch);
+  const normAnacrusis = normalizeVocalStepsV1ToV2(anacrusisRaw, gVer);
+  const pre = processSteps(normAnacrusis, 16, roleSymbol, ignoreMelodyPitch, '');
+  const seedPitchForMain = pre.lastActivePitch;
+  const normMain = normalizeVocalStepsV1ToV2([...mainRaw, ...tailRaw], gVer, seedPitchForMain || null);
+  const fullMain = processSteps(normMain, stepsCount + 4, roleSymbol, ignoreMelodyPitch, seedPitchForMain);
   fillMissingAttackLyrics(fullMain.activeSteps, fullMain.lyrics, p.assignedLyricsText);
-  const pre = processSteps(normalizeVocalStepsV1ToV2(anacrusisRaw, gVer), 16, roleSymbol, ignoreMelodyPitch);
   const hasTailBeat = Boolean(p.hasTailBeat || p.exitBeat === 1 || normMain.slice(stepsCount, stepsCount + 4).some(isStepActive));
   const variant = p.variants?.[p.activeVariantKey] || (Object.values(p.variants || {})[0] as any);
   const cantadorPatternId = p.id !== undefined && p.id !== null ? String(p.id) : undefined;

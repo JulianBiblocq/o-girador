@@ -1,19 +1,21 @@
+/**
+ * preRollSyllablesHelper.ts — Planification MIDI synthé de l'anacrouse pendant le précompte initial (`1 - 2 - 3 - 4`).
+ * Autorise `vocalMode === 'both'` et scanne les liaisons trans-12h via `vocalMidiChainResolver`.
+ */
 import * as Tone from 'tone';
 import { Track, Pattern } from '../../types';
 import { faderPositionToGain } from '../../utils/audioMath';
 import { pushVisualHitTrigger } from '../../audio/visualTickBuffer';
+import { noteToFrequency } from './vocalSampleHelpers';
 import {
-  isVoiceHoldNote,
-  isVoiceStepProlongation,
-  isVoiceMelismaStep,
-  resolveEffectiveVoicePitch,
-} from '../../utils/musicTheory';
-import { capVoiceNoteSteps } from '../../utils/voiceNoteDuration';
-import { noteToFrequency, getVoiceNoteStepsFromDecay } from './vocalSampleHelpers';
-import { scanVoiceLegatoChain } from './voiceLegatoChainScanner';
+  isVocalStepActiveValue,
+  resolveVocalMidiStepAction,
+  shouldTriggerVocalMidiSynth,
+} from './vocalMidiChainResolver';
 import { playNativeVoiceSynth } from '../../audio/nativeSynths';
 import { audioEngine } from './audioEngineNodes';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useAudioStore } from '../../stores/useAudioStore';
 
 export function schedulePreRollSyllables(
   track: Track,
@@ -22,55 +24,60 @@ export function schedulePreRollSyllables(
   runwayStepDurationSec: number,
   vocalVol: number,
   hasVocalSample: boolean,
-  channels: Record<string | number, Tone.Channel>
+  channels: Record<string | number, Tone.Channel>,
+  explicitVocalMode?: string
 ): void {
   if (!activePattern.preRollActiveSteps) return;
   const preRollTotal = activePattern.preRollActiveSteps.length || 16;
+  const currentVocalMode = explicitVocalMode ?? useAudioStore.getState().vocalMode;
+  const isPitchIgnored = Boolean(
+    activePattern.ignoreMelodyPitch || useSequencerStore.getState().metadata?.ignoreMelodyPitch
+  );
+  const allowSynth = shouldTriggerVocalMidiSynth(currentVocalMode, hasVocalSample, isPitchIgnored);
 
-  for (let s = 0; s < 16; s++) {
+  for (let s = 0; s < preRollTotal; s++) {
     const preRollState = activePattern.preRollActiveSteps[s];
-    const isPreActive = preRollState !== undefined && preRollState !== null && preRollState !== 0 && preRollState !== '0';
-    if (!isPreActive) continue;
+    if (!isVocalStepActiveValue(preRollState)) continue;
 
     const stepTime = runwayStartTime + s * runwayStepDurationSec;
     if (!useSequencerStore.getState().isPreRolling) {
-      const stateCode = typeof preRollState === 'number' ? preRollState : (typeof preRollState === 'string' ? (preRollState.charCodeAt(0) || 1) : 1);
+      const stateCode = typeof preRollState === 'number'
+        ? preRollState
+        : (typeof preRollState === 'string' ? (preRollState.charCodeAt(0) || 1) : 1);
       pushVisualHitTrigger(track.id, s, stateCode, stepTime);
     }
 
-    const isPitchIgnored = Boolean(activePattern.ignoreMelodyPitch || useSequencerStore.getState().metadata?.ignoreMelodyPitch);
-    if (!isPitchIgnored && !hasVocalSample && vocalVol > 0) {
-      const preNote = activePattern.preRollNotes?.[s];
-      const noteVal = typeof preNote === 'string' ? preNote.trim() : '';
-      const preRollLyrics = activePattern.preRollLyrics || [];
-      const curSyl = preRollLyrics[s];
-      const prevActiveState = s > 0 ? activePattern.preRollActiveSteps?.[s - 1] : 0;
-      const prevIsActive = prevActiveState !== undefined && prevActiveState !== null && prevActiveState !== 0 && prevActiveState !== '0';
-      const prevEffectivePitch = s > 0
-        ? resolveEffectiveVoicePitch(activePattern.preRollNotes, activePattern.preRollActiveSteps, s - 1)
-        : '';
+    if (!allowSynth || vocalVol <= 0) continue;
 
-      const isProlongation = isVoiceStepProlongation(isPreActive, prevIsActive, noteVal, prevEffectivePitch, curSyl);
-      const isMelisma = Boolean(prevEffectivePitch) && isVoiceMelismaStep(isPreActive, s > 0 && prevIsActive, noteVal, prevEffectivePitch, curSyl);
-      if (!isProlongation && !isMelisma && noteVal && !isVoiceHoldNote(noteVal)) {
-        const { spanSteps, melismaGlides } = scanVoiceLegatoChain(
-          activePattern.preRollActiveSteps, activePattern.preRollNotes, preRollLyrics, s, preRollTotal, noteVal, runwayStepDurationSec
-        );
-        const decayVal = activePattern.preRollDecays?.[s] ?? 10;
-        const decayNum = Array.isArray(decayVal) ? (decayVal[0] ?? 10) : (typeof decayVal === 'number' ? decayVal : 10);
-        const numDecaySteps = getVoiceNoteStepsFromDecay(decayNum);
-        const effectiveSteps = capVoiceNoteSteps({ spanSteps, decaySteps: numDecaySteps, activeSteps: activePattern.preRollActiveSteps, startIdx: s + spanSteps, totalSteps: preRollTotal });
-        const durationSec = Math.max(0.05, effectiveSteps * runwayStepDurationSec * 0.95);
-        const trackVolLinear = faderPositionToGain(vocalVol);
-        const velocity = Math.max(0.2, Math.min(1.0, trackVolLinear));
+    const action = resolveVocalMidiStepAction({
+      pattern: activePattern,
+      zone: 'preRoll',
+      index: s,
+      singleStepSec: runwayStepDurationSec,
+      decayVal: activePattern.preRollDecays?.[s] ?? 10,
+    });
+    if (!action.shouldAttack) continue;
 
-        if (audioEngine) {
-          audioEngine.triggerVoiceAttackRelease(noteVal, durationSec, stepTime, velocity, track.id, melismaGlides);
-        } else {
-          const noteFreq = noteToFrequency(noteVal);
-          playNativeVoiceSynth(noteFreq, stepTime, durationSec, trackVolLinear, channels[track.id], melismaGlides);
-        }
-      }
+    const trackVolLinear = faderPositionToGain(vocalVol);
+    const velocity = Math.max(0.2, Math.min(1.0, trackVolLinear));
+    if (audioEngine) {
+      audioEngine.triggerVoiceAttackRelease(
+        action.attackNote,
+        action.durationSec,
+        stepTime,
+        velocity,
+        track.id,
+        action.melismaGlides
+      );
+    } else {
+      playNativeVoiceSynth(
+        noteToFrequency(action.attackNote),
+        stepTime,
+        action.durationSec,
+        trackVolLinear,
+        channels[track.id],
+        action.melismaGlides
+      );
     }
   }
 }

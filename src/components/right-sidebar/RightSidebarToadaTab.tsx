@@ -55,13 +55,13 @@ export const RightSidebarToadaTab: React.FC<RightSidebarToadaTabProps> = ({
           onBlur={(e) => {
             if (e.target.value !== letras) onLetrasChange(e.target.value);
           }}
-          className="xilo-textarea h-[120px] min-h-[80px] mb-3 shrink-0"
+          className="w-full h-[120px] min-h-[80px] mb-3 shrink-0 p-2 text-xs leading-5 rounded-sm resize-none outline-none border-2 bg-[var(--cordel-surface)] text-[var(--cordel-text)] placeholder:text-[var(--cordel-text-muted)] border-[var(--cordel-border)] focus:border-[var(--cordel-wood)] transition-colors"
         />
 
         {onExtractLyrics && (
           <button
             onClick={onExtractLyrics}
-            className="w-full py-1.5 bg-[#8b2a1a] text-[#f4ecd8] text-xs font-bold cordel-border-sm hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] transition-colors cursor-pointer mb-3 shrink-0 flex items-center justify-center gap-1.5"
+            className="w-full py-1.5 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] text-xs font-bold cordel-border-sm hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] transition-colors cursor-pointer mb-3 shrink-0 flex items-center justify-center gap-1.5"
             title={t('extractBtn')}
           >
             <span>{t('extractBtn')}</span>

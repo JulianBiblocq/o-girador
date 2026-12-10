@@ -143,6 +143,19 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
     isLeftHanded: Boolean(stCur.isLeftHanded), themeWood: theme.skinWood, themeBorder: theme.skinBorder, voiceColors: theme, activeVariationsRef: rt.activeVariationsRef,
   });
   syncRodaHitAndHaloDom({ haloGroupEl: rt.hitDomRefs.haloGroupRef.current, haloOuterEl: rt.hitDomRefs.haloOuterRef.current, haloInnerEl: rt.hitDomRefs.haloInnerRef.current, cache: rt.hitDomCache, haloState, isCurrentlyPlaying, disableAnimations, live, localTimeSig, playheadRatio });
-  syncKaraokeOverlayLayer(rt.karaokeCanvasRef.current, targetPx, isCurrentlyPlaying, localTicks, live, { ...stCur, tracks: activeVisibleTracks, rawTracks: liveRawTracks }, dynamicScale, isHeavyDisabled, karaokeCache);
+  syncKaraokeOverlayLayer({
+    karaokeCanvas: rt.karaokeCanvasRef.current,
+    targetPx,
+    measureIdx,
+    playheadRatio,
+    preRollVoiceRatio: preRollInfo.isLastPreRollBar ? preRollInfo.ratio : -1,
+    isPreRollNow,
+    isPlayheadActive,
+    stateVal: { ...stCur, tracks: activeVisibleTracks, rawTracks: liveRawTracks },
+    dynamicScale,
+    isHeavyDisabled,
+    theme,
+    cache: karaokeCache,
+  });
   if (!isCurrentlyPlaying && isMetronomeHaloAnimating(haloState)) rt.scheduleIdleRedraw();
 }

@@ -1,10 +1,14 @@
+/**
+ * audioSyncPreRollVocals.ts — Planification vocale (sample + guide synthé MIDI)
+ * pendant le précompte initial (`1 - 2 - 3 - 4`), alignée sur le vrai `cellsPerMeasure`.
+ */
 import * as Tone from 'tone';
-import { Track } from '../../types';
+import { Track, Pattern } from '../../types';
 import { instrumentsConfig } from '../../data';
 import { getEffectiveMuteState, getEffectiveVolume } from '../../stores/useSequencerStore';
 import { resolveImmediateBusId } from '../../audio/effectsChain';
 import { getBeatsPerMeasure } from '../../utils/measureHelpers';
-import { isPhraseBlockStart } from '../../utils/vocalPhraseBlock';
+import { getPatternStepsPerMeasure, isPhraseBlockStart } from '../../utils/vocalPhraseBlock';
 import { isVocalSamplePattern, isSamplePlaybackAllowed, getVocalBufferForPattern } from './vocalSampleHelpers';
 import { vocalEngineService } from '../../audio/vocalEngineService';
 import { schedulePreRollSyllables } from './preRollSyllablesHelper';
@@ -25,24 +29,37 @@ export interface PreRollVocalsParams {
   busChannels: Record<string | number, Tone.Channel>;
 }
 
+function resolveStartTrackPattern(track: Track, targetM: number, soloPatternPlayId: number | null): Pattern | null {
+  if (soloPatternPlayId !== null) {
+    return track.patterns.find((pat) => String(pat.id) === String(soloPatternPlayId)) || null;
+  }
+  const overrideId = track.patternOverrides?.[targetM];
+  if (overrideId !== undefined) {
+    return overrideId !== null ? (track.patterns.find((pat) => pat.id === overrideId) || null) : null;
+  }
+  return track.patterns.find((pat) => pat.measureAssignments[targetM]) || null;
+}
+
 export function schedulePreRollVocals(p: PreRollVocalsParams): void {
   const {
     startTracks, targetM, scheduledMusicStartTime, measureCycleDurationSec,
     targetBpm, soloPatternPlayId, measureTimeSigs, anticipatedMeasures,
-    activeSequencerVocals, trackInputs, channels, busChannels
+    activeSequencerVocals, trackInputs, channels, busChannels,
   } = p;
 
   const runwayStartTime = scheduledMusicStartTime - measureCycleDurationSec;
-  const runwayStepDurationSec = measureCycleDurationSec / 16;
+  const targetSig = measureTimeSigs[targetM] || '4/4';
+  const targetBeats = getBeatsPerMeasure(targetSig);
+  const currentVocalMode = useAudioStore.getState().vocalMode;
 
   for (let tIdx = 0; tIdx < startTracks.length; tIdx++) {
     const track = startTracks[tIdx];
     const inst = instrumentsConfig[track.instrumentIdx];
     if (!inst || inst.type !== 'voice') continue;
 
-    const activePattern = track.patterns.find(pat => pat.measureAssignments[targetM]);
+    const activePattern = resolveStartTrackPattern(track, targetM, soloPatternPlayId);
     if (!activePattern) continue;
-    if (!isPhraseBlockStart(activePattern, targetM, getBeatsPerMeasure(measureTimeSigs[targetM] || '4/4'), soloPatternPlayId !== null)) continue;
+    if (!isPhraseBlockStart(activePattern, targetM, targetBeats, soloPatternPlayId !== null, targetSig, track.patternOverrides)) continue;
 
     const isSolo = soloPatternPlayId !== null;
     const canPlay = isSolo
@@ -50,8 +67,14 @@ export function schedulePreRollVocals(p: PreRollVocalsParams): void {
       : !getEffectiveMuteState(startTracks, track.id);
     if (!canPlay) continue;
 
+    const cellsPerMeasure = Math.max(
+      1,
+      activePattern.preRollActiveSteps?.length || getPatternStepsPerMeasure(activePattern, targetBeats, targetSig)
+    );
+    const runwayStepDurationSec = measureCycleDurationSec / cellsPerMeasure;
+
     const vocalBuf = getVocalBufferForPattern(track.id, activePattern);
-    const allowSamplePlayback = isSamplePlaybackAllowed(useAudioStore.getState().vocalMode);
+    const allowSamplePlayback = isSamplePlaybackAllowed(currentVocalMode);
     const hasVocalSample = Boolean(vocalBuf && isVocalSamplePattern(activePattern) && allowSamplePlayback);
     const clip = activePattern.vocalClip;
     const isClipAnacrusis = clip?.startOffsetSec !== undefined
@@ -89,8 +112,14 @@ export function schedulePreRollVocals(p: PreRollVocalsParams): void {
     }
 
     schedulePreRollSyllables(
-      track, activePattern, runwayStartTime, runwayStepDurationSec,
-      vocalVol, hasVocalSample, channels
+      track,
+      activePattern,
+      runwayStartTime,
+      runwayStepDurationSec,
+      vocalVol,
+      hasVocalSample,
+      channels,
+      currentVocalMode
     );
   }
 }

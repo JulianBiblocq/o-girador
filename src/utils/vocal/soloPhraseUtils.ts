@@ -14,9 +14,10 @@ import {
 export function getSoloPhraseInfo(
   pattern: PhraseBlockPatternLike,
   soloMeasureCounter: number,
-  beatsPerMeasure: number
+  beatsPerMeasure: number,
+  timeSig?: string
 ): PhraseBlockInfo {
-  const spm = getPatternStepsPerMeasure(pattern, beatsPerMeasure);
+  const spm = getPatternStepsPerMeasure(pattern, beatsPerMeasure, timeSig);
   const span = getSpan(pattern, spm);
   const relIdx = ((soloMeasureCounter % span) + span) % span;
   return buildInfo(pattern, spm, span, relIdx, 0);

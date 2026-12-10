@@ -34,7 +34,7 @@ export class VoiceOverlapTracker {
   registerAndCheck(key: string, triggerTime: number, durationSec: number): boolean {
     const newEnd = triggerTime + durationSec;
     const prevEnd = this.ends.get(key);
-    const shouldPreRelease = prevEnd !== undefined && prevEnd > triggerTime + 0.005 && newEnd <= prevEnd;
+    const shouldPreRelease = prevEnd !== undefined && prevEnd > triggerTime + 0.008 && newEnd < prevEnd - 0.008;
     // On conserve la fin la plus tardive : c'est elle qui détermine si la voix précédente est encore active.
     this.ends.set(key, prevEnd !== undefined && prevEnd > newEnd ? prevEnd : newEnd);
     return shouldPreRelease;

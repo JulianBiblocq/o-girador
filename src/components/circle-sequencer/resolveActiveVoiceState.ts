@@ -1,19 +1,82 @@
-
+/**
+ * resolveActiveVoiceState.ts — Résolveur unifié Letra (Centre Roda, Panneau latéral & Tiroir mobile) :
+ * - Consomme l'horloge visuelle continue (`measureIdx`, `playheadRatio`, `isPreRollNow`, `isPlayheadActive`).
+ * - Combine `puxador` et `coro` en mode exclusif ou simultané (`both`).
+ */
 import type { TrackGroup, Pattern } from '../../types';
 import { instrumentsConfig } from '../../data';
-import { getBeatsPerMeasure } from '../../utils/measureHelpers';
-import { resolvePatternForMeasure, getDefaultStepsForMeasure, getPhysicalStepFromRatio } from './measurePatternHelpers';
+import { resolveActiveBeatResolutions } from '../../utils/rodaTimeSigGeometry';
+import { resolveSingleVoiceRole, type VoiceRoleResolvedState } from './voiceRoleStateResolver';
+
+export type { VoiceRoleResolvedState };
 
 export interface ActiveVoiceState {
   activePattern: Pattern | null | undefined;
-  activeRole: 'puxador' | 'coro' | 'baque' | 'none';
+  activeRole: 'puxador' | 'coro' | 'both' | 'baque' | 'none';
   isAnacrusis: boolean;
   currentStep: number;
+  localStep: number;
   totalSteps: number;
+  measureIdx: number;
+  puxador: VoiceRoleResolvedState | null;
+  coro: VoiceRoleResolvedState | null;
+}
+
+export interface VoiceCursorInput {
+  measureIdx?: number;
+  playheadRatio?: number;
+  isPreRollNow?: boolean;
+  isPlayheadActive?: boolean;
+  preRollVoiceRatio?: number;
+  step?: number;
+  measure?: number;
+  maxTicks?: number;
+  ratio?: number;
+  isPreRoll?: boolean;
+}
+
+function resolveTimeSigAt(
+  measureIdx: number,
+  timeSig?: string,
+  measureTimeSigs?: Record<number, string> | string[]
+): string {
+  const local = measureTimeSigs
+    ? (Array.isArray(measureTimeSigs) ? measureTimeSigs[measureIdx] : measureTimeSigs[measureIdx])
+    : undefined;
+  return local || timeSig || '4/4';
+}
+
+function findVoiceTracks(rawTracks: TrackGroup[]): { puxTrack?: TrackGroup; coroTrack?: TrackGroup } {
+  let puxTrack = rawTracks.find((t) => {
+    const inst = instrumentsConfig[t.instrumentIdx];
+    return (
+      inst?.id === 'puxador' ||
+      String(t.id) === 'puxador' ||
+      (t as any).name === 'puxador' ||
+      t.customName?.toLowerCase() === 'puxador'
+    );
+  });
+  const coroTrack = rawTracks.find((t) => {
+    const inst = instrumentsConfig[t.instrumentIdx];
+    return (
+      inst?.id === 'coro' ||
+      String(t.id) === 'coro' ||
+      (t as any).name === 'coro' ||
+      t.customName?.toLowerCase() === 'coro'
+    );
+  });
+  if (!puxTrack && !coroTrack) {
+    puxTrack = rawTracks.find((t) => {
+      const inst = instrumentsConfig[t.instrumentIdx];
+      if (inst?.type === 'voice') return true;
+      return t.patterns?.some((p) => p.lyrics && p.lyrics.some((l) => l && l.trim() && l.trim() !== '-'));
+    });
+  }
+  return { puxTrack, coroTrack };
 }
 
 export function resolveActiveVoiceState(
-  live: { step: number; measure: number; maxTicks: number; ratio: number; isPreRoll?: boolean },
+  live: VoiceCursorInput,
   rawTracks: TrackGroup[],
   totalMeasures: number,
   isLoopRegionActive?: boolean,
@@ -23,108 +86,122 @@ export function resolveActiveVoiceState(
   timeSig?: string,
   measureTimeSigs?: Record<number, string> | string[]
 ): ActiveVoiceState {
-  const totalM = totalMeasures || 1;
-  const measureIdx = live.step >= 0 ? Math.max(0, Math.min(live.measure, totalM - 1)) : 0;
-  const effectiveTimeSig = (measureTimeSigs && (Array.isArray(measureTimeSigs) ? measureTimeSigs[measureIdx] : measureTimeSigs[measureIdx])) || timeSig || '4/4';
-  const beatsCount = getBeatsPerMeasure(effectiveTimeSig);
+  const totalM = Math.max(1, totalMeasures || 1);
+  const isPreRollNow = Boolean(live.isPreRollNow ?? live.isPreRoll);
+  const isPlayheadActive = live.isPlayheadActive !== undefined
+    ? Boolean(live.isPlayheadActive)
+    : Boolean((live.step !== undefined && live.step >= 0) || isPreRollNow);
 
-  let puxTrack = rawTracks.find(t => {
-    const inst = instrumentsConfig[t.instrumentIdx];
-    return inst?.id === 'puxador' || String(t.id) === 'puxador' || (t as any).name === 'puxador' || t.customName?.toLowerCase() === 'puxador';
-  });
-  let coroTrack = rawTracks.find(t => {
-    const inst = instrumentsConfig[t.instrumentIdx];
-    return inst?.id === 'coro' || String(t.id) === 'coro' || (t as any).name === 'coro' || t.customName?.toLowerCase() === 'coro';
-  });
+  const rawMeasure = live.measureIdx !== undefined
+    ? live.measureIdx
+    : (isPlayheadActive && live.measure !== undefined ? live.measure : (live.measure ?? 0));
+  const measureIdx = Math.max(0, Math.min(rawMeasure, totalM - 1));
 
-  if (!puxTrack && !coroTrack) {
-    puxTrack = rawTracks.find(t => {
-      const inst = instrumentsConfig[t.instrumentIdx];
-      if (inst?.type === 'voice') return true;
-      return t.patterns?.some(p => p.lyrics && p.lyrics.some(l => l && l.trim() && l.trim() !== '-'));
-    });
-  }
+  const playheadRatio = live.playheadRatio !== undefined
+    ? live.playheadRatio
+    : (live.ratio !== undefined && Number.isFinite(live.ratio)
+      ? live.ratio
+      : (live.step !== undefined && live.step >= 0 && (live.maxTicks ?? 0) > 0
+        ? live.step / (live.maxTicks || 1)
+        : -1));
+  const preRollVoiceRatio = live.preRollVoiceRatio !== undefined ? live.preRollVoiceRatio : playheadRatio;
 
+  const effectiveTimeSig = resolveTimeSigAt(measureIdx, timeSig, measureTimeSigs);
+  const { puxTrack, coroTrack } = findVoiceTracks(rawTracks);
   const hasTimelineVocalAssignments = Boolean(
-    puxTrack?.patterns?.some(p => p.measureAssignments?.some(Boolean)) ||
-    coroTrack?.patterns?.some(p => p.measureAssignments?.some(Boolean))
+    puxTrack?.patterns?.some((p) => p.measureAssignments?.some(Boolean)) ||
+    coroTrack?.patterns?.some((p) => p.measureAssignments?.some(Boolean))
   );
-  const puxPattern = resolvePatternForMeasure(puxTrack, measureIdx, soloPlayId) || (!hasTimelineVocalAssignments ? puxTrack?.patterns?.[0] : null);
-  const coroPattern = resolvePatternForMeasure(coroTrack, measureIdx, soloPlayId) || (!hasTimelineVocalAssignments ? coroTrack?.patterns?.[0] : null);
 
-  let nextMeasureIdx: number;
-  if (isLoopRegionActive && loopEndMeasure !== null && loopEndMeasure !== undefined && measureIdx === loopEndMeasure) {
-    nextMeasureIdx = (loopStartMeasure !== null && loopStartMeasure !== undefined) ? loopStartMeasure : 0;
-  } else {
-    nextMeasureIdx = (measureIdx + 1) % totalM;
+  const isSolo = soloPlayId !== undefined && soloPlayId !== null;
+  const nextMeasureIdx = isSolo
+    ? measureIdx
+    : (isLoopRegionActive && loopEndMeasure !== null && loopEndMeasure !== undefined && measureIdx === loopEndMeasure
+      ? (loopStartMeasure ?? 0)
+      : (measureIdx + 1) % totalM);
+
+  let prevMeasureIdx: number | null = null;
+  if (isSolo) {
+    prevMeasureIdx = measureIdx;
+  } else if (isLoopRegionActive && loopStartMeasure !== null && loopStartMeasure !== undefined && measureIdx === loopStartMeasure) {
+    prevMeasureIdx = loopEndMeasure !== null && loopEndMeasure !== undefined ? loopEndMeasure : totalM - 1;
+  } else if (measureIdx > 0) {
+    prevMeasureIdx = measureIdx - 1;
+  } else if (totalM > 1) {
+    prevMeasureIdx = totalM - 1;
   }
 
-  const candidatePattern = puxPattern || coroPattern;
-  const totalSteps = candidatePattern?.steps || (candidatePattern?.beatResolutions ? candidatePattern.beatResolutions.reduce((a, b) => a + b, 0) : getDefaultStepsForMeasure(measureIdx, timeSig, measureTimeSigs));
+  const shared = {
+    measureIdx,
+    nextMeasureIdx,
+    prevMeasureIdx,
+    effectiveTimeSig,
+    playheadRatio,
+    preRollVoiceRatio,
+    isPreRollNow,
+    isPlayheadActive,
+    hasTimelineVocalAssignments,
+    soloPlayId,
+  };
+  const puxador = resolveSingleVoiceRole({ ...shared, role: 'puxador', track: puxTrack });
+  const coro = resolveSingleVoiceRole({ ...shared, role: 'coro', track: coroTrack });
+  const fallbackSteps = resolveActiveBeatResolutions(effectiveTimeSig, puxador?.pattern || coro?.pattern)
+    .reduce((a, b) => a + b, 0);
 
-  const currentRatio = (live.ratio !== undefined && !isNaN(live.ratio))
-    ? live.ratio
-    : (live.step >= 0 && live.maxTicks > 0 ? live.step / live.maxTicks : 0);
-
-  const currentStep = (live.step >= 0)
-    ? getPhysicalStepFromRatio(currentRatio, candidatePattern, totalSteps, beatsCount)
-    : 0;
-
-  const stepsInLastBeat = candidatePattern?.beatResolutions && candidatePattern.beatResolutions.length > 0
-    ? candidatePattern.beatResolutions[candidatePattern.beatResolutions.length - 1]
-    : Math.max(1, Math.floor(totalSteps / beatsCount));
-  const anacrusisThreshold = Math.max(0, totalSteps - stepsInLastBeat);
-
-  let isAnacrusis = Boolean(live.isPreRoll);
-  let activePattern: Pattern | null | undefined = undefined;
-  let activeRole: 'puxador' | 'coro' | 'baque' | 'none' = 'none';
-
-  if (isAnacrusis) {
-    const nextPuxPre = puxPattern?.preRollActiveSteps;
-    const nextCoroPre = coroPattern?.preRollActiveSteps;
-    const hasPuxPre = Boolean(nextPuxPre && Object.values(nextPuxPre).some(v => v && v !== 0 && v !== '0'));
-    const hasCoroPre = Boolean(nextCoroPre && Object.values(nextCoroPre).some(v => v && v !== 0 && v !== '0'));
-    if (hasPuxPre) {
-      activeRole = 'puxador';
-      activePattern = puxPattern;
-    } else if (hasCoroPre) {
-      activeRole = 'coro';
-      activePattern = coroPattern;
+  if (puxador && coro) {
+    const bothActive = puxador.isActiveNow && coro.isActiveNow;
+    const neitherActive = !puxador.isActiveNow && !coro.isActiveNow;
+    if (bothActive || neitherActive) {
+      return {
+        activePattern: puxador.pattern,
+        activeRole: 'both',
+        isAnacrusis: puxador.isAnacrusis && coro.isAnacrusis,
+        currentStep: puxador.globalStep,
+        localStep: puxador.localStep,
+        totalSteps: puxador.cellsPerMeasure,
+        measureIdx,
+        puxador,
+        coro,
+      };
     }
-  } else if (currentStep >= anacrusisThreshold) {
-    const nextPuxPattern = resolvePatternForMeasure(puxTrack, nextMeasureIdx, soloPlayId);
-    const nextCoroPattern = resolvePatternForMeasure(coroTrack, nextMeasureIdx, soloPlayId);
-    const nextPuxPre = nextPuxPattern?.preRollActiveSteps?.[currentStep];
-    const nextCoroPre = nextCoroPattern?.preRollActiveSteps?.[currentStep];
-    const hasNextPuxPre = Boolean(nextPuxPre && nextPuxPre !== 0 && nextPuxPre !== '0');
-    const hasNextCoroPre = Boolean(nextCoroPre && nextCoroPre !== 0 && nextCoroPre !== '0');
-
-    if (hasNextPuxPre || hasNextCoroPre) {
-      isAnacrusis = true;
-      activeRole = hasNextPuxPre ? 'puxador' : 'coro';
-      activePattern = hasNextPuxPre ? nextPuxPattern : nextCoroPattern;
-    }
+    const primary = puxador.isActiveNow ? puxador : coro;
+    return {
+      activePattern: primary.pattern,
+      activeRole: primary.role,
+      isAnacrusis: primary.isAnacrusis,
+      currentStep: primary.globalStep,
+      localStep: primary.localStep,
+      totalSteps: primary.cellsPerMeasure,
+      measureIdx,
+      puxador,
+      coro,
+    };
   }
 
-  if (!isAnacrusis) {
-    const puxHasNotes = Boolean(puxPattern && ((puxPattern.activeSteps && Object.values(puxPattern.activeSteps).some((v) => v && v !== 0 && v !== '0')) || puxPattern.hasVocalAudio || puxPattern.vocalClip));
-    const coroHasNotes = Boolean(coroPattern && ((coroPattern.activeSteps && Object.values(coroPattern.activeSteps).some((v) => v && v !== 0 && v !== '0')) || coroPattern.hasVocalAudio || coroPattern.vocalClip));
-
-    if (puxHasNotes && coroHasNotes) {
-      const puxHitNow = Boolean(puxPattern?.activeSteps?.[currentStep] && puxPattern.activeSteps[currentStep] !== 0);
-      const coroHitNow = Boolean(coroPattern?.activeSteps?.[currentStep] && coroPattern.activeSteps[currentStep] !== 0);
-      activeRole = (!puxHitNow && coroHitNow) ? 'coro' : 'puxador';
-      activePattern = (!puxHitNow && coroHitNow) ? coroPattern : puxPattern;
-    } else if (puxHasNotes) {
-      activeRole = 'puxador';
-      activePattern = puxPattern;
-    } else if (coroHasNotes) {
-      activeRole = 'coro';
-      activePattern = coroPattern;
-    } else if (hasTimelineVocalAssignments) {
-      activeRole = 'baque';
-    }
+  const single = puxador || coro;
+  if (single) {
+    return {
+      activePattern: single.pattern,
+      activeRole: single.role,
+      isAnacrusis: single.isAnacrusis,
+      currentStep: single.globalStep,
+      localStep: single.localStep,
+      totalSteps: single.cellsPerMeasure,
+      measureIdx,
+      puxador,
+      coro,
+    };
   }
 
-  return { activePattern, activeRole, isAnacrusis, currentStep, totalSteps };
+  return {
+    activePattern: null,
+    activeRole: hasTimelineVocalAssignments && !isPreRollNow ? 'baque' : 'none',
+    isAnacrusis: false,
+    currentStep: 0,
+    localStep: 0,
+    totalSteps: fallbackSteps,
+    measureIdx,
+    puxador: null,
+    coro: null,
+  };
 }

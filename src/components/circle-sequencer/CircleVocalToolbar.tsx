@@ -29,8 +29,8 @@ export const CircleVocalToolbar: React.FC<CircleVocalToolbarProps> = ({
   if (!isLetraActive) return null;
 
   const placementClass = isBalancoDrawerOpen
-    ? 'bottom-2 right-2.5 left-auto translate-x-0 scale-95 origin-bottom-right'
-    : 'bottom-2 md:bottom-3 left-1/2 -translate-x-1/2';
+    ? 'bottom-2 left-2 md:bottom-4 md:left-4 right-auto translate-x-0 scale-95 origin-bottom-left'
+    : 'bottom-2 left-2 md:bottom-4 md:left-4 right-auto translate-x-0';
 
   return (
     <div

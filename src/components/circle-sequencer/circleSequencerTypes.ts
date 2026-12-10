@@ -50,6 +50,7 @@ export interface CircleSequencerProps {
 
 export interface SyllableItem {
   step: number;
+  endStep?: number;
   cleanText: string;
   hasSpace: boolean;
   note?: string;

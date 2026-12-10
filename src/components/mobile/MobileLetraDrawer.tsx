@@ -1,25 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+/**
+ * MobileLetraDrawer.tsx — Tiroir mobile Letra synchronisé via `subscribeToVisualFrame`
+ * (`VisualTimelineCursor` / `audibleSec`, découpage par sous-mesure sans duplication 32 pas, 100 % jetons Cordel).
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, BookOpen, Info } from 'lucide-react';
-import { useSequencerStore } from '../../stores/useSequencerStore';
-import { subscribeToTick, unsubscribeFromTick } from '../../audio/visualTickBuffer';
+import type { VisualTimelineCursor } from '../../audio/clock/measureTimeline';
+import { subscribeToVisualFrame, unsubscribeFromVisualFrame } from '../../audio/visualTickBuffer';
 import { instrumentsConfig } from '../../data';
-import { cleanVoiceSyllableForDisplay } from '../../utils/musicTheory';
+import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useTransportStore } from '../../stores/useTransportStore';
+import { resolveActiveBeatResolutions } from '../../utils/rodaTimeSigGeometry';
+import { buildSubMeasureLetraLine } from '../../utils/vocalLetraWordBuilder';
+import { resolveLetraVoiceStateAtVisualFrame } from '../circle-sequencer/letraVisualFrameResolver';
+import { resolvePatternForMeasure } from '../circle-sequencer/measurePatternHelpers';
+import { computeVoicePatternStepOffset } from '../circle-sequencer/voiceMultiMeasureHelpers';
 import { MobileSongInfoTab } from './MobileSongInfoTab';
-
-function stitchPatternLyrics(lyrics?: string[], activeSteps?: any[]): string {
-  if (!lyrics) return '';
-  let out = '';
-  for (let i = 0; i < lyrics.length; i++) {
-    if (activeSteps && (!activeSteps[i] || activeSteps[i] === '0')) continue;
-    const raw = lyrics[i];
-    if (!raw) continue;
-    const hasSpace = raw.endsWith(' ');
-    const syl = cleanVoiceSyllableForDisplay(raw);
-    if (syl) out += syl + (hasSpace ? ' ' : '');
-    else if (hasSpace && out && !out.endsWith(' ')) out += ' ';
-  }
-  return out.trim();
-}
 
 interface Props {
   onClose: () => void;
@@ -30,7 +25,7 @@ interface Props {
 export const MobileLetraDrawer: React.FC<Props> = ({ onClose, lang = 'pt', initialTab = 'lyrics' }) => {
   const [activeTab, setActiveTab] = useState<'lyrics' | 'info'>(initialTab);
   const containerRef = useRef<HTMLDivElement>(null);
-  const lastMeasureRef = useRef<number>(-1);
+  const lastMeasureKeyRef = useRef<string>('');
 
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
@@ -38,35 +33,64 @@ export const MobileLetraDrawer: React.FC<Props> = ({ onClose, lang = 'pt', initi
 
   const tracks = useSequencerStore((s) => s.tracks);
   const totalMeasures = useSequencerStore((s) => s.totalMeasures || 1);
+  const timeSig = useSequencerStore((s) => s.timeSig || '4/4');
+  const measureTimeSigs = useSequencerStore((s) => s.measureTimeSigs);
   const globalLetras = useSequencerStore((s) => s.letras);
 
   useEffect(() => {
-    const handleTick = (evt: any) => {
-      const curM = typeof evt?.measure === 'number' && evt.step >= 0 ? evt.measure : useSequencerStore.getState().currentMeasure;
-      if (curM === lastMeasureRef.current) return;
-      lastMeasureRef.current = curM;
+    const syncRows = (ctxTimeSec: number, cursor?: VisualTimelineCursor | null) => {
+      const snap = resolveLetraVoiceStateAtVisualFrame(ctxTimeSec, cursor);
+      const nextKey = `${snap.measureIdx}:${snap.isPlayheadActive ? 1 : 0}`;
+      if (nextKey === lastMeasureKeyRef.current) return;
+      lastMeasureKeyRef.current = nextKey;
+
       const rows = containerRef.current?.querySelectorAll<HTMLElement>('[data-measure-row]');
       rows?.forEach((row) => {
         const m = parseInt(row.getAttribute('data-measure-row') || '-1', 10);
-        row.style.borderLeftColor = m === curM ? '#b94a2c' : 'transparent';
-        row.style.backgroundColor = m === curM ? '#b94a2c22' : 'transparent';
+        const isCurrent = m === snap.measureIdx;
+        row.style.borderLeftColor = isCurrent ? 'var(--cordel-accent)' : 'transparent';
+        row.style.backgroundColor = isCurrent
+          ? 'color-mix(in srgb, var(--cordel-accent) 16%, transparent)'
+          : 'transparent';
       });
     };
-    subscribeToTick(handleTick);
-    return () => unsubscribeFromTick(handleTick);
+
+    syncRows(0, null);
+    subscribeToVisualFrame(syncRows);
+    const unsubSeq = useSequencerStore.subscribe((st, prev) => {
+      if (st.isPlaying !== prev.isPlaying || st.currentMeasure !== prev.currentMeasure) syncRows(0, null);
+    });
+    const unsubTr = useTransportStore.subscribe((st, prev) => {
+      if (st.isPlaying !== prev.isPlaying) syncRows(0, null);
+    });
+    return () => {
+      unsubscribeFromVisualFrame(syncRows);
+      unsubSeq();
+      unsubTr();
+    };
   }, []);
 
-  const puxTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
-  const coroTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
+  const measureRows = useMemo(() => {
+    const puxTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'puxador');
+    const coroTrack = tracks.find((t) => instrumentsConfig[t.instrumentIdx]?.id === 'coro');
+    const rows: Array<{ measure: number; pux: string; coro: string }> = [];
 
-  const measureRows: Array<{ measure: number; pux: string; coro: string }> = [];
-  for (let m = 0; m < totalMeasures; m++) {
-    const pPat = puxTrack?.patterns?.find((p) => p.measureAssignments?.[m]);
-    const cPat = coroTrack?.patterns?.find((p) => p.measureAssignments?.[m]);
-    const pText = stitchPatternLyrics(pPat?.lyrics, pPat?.activeSteps);
-    const cText = stitchPatternLyrics(cPat?.lyrics, cPat?.activeSteps);
-    if (pText || cText) measureRows.push({ measure: m, pux: pText, coro: cText });
-  }
+    for (let m = 0; m < totalMeasures; m++) {
+      const localSig = measureTimeSigs?.[m] || timeSig || '4/4';
+      const pPat = resolvePatternForMeasure(puxTrack, m, null);
+      const cPat = resolvePatternForMeasure(coroTrack, m, null);
+
+      const pCells = resolveActiveBeatResolutions(localSig, pPat).reduce((a, b) => a + b, 0);
+      const cCells = resolveActiveBeatResolutions(localSig, cPat).reduce((a, b) => a + b, 0);
+      const pOffset = computeVoicePatternStepOffset(puxTrack, pPat, m, pCells, null);
+      const cOffset = computeVoicePatternStepOffset(coroTrack, cPat, m, cCells, null);
+
+      const pText = buildSubMeasureLetraLine(pPat, pOffset, pCells, { includePreRoll: pOffset === 0, includeTail: true });
+      const cText = buildSubMeasureLetraLine(cPat, cOffset, cCells, { includePreRoll: cOffset === 0, includeTail: true });
+      if (pText || cText) rows.push({ measure: m, pux: pText, coro: cText });
+    }
+    return rows;
+  }, [tracks, totalMeasures, timeSig, measureTimeSigs]);
 
   return (
     <div className="absolute inset-0 z-30 bg-[var(--cordel-bg)] text-[var(--cordel-text)] flex flex-col overflow-hidden select-none border-t border-[var(--cordel-border)]">
@@ -76,8 +100,8 @@ export const MobileLetraDrawer: React.FC<Props> = ({ onClose, lang = 'pt', initi
             onClick={() => setActiveTab('lyrics')}
             className={`px-2 py-1 font-cactus font-bold text-xs uppercase flex items-center gap-1 border transition-colors cursor-pointer truncate ${
               activeTab === 'lyrics'
-                ? 'bg-[#b94a2c] text-[#f4ecd8] border-black shadow-xs'
-                : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-[var(--cordel-border)] hover:border-[#b94a2c]'
+                ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] border-[var(--cordel-border-strong)] shadow-xs'
+                : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-[var(--cordel-border)] hover:border-[var(--cordel-accent)]'
             }`}
           >
             <BookOpen size={12} className="shrink-0" />
@@ -87,8 +111,8 @@ export const MobileLetraDrawer: React.FC<Props> = ({ onClose, lang = 'pt', initi
             onClick={() => setActiveTab('info')}
             className={`px-2 py-1 font-cactus font-bold text-xs uppercase flex items-center gap-1 border transition-colors cursor-pointer truncate ${
               activeTab === 'info'
-                ? 'bg-[#b94a2c] text-[#f4ecd8] border-black shadow-xs'
-                : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-[var(--cordel-border)] hover:border-[#b94a2c]'
+                ? 'bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] border-[var(--cordel-border-strong)] shadow-xs'
+                : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-[var(--cordel-border)] hover:border-[var(--cordel-accent)]'
             }`}
           >
             <Info size={12} className="shrink-0" />
@@ -98,7 +122,7 @@ export const MobileLetraDrawer: React.FC<Props> = ({ onClose, lang = 'pt', initi
 
         <button
           onClick={onClose}
-          className="px-2 py-1 bg-[#b94a2c] text-[#f4ecd8] font-cactus font-bold text-xs uppercase cordel-border-sm flex items-center gap-1 active:translate-y-0.5 cursor-pointer shrink-0"
+          className="px-2 py-1 bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] font-cactus font-bold text-xs uppercase cordel-border-sm flex items-center gap-1 active:translate-y-0.5 cursor-pointer shrink-0"
         >
           <X size={13} />
           <span>{lang === 'pt' ? 'Faders' : 'Fermer'}</span>
@@ -115,8 +139,16 @@ export const MobileLetraDrawer: React.FC<Props> = ({ onClose, lang = 'pt', initi
                 className="px-2 py-1.5 border-l-4 border-transparent transition-colors flex flex-col gap-0.5 rounded-xs"
               >
                 <span className="font-mono text-[9px] text-[var(--cordel-text-muted)]">M{row.measure + 1}</span>
-                {row.pux && <div className="text-sm font-bold text-[#c25e38] font-sans leading-snug">{row.pux}</div>}
-                {row.coro && <div className="text-sm font-bold text-[#2563eb] dark:text-[#60a5fa] font-sans leading-snug">[{row.coro}]</div>}
+                {row.pux && (
+                  <div className="text-sm font-bold text-[var(--cordel-voice-puxador)] font-sans leading-snug">
+                    {row.pux}
+                  </div>
+                )}
+                {row.coro && (
+                  <div className="text-sm font-bold text-[var(--cordel-voice-coro)] font-sans leading-snug">
+                    [{row.coro}]
+                  </div>
+                )}
               </div>
             ))
           ) : globalLetras ? (

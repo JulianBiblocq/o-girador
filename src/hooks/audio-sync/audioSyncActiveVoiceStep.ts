@@ -1,18 +1,18 @@
+/**
+ * audioSyncActiveVoiceStep.ts — Exécution d'un pas vocal actif sur la piste Puxador/Coro
+ * via `vocalMidiChainResolver` (ré-attaque notes répétées, liaisons trans-12h et +1T, longues tenues).
+ */
 import * as Tone from 'tone';
 import { Track, Pattern, GlobalSwing } from '../../types';
 import { getEffectiveVolume, useSequencerStore } from '../../stores/useSequencerStore';
 import { faderPositionToGain } from '../../utils/audioMath';
 import { pushVisualHitTrigger } from '../../audio/visualTickBuffer';
 import { getBalancoOffsetSec } from '../../utils/balancoUtils';
+import { noteToFrequency } from './vocalSampleHelpers';
 import {
-  isVoiceHoldNote,
-  isVoiceStepProlongation,
-  isVoiceMelismaStep,
-  resolveEffectiveVoicePitch,
-} from '../../utils/musicTheory';
-import { capVoiceNoteSteps } from '../../utils/voiceNoteDuration';
-import { noteToFrequency, getVoiceNoteStepsFromDecay } from './vocalSampleHelpers';
-import { scanVoiceLegatoChain } from './voiceLegatoChainScanner';
+  resolveVocalMidiStepAction,
+  shouldTriggerVocalMidiSynth,
+} from './vocalMidiChainResolver';
 import { playNativeVoiceSynth } from '../../audio/nativeSynths';
 import { audioEngine } from './audioEngineNodes';
 
@@ -40,7 +40,7 @@ export function playActiveVoiceStep(p: ActiveVoiceStepParams): void {
     track, effectivePattern, cellIdx, localCell, singleStepSec,
     phrase, time, tracks, soloPatternPlayId, globalSwing,
     currentMeasureBpm, currentVocalMode, hasVocalSample,
-    isDocHidden, busChannels, channels
+    isDocHidden, busChannels, channels,
   } = p;
 
   const state = effectivePattern.activeSteps[cellIdx];
@@ -61,55 +61,52 @@ export function playActiveVoiceStep(p: ActiveVoiceStepParams): void {
   const microOffsetSec = (microPct / 100) * singleStepSec * 0.5;
   const triggerTime = time + balancoOffsetSec + microOffsetSec;
 
-  const isSoloTrack = (soloPatternPlayId !== null) && track.patterns.some(pat => String(pat.id) === String(soloPatternPlayId));
+  const isSoloTrack = (soloPatternPlayId !== null) && track.patterns.some((pat) => String(pat.id) === String(soloPatternPlayId));
   const isConnectedToBus = Boolean(track?.busId && busChannels[track.busId]);
   let trackVolPct = track ? (isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id)) : 75;
   if (isSoloTrack && trackVolPct <= 3) trackVolPct = 75;
 
-  const rawNote = effectivePattern.notes?.[cellIdx];
-  const noteVal = typeof rawNote === 'string' ? rawNote.trim() : '';
-  const lyrics = effectivePattern.lyrics || [];
-  const curSyl = lyrics[cellIdx];
-
-  const preRollTotal = effectivePattern.preRollActiveSteps?.length || 0;
-  const lastPreRollIdx = preRollTotal - 1;
-  const prevActiveState = cellIdx > 0
-    ? effectivePattern.activeSteps[cellIdx - 1]
-    : (preRollTotal > 0 ? effectivePattern.preRollActiveSteps?.[lastPreRollIdx] : 0);
-  const prevIsActive = prevActiveState !== undefined && prevActiveState !== null && prevActiveState !== 0 && prevActiveState !== '0';
-  const prevPreRollNote = preRollTotal > 0 ? String(effectivePattern.preRollNotes?.[lastPreRollIdx] || '').trim() : '';
-  const prevEffectivePitch = cellIdx > 0
-    ? resolveEffectiveVoicePitch(effectivePattern.notes, effectivePattern.activeSteps, cellIdx - 1)
-    : prevPreRollNote;
-
-  const isProlongation = isVoiceStepProlongation(true, prevIsActive, noteVal, prevEffectivePitch, curSyl);
-  const isMelisma = Boolean(prevEffectivePitch) && isVoiceMelismaStep(true, cellIdx > 0 && prevIsActive, noteVal, prevEffectivePitch, curSyl);
   const isPitchIgnored = Boolean(effectivePattern.ignoreMelodyPitch || useSequencerStore.getState().metadata?.ignoreMelodyPitch);
-  const allowSynthPlayback = !isPitchIgnored && (currentVocalMode === 'synth' || currentVocalMode === 'both' || !hasVocalSample);
+  const allowSynthPlayback = shouldTriggerVocalMidiSynth(currentVocalMode, hasVocalSample, isPitchIgnored);
 
-  if (allowSynthPlayback && trackVolPct > 3 && !isProlongation && !isMelisma && noteVal && !isVoiceHoldNote(noteVal)) {
-    const stepCount = effectivePattern.steps;
-    const { spanSteps, melismaGlides } = scanVoiceLegatoChain(
-      effectivePattern.activeSteps, effectivePattern.notes, lyrics, cellIdx, stepCount, noteVal, singleStepSec
-    );
-    const decayVal = effectivePattern.decays?.[cellIdx] ?? 10;
-    const decayNum = Array.isArray(decayVal) ? (decayVal[0] ?? 10) : (typeof decayVal === 'number' ? decayVal : 10);
-    const numDecaySteps = getVoiceNoteStepsFromDecay(decayNum);
-    const effectiveSteps = capVoiceNoteSteps({ spanSteps, decaySteps: numDecaySteps, activeSteps: effectivePattern.activeSteps, startIdx: cellIdx + spanSteps, totalSteps: stepCount });
-    const durationSec = Math.max(0.05, effectiveSteps * singleStepSec * 0.95);
-    const trackVolLinear = faderPositionToGain(trackVolPct);
-    const velocity = Math.max(0.2, Math.min(1.0, trackVolLinear));
-
-    if (audioEngine) {
-      audioEngine.triggerVoiceAttackRelease(noteVal, durationSec, triggerTime, velocity, track.id, melismaGlides);
-    } else {
-      const noteFreq = noteToFrequency(noteVal);
-      playNativeVoiceSynth(noteFreq, triggerTime, durationSec, trackVolLinear, channels[track.id], melismaGlides);
+  if (allowSynthPlayback && trackVolPct > 3) {
+    const action = resolveVocalMidiStepAction({
+      pattern: effectivePattern,
+      zone: 'main',
+      index: cellIdx,
+      singleStepSec,
+      decayVal: effectivePattern.decays?.[cellIdx] ?? 10,
+    });
+    if (action.shouldAttack) {
+      const trackVolLinear = faderPositionToGain(trackVolPct);
+      const velocity = Math.max(0.2, Math.min(1.0, trackVolLinear));
+      if (audioEngine) {
+        audioEngine.triggerVoiceAttackRelease(
+          action.attackNote,
+          action.durationSec,
+          triggerTime,
+          velocity,
+          track.id,
+          action.melismaGlides
+        );
+      } else {
+        const noteFreq = noteToFrequency(action.attackNote);
+        playNativeVoiceSynth(
+          noteFreq,
+          triggerTime,
+          action.durationSec,
+          trackVolLinear,
+          channels[track.id],
+          action.melismaGlides
+        );
+      }
     }
   }
 
   if (!isDocHidden) {
-    const stateCode = typeof state === 'number' ? state : (typeof state === 'string' ? (state.charCodeAt(0) || 1) : (state[0] ? (state[0].charCodeAt(0) || 1) : 1));
+    const stateCode = typeof state === 'number'
+      ? state
+      : (typeof state === 'string' ? (state.charCodeAt(0) || 1) : (state[0] ? (state[0].charCodeAt(0) || 1) : 1));
     pushVisualHitTrigger(track.id, cellIdx, stateCode, triggerTime);
   }
 }

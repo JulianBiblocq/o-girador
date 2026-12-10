@@ -1,5 +1,6 @@
 import {
   VoiceMelismaGlide,
+  isVoiceHoldSyllable,
   isVoiceStepProlongation,
   isVoiceMelismaStep,
 } from '../../utils/musicTheory';
@@ -13,6 +14,7 @@ export interface LegatoChainScanResult {
 /**
  * Parcourt en avant une chaîne vocale liée (tenues `───` ET mélismes legato `_` changeant de hauteur)
  * afin d'ouvrir une enveloppe ADSR unique et de programmer les transitions de fréquence sans ré-attaque.
+ * S'arrête strictement dès qu'un pas suivant porte une nouvelle syllabe chantée réelle.
  */
 export function scanVoiceLegatoChain(
   activeSteps: any[] | undefined,
@@ -36,6 +38,7 @@ export function scanVoiceLegatoChain(
     const nextRawNote = notes?.[nextIdx];
     const nextNoteVal = typeof nextRawNote === 'string' ? nextRawNote.trim() : '';
     const nextSyl = lyrics?.[nextIdx];
+    if (!isVoiceHoldSyllable(nextSyl)) break;
 
     if (isVoiceStepProlongation(true, true, nextNoteVal, runningPitch, nextSyl)) {
       spanSteps++;
