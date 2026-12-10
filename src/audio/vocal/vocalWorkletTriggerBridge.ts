@@ -13,6 +13,7 @@ import { hasActiveTrackAutomation } from '../../utils/automationDetectHelper';
 import { channels, trackInputs } from '../effectsChain';
 import {
   getCachedElasticVocalAsset,
+  getLatestCachedElasticVocalAssetForPattern,
   requestElasticVocalAssetAsync,
 } from '../vocalDsp/elasticVocalAssetCache';
 import { getVocalPsolaWorkletManager } from '../worklet/VocalPsolaWorkletManager';
@@ -81,12 +82,12 @@ export function tryTriggerVocalWorklet(params: {
   const canonicalKey = `${params.track.id}_${params.pattern.id}`;
   const clip = params.pattern.vocalClip;
   const packTranspositionSt = Number(params.pattern.packTranspositionSemitones ?? clip?.packTranspositionSemitones ?? 0);
-  const trackTuningSt = Math.round((params.track.tuning ?? 0) * 12);
+  const trackTuningSt = Math.round(params.track.tuning ?? 0);
   const targetTranspositionSt = Math.round(Number(params.vocalTransposeSteps ?? 0) + trackTuningSt);
-  const deltaSemitones = targetTranspositionSt - Math.round(packTranspositionSt);
+  const deltaSemitones = Math.max(-12, Math.min(12, targetTranspositionSt - Math.round(packTranspositionSt)));
   const anchors = params.pattern.vocalSyllableAnchors ?? clip?.vocalSyllableAnchors;
 
-  const asset = getCachedElasticVocalAsset(
+  let asset = getCachedElasticVocalAsset(
     canonicalKey,
     params.baseAudioBuffer.sampleRate,
     deltaSemitones,
@@ -99,10 +100,24 @@ export function tryTriggerVocalWorklet(params: {
       deltaSemitones,
       anchors,
       params.recordedBpm,
-      params.isCoroTrack
+      params.isCoroTrack,
+      { priority: 0 }
     );
-    return null;
+    // Continuité live : si le nouvel asset Signalsmith +N est encore en calcul dans le Worker,
+    // on joue le dernier asset chargé avec le pitchRatio résiduel pour chanter juste sans coupure.
+    asset = getLatestCachedElasticVocalAssetForPattern(
+      canonicalKey,
+      params.baseAudioBuffer.sampleRate,
+      params.isCoroTrack,
+      mgr.getLoadedAssetKeys()
+    );
+    if (!asset) return null;
   }
+
+  // Zéro double-découpage : quand l'asset Signalsmith est prêt (`bakedSemitones === deltaSemitones`),
+  // `residualSemitones === 0` => `pitchRatio === 1.0` (`wantBypass === true` à tempo nominal).
+  const residualSemitones = deltaSemitones - Number(asset.bakedSemitones ?? 0);
+  const pitchRatio = Math.abs(residualSemitones) < 0.01 ? 1.0 : Math.pow(2, residualSemitones / 12);
 
   if (!mgr.hasAssetLoaded(asset.assetKey)) {
     mgr.uploadElasticAsset(asset);
@@ -128,6 +143,7 @@ export function tryTriggerVocalWorklet(params: {
       trimStartSec,
       trimEndSec,
       gainLinear,
+      pitchRatio,
       timeShiftFrames,
     },
     params.onStop

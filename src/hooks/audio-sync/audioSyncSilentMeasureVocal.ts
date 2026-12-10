@@ -14,6 +14,7 @@ import { matchVocalStepAtTick } from '../../utils/vocalTimingUtils';
 import { getBalancoOffsetSec } from '../../utils/balancoUtils';
 import { pushVisualHitTrigger } from '../../audio/visualTickBuffer';
 import { playNativeVoiceSynth } from '../../audio/nativeSynths';
+import { resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 import {
   getVocalBufferForPattern,
   isSamplePlaybackAllowed,
@@ -95,11 +96,14 @@ export function evaluateSilentMeasurePreRollSyllables(p: SilentMeasureVocalParam
         const prevHasSample = Boolean(prevBuf && isVocalSamplePattern(prevPattern) && isSamplePlaybackAllowed(currentVocalMode));
         const prevPitchIgnored = Boolean(prevPattern.ignoreMelodyPitch || seqState.metadata?.ignoreMelodyPitch);
         if (shouldTriggerVocalMidiSynth(currentVocalMode, prevHasSample, prevPitchIgnored) && trackVolPct > 3) {
+          const tailDelta = resolveEffectiveVocalTransposeDelta(prevPattern, track, seqState.vocalTransposeSteps ?? 0, seqState.metadata);
           const action = resolveVocalMidiStepAction({
             pattern: prevPattern,
             zone: 'tail',
             index: localCell,
             singleStepSec: tailMatch.singleStepSec,
+            transposeDelta: tailDelta,
+            targetKeyHint: seqState.metadata?.troupeKey,
           });
           if (action.shouldAttack) {
             triggerVocalNoteOutput(track.id, action.attackNote, action.durationSec, time, trackVolPct, action.melismaGlides, channels);
@@ -148,12 +152,15 @@ export function evaluateSilentMeasurePreRollSyllables(p: SilentMeasureVocalParam
   const isPitchIgnored = Boolean(nextPattern.ignoreMelodyPitch || seqState.metadata?.ignoreMelodyPitch);
   if (!shouldTriggerVocalMidiSynth(currentVocalMode, anacrusisHasSample, isPitchIgnored) || trackVolPct <= 3) return;
 
+  const preDelta = resolveEffectiveVocalTransposeDelta(nextPattern, track, seqState.vocalTransposeSteps ?? 0, seqState.metadata);
   const action = resolveVocalMidiStepAction({
     pattern: nextPattern,
     zone: 'preRoll',
     index: localCell,
     singleStepSec: preStepMatch.singleStepSec,
     decayVal: nextPattern.preRollDecays?.[localCell] ?? 10,
+    transposeDelta: preDelta,
+    targetKeyHint: seqState.metadata?.troupeKey,
   });
   if (action.shouldAttack) {
     triggerVocalNoteOutput(track.id, action.attackNote, action.durationSec, triggerTime, trackVolPct, action.melismaGlides, channels);

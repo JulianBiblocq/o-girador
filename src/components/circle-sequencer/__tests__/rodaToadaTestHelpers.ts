@@ -96,3 +96,66 @@ export function makeToadaTracksFixture(puxPatterns: any[], coroPatterns: any[]) 
     coroInst: instrumentsConfig[coroIdx],
   };
 }
+
+export function makeCanvasTextSpy() {
+  const texts: Array<{ text: string; fillStyle: string; alpha: number; y: number }> = [];
+  const noop = () => {};
+  const ctx: any = {
+    globalAlpha: 1,
+    shadowBlur: 0,
+    shadowColor: '',
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    font: '',
+    textAlign: 'center',
+    textBaseline: 'middle',
+    save: noop,
+    restore: noop,
+    beginPath: noop,
+    arc: noop,
+    rect: noop,
+    fill: noop,
+    stroke: noop,
+    createLinearGradient: () => ({ addColorStop: noop }),
+    measureText: (t: string) => ({ width: t.length * 10 }),
+    fillText(text: string, _x: number, y: number) {
+      texts.push({ text, fillStyle: String(this.fillStyle), alpha: this.globalAlpha, y });
+    },
+  };
+  return { ctx: ctx as CanvasRenderingContext2D, texts };
+}
+
+export function makeBareSyllablePattern(id: number, tokens: string[], note = 'C4') {
+  const activeSteps: Array<string | number> = Array(16).fill(0);
+  const lyrics: string[] = Array(16).fill('');
+  const notes: string[] = Array(16).fill('');
+  tokens.forEach((tok, idx) => {
+    activeSteps[idx] = 'P';
+    lyrics[idx] = tok;
+    notes[idx] = note;
+  });
+  return {
+    id,
+    steps: 16,
+    cantadorPatternId: `cant-${id}`,
+    activeSteps,
+    lyrics,
+    notes,
+    measureAssignments: [true],
+  };
+}
+
+export function makeCantadorAssignedMaracaRawPattern() {
+  return {
+    id: 'cant-assigned-3',
+    measuresCount: 1,
+    grammarVersion: 2,
+    assignedLyricsText: "A maracá e'o tambor",
+    mainSteps: ['A', 'ma', 'ra', 'cá', "e'o", 'tam', 'bor'].map((syllable) => ({
+      active: true,
+      note: 'C4',
+      syllable,
+    })),
+  };
+}

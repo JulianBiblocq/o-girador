@@ -4,6 +4,10 @@ import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { useTransportStore } from '../../../stores/useTransportStore';
 import { convertToadaPattern } from '../../../utils/toadaPatternConverter';
 import {
+  buildChronologicalFolheto,
+  buildContinuousPatternPhrase,
+} from '../../../utils/vocalFolhetoBuilder';
+import {
   buildSubMeasureLetraLine,
   buildUnifiedPatternLetraWords,
   findActiveLetraWordAtStep,
@@ -11,36 +15,12 @@ import {
 import { drawCenterKaraoke } from '../drawCenterKaraoke';
 import { resolveLetraVoiceStateAtVisualFrame } from '../letraVisualFrameResolver';
 import { resolveActiveVoiceState } from '../resolveActiveVoiceState';
-import { makeToadaTracksFixture } from './rodaToadaTestHelpers';
-
-function makeCanvasTextSpy() {
-  const texts: Array<{ text: string; fillStyle: string; alpha: number; y: number }> = [];
-  const noop = () => {};
-  const ctx: any = {
-    globalAlpha: 1,
-    shadowBlur: 0,
-    shadowColor: '',
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 1,
-    font: '',
-    textAlign: 'center',
-    textBaseline: 'middle',
-    save: noop,
-    restore: noop,
-    beginPath: noop,
-    arc: noop,
-    rect: noop,
-    fill: noop,
-    stroke: noop,
-    createLinearGradient: () => ({ addColorStop: noop }),
-    measureText: (t: string) => ({ width: t.length * 10 }),
-    fillText(text: string, _x: number, y: number) {
-      texts.push({ text, fillStyle: String(this.fillStyle), alpha: this.globalAlpha, y });
-    },
-  };
-  return { ctx: ctx as CanvasRenderingContext2D, texts };
-}
+import {
+  makeBareSyllablePattern,
+  makeCantadorAssignedMaracaRawPattern,
+  makeCanvasTextSpy,
+  makeToadaTracksFixture,
+} from './rodaToadaTestHelpers';
 
 describe('Lot 3A — Letra Synchronisée, Reconstruction Mots v2 & Multi-Mesures 32 pas', () => {
   beforeEach(() => {
@@ -222,5 +202,37 @@ describe('Lot 3A — Letra Synchronisée, Reconstruction Mots v2 & Multi-Mesures
       tickIdx: 0, maxTicks: 96, beatsCount: 4, beatIdx: 0, iteration: 1, loopIteration: 1,
     });
     expect(snap.voiceState.activeRole).toBe('both');
+  });
+
+  it('soude les syllabes sans tiret ni espace via réconciliation lexicale et assignedLyricsText (Roda + Folheto)', () => {
+    const bareLuanda: any = makeBareSyllablePattern(401, ['Ne', 'gro', 'vem', 'de', 'Lu', 'an', 'da']);
+    const rodaWords = buildUnifiedPatternLetraWords(bareLuanda, 16, {
+      referenceText: 'Negro vem de Luanda, trazendo baque do maracatu',
+    });
+    expect(rodaWords.map((w) => w.fullWord)).toEqual(['Negro', 'vem', 'de', 'Luanda']);
+    expect(rodaWords[3].syllables.map((s) => s.cleanText)).toEqual(['Lu', 'an', 'da']);
+    expect(rodaWords[3].startStep).toBe(4);
+    expect(rodaWords[3].endStep).toBe(6);
+
+    const { pux, coro } = makeToadaTracksFixture([bareLuanda], []);
+    const folheto = buildChronologicalFolheto({
+      tracks: [pux, coro],
+      totalMeasures: 1,
+      timeSig: '4/4',
+      referenceText: 'Negro vem de Luanda',
+    });
+    expect(folheto[0]?.lines[0]?.text).toBe('Negro vem de Luanda');
+
+    const spacedCantador: any = makeBareSyllablePattern(402, [
+      'Mais ', 'é ', 'no ', 'baque ', 'do ', 'ma', 'ra', 'ca', 'tu ',
+    ]);
+    expect(buildContinuousPatternPhrase(spacedCantador, 16)).toBe('Mais é no baque do maracatu');
+
+    const imported = convertToadaPattern(makeCantadorAssignedMaracaRawPattern(), 'puxador', 403, 88, 1);
+    expect(imported.assignedLyricsText).toBe("A maracá e'o tambor");
+    expect(buildContinuousPatternPhrase(imported, 16)).toBe("A maracá e'o tambor");
+    expect(buildUnifiedPatternLetraWords(imported, 16).map((w) => w.fullWord)).toEqual([
+      'A', 'maracá', "e'o", 'tambor',
+    ]);
   });
 });

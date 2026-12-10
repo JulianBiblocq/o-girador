@@ -8,6 +8,7 @@ import { sanitizePitchHz } from '../../../utils/pitchHzContract';
 import { getDrumPitchNoteInfo } from '../../../utils/audio/drumPitchToNote';
 import { useLutherieAudioPreview } from '../../oficina/useLutherieAudioPreview';
 import { PercussionTuningControl } from '../../PercussionTuningControl';
+import { VocalTonalityControlCard } from '../../voice/VocalTonalityControlCard';
 import { VocalTimbreSelector } from '../VocalTimbreSelector';
 
 interface InspectorTuningAndTransposeProps {
@@ -23,6 +24,7 @@ export const InspectorTuningAndTranspose: React.FC<InspectorTuningAndTransposePr
   instrumentId, trackLabel, patternId, patternLabel, activeTool, onTranspose, onPreviewDrum,
 }) => {
   const isFr = lang === 'fr';
+  const tracks = useSequencerStore((state) => state.tracks);
   const trackInstrumentIdx = useSequencerStore((state) => state.tracks.find((t) => t.id === trackId)?.instrumentIdx);
   const trackDecay = useSequencerStore((state) => state.tracks.find((t) => t.id === trackId)?.trackDecay ?? 100);
   const setTrackDecay = useSequencerStore((state) => state.setTrackDecay);
@@ -65,22 +67,12 @@ export const InspectorTuningAndTranspose: React.FC<InspectorTuningAndTransposePr
   }, [trackId, instrumentId, trackLabel, patternId, patternLabel, activeTool]);
 
   if (!isVoice && !isTunableDrum) return null;
-  const btnCls = 'h-7 flex items-center justify-center bg-[var(--cordel-parchment-bg)] hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-on-accent)] border border-[var(--cordel-ink-dark)] shadow-[1px_1px_0px_var(--cordel-ink-dark)] font-cactus font-bold text-xs rounded transition-colors cursor-pointer';
 
   return (
     <div className="border-t border-[var(--cordel-ink-dark)]/20 pt-1 flex flex-col gap-1.5 mt-auto shrink-0">
       {isVoice ? (
         <>
-          <div className="bg-[var(--cordel-parchment-bg)] border-2 border-[var(--cordel-ink-dark)] shadow-[2px_2px_0px_var(--cordel-ink-dark)] p-2 rounded-sm select-none">
-            <div className="text-xs font-cactus font-bold uppercase tracking-wider text-[var(--cordel-ink-dark)] mb-1.5">{isFr ? 'Transposition' : 'Transposição'}</div>
-            <div className="flex items-center justify-between gap-1.5">
-              <button type="button" onClick={() => onTranspose(-7)} className={`flex-1 ${btnCls}`} title={isFr ? 'Transposer de -7 demi-tons' : 'Transpor -7 semitons'}>-7</button>
-              <button type="button" onClick={() => onTranspose(-1)} className={`w-7 ${btnCls}`} title={isFr ? 'Transposer de -1 demi-ton' : 'Transpor -1 semitom'}>-</button>
-              <span className="w-8 text-center font-cactus font-black text-sm text-[var(--cordel-accent-readable)] tabular-nums">{vocalTransposeSteps > 0 ? `+${vocalTransposeSteps}` : vocalTransposeSteps}</span>
-              <button type="button" onClick={() => onTranspose(1)} className={`w-7 ${btnCls}`} title={isFr ? 'Transposer de +1 demi-ton' : 'Transpor +1 semitom'}>+</button>
-              <button type="button" onClick={() => onTranspose(7)} className={`flex-1 ${btnCls}`} title={isFr ? 'Transposer de +7 demi-tons' : 'Transpor +7 semitons'}>+7</button>
-            </div>
-          </div>
+          <VocalTonalityControlCard lang={lang} tracks={tracks} variant="inspector" />
           <VocalTimbreSelector lang={lang} />
         </>
       ) : (

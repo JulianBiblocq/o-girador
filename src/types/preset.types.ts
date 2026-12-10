@@ -57,6 +57,8 @@ export interface PresetMetadata {
   packTranspositionSemitones?: number;
   transpositionSemitones?: number;
   vocalTransposeSteps?: number;
+  firstVocalNote?: string;
+  savedCloudTranspositionSemitones?: number;
   vocalGrammarVersion?: number;
   alfaiaEquipment?: AlfaiaEquipmentMetadata | null;
   skinChorusAmount?: number;

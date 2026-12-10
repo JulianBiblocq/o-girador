@@ -24,7 +24,16 @@ export async function executeApplyPreset(
   vocalEngineService.disposeAllVocalPlayers();
   useSequencerStore.getState().resetFirstPassRegistry();
   sequencer.clearHistory();
-  const fullMeta = { toada: p.metadata?.toada || '', nacao: p.metadata?.nacao || '', compositor: p.metadata?.compositor || '', ritmo: p.metadata?.ritmo || '', rhythmSignals: p.metadata?.rhythmSignals || [], ...(p.metadata || {}) };
+  const targetTranspose = resolvePresetVocalTransposeSteps(p);
+  const fullMeta = {
+    toada: p.metadata?.toada || '',
+    nacao: p.metadata?.nacao || '',
+    compositor: p.metadata?.compositor || '',
+    ritmo: p.metadata?.ritmo || '',
+    rhythmSignals: p.metadata?.rhythmSignals || [],
+    ...(p.metadata || {}),
+    savedCloudTranspositionSemitones: targetTranspose,
+  };
   sequencer.setMetadata(fullMeta);
   useSequencerStore.getState().setMetadata(fullMeta);
 
@@ -39,7 +48,6 @@ export async function executeApplyPreset(
   const finalRodaOrder = [...validExisting, ...missing];
   loadedTracks.forEach((t) => { delete (t as any).radius; });
 
-  const targetTranspose = resolvePresetVocalTransposeSteps(p);
   const defaultBpm = Math.round(p.bpm || 90);
   const defaultTimeSig = p.timeSig || '4/4';
   const loadedBpms = p.measureBpms && Array.isArray(p.measureBpms) ? p.measureBpms.map((b: number) => Math.round(b)) : Array(loadedMeasures).fill(defaultBpm);

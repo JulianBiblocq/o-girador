@@ -1,6 +1,7 @@
 import { StateCreator } from 'zustand';
 import type { SequencerStore } from '../types/sequencerStoreTypes';
 import type { HistorySlice } from './historySliceTypes';
+import { prewarmProjectVocalDspBuffers } from '../../audio/vocalDsp/vocalDspPrewarmer';
 import {
   captureStructureSnapshot,
   popHistoryState,
@@ -76,14 +77,20 @@ export const createHistorySlice: StateCreator<SequencerStore, [], [], HistorySli
       flushPendingUndo();
       const state = get();
       if (state.tracksHistory.length === 0) return;
+      const prevSteps = state.vocalTransposeSteps ?? 0;
       set((prev) => (popHistoryState(prev, 'undo') as Partial<SequencerStore>) || {});
+      const nextSteps = get().vocalTransposeSteps ?? 0;
+      if (nextSteps !== prevSteps) prewarmProjectVocalDspBuffers(undefined, nextSteps);
     },
 
     handleRedo: () => {
       flushPendingUndo();
       const state = get();
       if (state.tracksRedoHistory.length === 0) return;
+      const prevSteps = state.vocalTransposeSteps ?? 0;
       set((prev) => (popHistoryState(prev, 'redo') as Partial<SequencerStore>) || {});
+      const nextSteps = get().vocalTransposeSteps ?? 0;
+      if (nextSteps !== prevSteps) prewarmProjectVocalDspBuffers(undefined, nextSteps);
     },
 
     clearHistory: () => {

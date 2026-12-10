@@ -1,12 +1,19 @@
 import type { Pattern } from '../../types';
+import { projectVocalNote, resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 
 const isStepValActive = (val: any) =>
   val !== 0 && val !== '0' && val !== '' && val !== undefined && val !== null && val !== '-';
 
-const sanitizeStepNote = (rawNote: string, rawSyl: string, ignorePitch?: boolean): string => {
+const sanitizeStepNote = (
+  rawNote: string,
+  rawSyl: string,
+  ignorePitch?: boolean,
+  deltaSemitones = 0,
+  troupeKey?: string
+): string => {
   const n = (rawNote || '').trim();
   const s = (rawSyl || '').trim();
-  if (!ignorePitch) return n;
+  if (!ignorePitch) return deltaSemitones !== 0 ? projectVocalNote(n, deltaSemitones, troupeKey) : n;
   return (n === '───' || n === '-' || s === '───') ? '───' : '';
 };
 
@@ -17,6 +24,9 @@ export interface SeparateVoiceMultiMeasureOpts {
   nextCoroIsBlockStart?: boolean;
   prevPuxIsBlockEnd?: boolean;
   prevCoroIsBlockEnd?: boolean;
+  vocalTransposeSteps?: number;
+  troupeKey?: string;
+  packTranspositionSemitones?: number;
 }
 
 export function extractSeparateVoiceStep(
@@ -63,16 +73,23 @@ export function extractSeparateVoiceStep(
 
   const puxIdx = puxOffset + i;
   const coroIdx = coroOffset + i;
+  const globalTransposeSteps = multiMeasureOpts?.vocalTransposeSteps ?? 0;
+  const troupeKey = multiMeasureOpts?.troupeKey;
+  const metaHint = multiMeasureOpts?.packTranspositionSemitones !== undefined
+    ? { packTranspositionSemitones: multiMeasureOpts.packTranspositionSemitones }
+    : undefined;
+  const deltaFor = (pat: Pattern | null | undefined) =>
+    resolveEffectiveVocalTransposeDelta(pat, undefined, globalTransposeSteps, metaHint);
 
   if (puxPattern && puxPlayingSteps && isStepValActive(puxPlayingSteps[puxIdx])) {
     pActive = true;
     pSyl = (puxPattern.lyrics?.[puxIdx] || '').trim();
-    pNote = sanitizeStepNote(puxPattern.notes?.[puxIdx] || '', pSyl, puxPattern.ignoreMelodyPitch);
+    pNote = sanitizeStepNote(puxPattern.notes?.[puxIdx] || '', pSyl, puxPattern.ignoreMelodyPitch, deltaFor(puxPattern), troupeKey);
   }
   if (coroPattern && coroPlayingSteps && isStepValActive(coroPlayingSteps[coroIdx])) {
     cActive = true;
     cSyl = (coroPattern.lyrics?.[coroIdx] || '').trim();
-    cNote = sanitizeStepNote(coroPattern.notes?.[coroIdx] || '', cSyl, coroPattern.ignoreMelodyPitch);
+    cNote = sanitizeStepNote(coroPattern.notes?.[coroIdx] || '', cSyl, coroPattern.ignoreMelodyPitch, deltaFor(coroPattern), troupeKey);
   }
 
   const isSolo = soloPlayId !== undefined && soloPlayId !== null;
@@ -86,7 +103,7 @@ export function extractSeparateVoiceStep(
       if (pTailPat) {
         pActive = true;
         pSyl = (pTailPat.tailLyrics?.[i] || '').trim();
-        pNote = sanitizeStepNote(pTailPat.tailNotes?.[i] || '', pSyl, pTailPat.ignoreMelodyPitch);
+        pNote = sanitizeStepNote(pTailPat.tailNotes?.[i] || '', pSyl, pTailPat.ignoreMelodyPitch, deltaFor(pTailPat), troupeKey);
       }
     }
     if (!cActive) {
@@ -96,7 +113,7 @@ export function extractSeparateVoiceStep(
       if (cTailPat) {
         cActive = true;
         cSyl = (cTailPat.tailLyrics?.[i] || '').trim();
-        cNote = sanitizeStepNote(cTailPat.tailNotes?.[i] || '', cSyl, cTailPat.ignoreMelodyPitch);
+        cNote = sanitizeStepNote(cTailPat.tailNotes?.[i] || '', cSyl, cTailPat.ignoreMelodyPitch, deltaFor(cTailPat), troupeKey);
       }
     }
   }
@@ -105,26 +122,26 @@ export function extractSeparateVoiceStep(
     if (!pActive && isStepValActive(puxPattern?.preRollActiveSteps?.[i])) {
       pActive = true;
       pSyl = (puxPattern?.preRollLyrics?.[i] || '').trim();
-      pNote = sanitizeStepNote(puxPattern?.preRollNotes?.[i] || '', pSyl, puxPattern?.ignoreMelodyPitch);
+      pNote = sanitizeStepNote(puxPattern?.preRollNotes?.[i] || '', pSyl, puxPattern?.ignoreMelodyPitch, deltaFor(puxPattern), troupeKey);
       pAnacrusis = true;
     }
     if (!cActive && isStepValActive(coroPattern?.preRollActiveSteps?.[i])) {
       cActive = true;
       cSyl = (coroPattern?.preRollLyrics?.[i] || '').trim();
-      cNote = sanitizeStepNote(coroPattern?.preRollNotes?.[i] || '', cSyl, coroPattern?.ignoreMelodyPitch);
+      cNote = sanitizeStepNote(coroPattern?.preRollNotes?.[i] || '', cSyl, coroPattern?.ignoreMelodyPitch, deltaFor(coroPattern), troupeKey);
       cAnacrusis = true;
     }
   } else if (i >= beatOneSpan) {
     if (!pActive && nextPuxIsBlockStart && isStepValActive(nextPuxPattern?.preRollActiveSteps?.[i])) {
       pActive = true;
       pSyl = (nextPuxPattern?.preRollLyrics?.[i] || '').trim();
-      pNote = sanitizeStepNote(nextPuxPattern?.preRollNotes?.[i] || '', pSyl, nextPuxPattern?.ignoreMelodyPitch);
+      pNote = sanitizeStepNote(nextPuxPattern?.preRollNotes?.[i] || '', pSyl, nextPuxPattern?.ignoreMelodyPitch, deltaFor(nextPuxPattern), troupeKey);
       pAnacrusis = true;
     }
     if (!cActive && nextCoroIsBlockStart && isStepValActive(nextCoroPattern?.preRollActiveSteps?.[i])) {
       cActive = true;
       cSyl = (nextCoroPattern?.preRollLyrics?.[i] || '').trim();
-      cNote = sanitizeStepNote(nextCoroPattern?.preRollNotes?.[i] || '', cSyl, nextCoroPattern?.ignoreMelodyPitch);
+      cNote = sanitizeStepNote(nextCoroPattern?.preRollNotes?.[i] || '', cSyl, nextCoroPattern?.ignoreMelodyPitch, deltaFor(nextCoroPattern), troupeKey);
       cAnacrusis = true;
     }
   }

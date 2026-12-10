@@ -17,3 +17,8 @@ declare module 'virtual:vocal-psola-worklet-code' {
   const vocalPsolaWorkletIIFECode: string;
   export default vocalPsolaWorkletIIFECode;
 }
+
+declare module 'virtual:signalsmith-stretch-wasm-base64' {
+  const signalsmithStretchWasmBase64: string;
+  export default signalsmithStretchWasmBase64;
+}

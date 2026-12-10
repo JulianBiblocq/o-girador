@@ -27,6 +27,7 @@ import { syncTrackChannels } from './syncTrackChannels';
 export interface TransportReadinessDeps {
   tracksRef: { current: Track[] };
   totalMeasuresRef: { current: number };
+  measureCountRef?: { current: number };
   measureTimeSigsRef: { current: Record<number, string> };
   soloPatternPlayIdRef: { current: number | null };
   soloPatternVariationIdRef?: { current: string | null };
@@ -43,7 +44,8 @@ const guardMs = <T>(p: Promise<T>, ms: number, fb: T): Promise<T> => {
 
 export async function ensureTransportPlayReady(
   activeEngine: AudioEngine | null,
-  deps: TransportReadinessDeps
+  deps: TransportReadinessDeps,
+  targetMeasure?: number
 ): Promise<Track[]> {
   deps.setIsLoading?.(true);
   try {
@@ -105,9 +107,15 @@ export async function ensureTransportPlayReady(
     }
 
     if (startTracks && startTracks.length > 0) {
-      try { await prewarmAndAwaitActiveElasticVocalAssets(1200); } catch (_) {}
-      prewarmVocalGraphForTracks(startTracks, eng);
       const st = useSequencerStore.getState();
+      const startMeasureIdx = targetMeasure ?? deps.measureCountRef?.current ?? (st.isLoopRegionActive && st.loopStartMeasure !== null ? st.loopStartMeasure : 0);
+      try {
+        await prewarmAndAwaitActiveElasticVocalAssets(1800, {
+          startMeasureIdx,
+          soloPatternPlayId: deps.soloPatternPlayIdRef.current,
+        });
+      } catch (_) {}
+      prewarmVocalGraphForTracks(startTracks, eng);
       const visTracks = resolveOrderedVisibleRodaTracks(startTracks, { showLinkedTracksOnRoda: st.showLinkedTracksOnRoda }, st.rodaTrackOrder);
       prewarmXiloAtlasForSongSync(visTracks, startTracks, Boolean(st.isLeftHanded), st.timeSig, deps.measureTimeSigsRef.current);
     }

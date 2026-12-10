@@ -6,7 +6,6 @@ import { useSequencerStore } from '../stores/useSequencerStore';
 import { useSequencer } from '../contexts/SequencerContext';
 import { useAudio } from '../contexts/AudioContext';
 import { useAuth } from '../contexts/AuthContext';
-import { LyricsAuthorshipModal } from './LyricsAuthorshipModal';
 import { DescriptionModal } from './DescriptionModal';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useRightSidebarKaraoke } from './right-sidebar/useRightSidebarKaraoke';
@@ -40,12 +39,12 @@ const RightSidebarComponent: React.FC<RightSidebarProps> = ({
   const karaokeContainerRef = React.useRef<HTMLDivElement>(null);
   const tracks = useSequencerStore(state => visible ? state.tracks : EMPTY_ARRAY);
   const { userProfile } = useAuth();
-  const [showAuthorshipModal, setShowAuthorshipModal] = React.useState(false);
   const [isDescriptionModalOpen, setIsDescriptionModalOpen] = React.useState(false);
   const [subTab, setSubTab] = React.useState<'toada' | 'info' | 'legendes' | 'sinais' | 'feedback'>('info');
   useRightSidebarKaraoke(visible, subTab, karaokeContainerRef);
   const audio = useAudio();
-  const { lang, letras, setLetras: onLetrasChange, metadata, handleExtractLyrics: onExtractLyrics } = sequencer;
+  const { lang, letras, metadata } = sequencer;
+  const fallbackLyrics = letras || ((metadata as any)?.lyrics as string) || '';
   const { isPlaying = false } = audio;
 
   const onMetadataChange = (newMeta: PresetMetadata) => {
@@ -102,7 +101,7 @@ const RightSidebarComponent: React.FC<RightSidebarProps> = ({
           )}
 
           {subTab === 'toada' && (
-            <RightSidebarToadaTab lang={lang} t={t} letras={letras} onLetrasChange={onLetrasChange} onExtractLyrics={onExtractLyrics} onOpenAuthorshipModal={() => setShowAuthorshipModal(true)} tracks={tracks} karaokeContainerRef={karaokeContainerRef} />
+            <RightSidebarToadaTab lang={lang} fallbackLyrics={fallbackLyrics} tracks={tracks} karaokeContainerRef={karaokeContainerRef} />
           )}
 
           {subTab === 'info' && (
@@ -126,7 +125,6 @@ const RightSidebarComponent: React.FC<RightSidebarProps> = ({
       {metadata && (
         <DescriptionModal isOpen={isDescriptionModalOpen} onClose={() => setIsDescriptionModalOpen(false)} metadata={metadata} onSaveDescription={handleSaveDescriptionFromModal} lang={lang} isPlaying={isPlaying} />
       )}
-      {showAuthorshipModal && <LyricsAuthorshipModal onClose={() => setShowAuthorshipModal(false)} />}
     </>
   );
 };

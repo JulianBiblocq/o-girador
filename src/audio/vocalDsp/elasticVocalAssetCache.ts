@@ -2,33 +2,52 @@
  * elasticVocalAssetCache.ts
  * Cache LRU borné et orchestration Web Worker des assets vocaux élastiques
  * indexés par `(patternKey, sampleRate, deltaSemitones)` — 100 % indépendant du BPM.
+ * Inclut la continuité live (fallback sur le dernier asset WSOLA chargé pendant le calcul Worker)
+ * et le versionnage `generationId` anti-engorgement (`elasticVocalWorkerQueue.ts`).
  */
 import type { VocalSyllableAnchor } from '../../types/pattern.types';
-import type {
-  PrepareElasticVocalAssetRequest,
-  PrepareElasticVocalAssetResponse,
-  VocalDspWorkerAnyResponse,
-} from '../../workers/vocalDsp.worker';
 import {
   buildElasticVocalAsset,
+  buildElasticVocalAssetAsync,
   type ElasticVocalAsset,
   extractMonoPcmFromAudioBuffer,
 } from './elasticVocalAssetBuilder';
+import {
+  advanceElasticVocalGeneration,
+  clearPendingElasticWorkerJobs,
+  enqueueElasticVocalWorkerJob,
+  evictPendingElasticJobsByPrefix,
+  getCurrentElasticVocalGeneration,
+  getOrCreateElasticWorker,
+  getPendingElasticPromises,
+  setElasticWorkerFactoryForTests,
+} from './elasticVocalWorkerQueue';
 import { registerVocalDspClearHook, registerVocalDspPrefixEvictionHook } from './vocalDspLruStore';
 
 export type { ElasticVocalAsset };
+export {
+  advanceElasticVocalGeneration,
+  getCurrentElasticVocalGeneration,
+  setElasticWorkerFactoryForTests,
+};
 
 export const DEFAULT_MAX_ELASTIC_VOCAL_ASSETS = 32;
 
 const assetCache = new Map<string, ElasticVocalAsset>();
-const pendingAssetPromises = new Map<string, Promise<ElasticVocalAsset>>();
 const assetReadyListeners = new Set<(asset: ElasticVocalAsset) => void>();
 const assetEvictListeners = new Set<(evictedKeys: string[]) => void>();
 const assetClearListeners = new Set<() => void>();
 
 let maxElasticAssets = DEFAULT_MAX_ELASTIC_VOCAL_ASSETS;
-let elasticWorkerInstance: Worker | null = null;
-const elasticWorkerResolvers = new Map<string, (res: PrepareElasticVocalAssetResponse) => void>();
+let vocalWorkletActiveFlag = false;
+
+export function setVocalWorkletActiveFlag(active: boolean): void {
+  vocalWorkletActiveFlag = Boolean(active);
+}
+
+export function isVocalWorkletActive(): boolean {
+  return vocalWorkletActiveFlag;
+}
 
 export function buildElasticVocalAssetKey(
   patternKey: string | number,
@@ -75,6 +94,35 @@ export function getCachedElasticVocalAsset(
   return getLruElasticAsset(buildElasticVocalAssetKey(patternKey, sampleRate, deltaSemitones, isPolyphonic));
 }
 
+/**
+ * Retourne le dernier asset élastique déjà en cache (idéalement déjà chargé dans le Worklet)
+ * pour un motif donné, afin d'assurer la continuité WSOLA au bon BPM pendant un calcul Worker.
+ */
+export function getLatestCachedElasticVocalAssetForPattern(
+  patternKey: string | number,
+  sampleRate: number,
+  isPolyphonic = false,
+  preferredAssetKeys?: ReadonlySet<string>
+): ElasticVocalAsset | undefined {
+  const targetPattern = String(patternKey);
+  const safeSr = Math.round(sampleRate > 0 ? sampleRate : 44100);
+  const poly = Boolean(isPolyphonic);
+  const entries = Array.from(assetCache.values());
+  let fallback: ElasticVocalAsset | undefined;
+
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const asset = entries[i];
+    if (asset.patternKey !== targetPattern) continue;
+    if (Math.round(asset.sampleRate) !== safeSr) continue;
+    if (Boolean(asset.isPolyphonic) !== poly) continue;
+    if (preferredAssetKeys && preferredAssetKeys.has(asset.assetKey)) {
+      return asset;
+    }
+    if (!fallback) fallback = asset;
+  }
+  return fallback;
+}
+
 function setLruElasticAsset(asset: ElasticVocalAsset): void {
   if (assetCache.has(asset.assetKey)) {
     assetCache.delete(asset.assetKey);
@@ -91,29 +139,6 @@ function setLruElasticAsset(asset: ElasticVocalAsset): void {
     assetEvictListeners.forEach((cb) => cb(evictedKeys));
   }
   assetReadyListeners.forEach((cb) => cb(asset));
-}
-
-function getElasticDspWorker(): Worker | null {
-  if (elasticWorkerInstance) return elasticWorkerInstance;
-  if (typeof Worker === 'undefined' || typeof window === 'undefined') return null;
-  try {
-    elasticWorkerInstance = new Worker(new URL('../../workers/vocalDsp.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    elasticWorkerInstance.onmessage = (e: MessageEvent<VocalDspWorkerAnyResponse>) => {
-      const data = e.data;
-      if (data && data.type === 'ELASTIC_VOCAL_ASSET_READY') {
-        const cb = elasticWorkerResolvers.get(data.requestId);
-        if (cb) {
-          elasticWorkerResolvers.delete(data.requestId);
-          cb(data);
-        }
-      }
-    };
-    return elasticWorkerInstance;
-  } catch {
-    return null;
-  }
 }
 
 export function getOrComputeElasticVocalAssetSync(
@@ -143,80 +168,70 @@ export function getOrComputeElasticVocalAssetSync(
   return asset;
 }
 
+export interface RequestElasticVocalAssetOptions {
+  priority?: number;
+  generationId?: number;
+}
+
 export async function requestElasticVocalAssetAsync(
   patternKey: string | number,
   sourceBuffer: AudioBuffer,
   deltaSemitones: number,
   vocalSyllableAnchors?: readonly VocalSyllableAnchor[],
   recordedBpm?: number,
-  isPolyphonic = false
-): Promise<ElasticVocalAsset> {
+  isPolyphonic = false,
+  options: RequestElasticVocalAssetOptions = {}
+): Promise<ElasticVocalAsset | null> {
   const assetKey = buildElasticVocalAssetKey(patternKey, sourceBuffer.sampleRate, deltaSemitones, isPolyphonic);
   const hit = getLruElasticAsset(assetKey);
   if (hit) return hit;
-  if (pendingAssetPromises.has(assetKey)) return pendingAssetPromises.get(assetKey)!;
 
-  const worker = getElasticDspWorker();
+  const worker = getOrCreateElasticWorker();
   if (!worker) {
-    return getOrComputeElasticVocalAssetSync(
-      patternKey,
-      sourceBuffer,
-      deltaSemitones,
-      vocalSyllableAnchors,
-      recordedBpm,
-      isPolyphonic
-    );
-  }
-
-  const requestId = `${assetKey}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const rawPcm = extractMonoPcmFromAudioBuffer(sourceBuffer);
-  const promise = new Promise<ElasticVocalAsset>((resolve) => {
-    elasticWorkerResolvers.set(requestId, (res) => {
-      pendingAssetPromises.delete(assetKey);
-      const protectedSpans = Array.from({ length: res.protectedSpanStarts.length }, (_, idx) => ({
-        startSample: res.protectedSpanStarts[idx],
-        endSample: res.protectedSpanEnds[idx],
-      }));
-      const asset: ElasticVocalAsset = {
-        assetKey: res.assetKey,
-        patternKey: res.patternKey,
-        sampleRate: res.sampleRate,
-        deltaSemitones: res.deltaSemitones,
-        pcm: res.pcm,
-        epochs: res.epochs,
-        epochPeriods: res.epochPeriods,
-        epochVoiced: res.epochVoiced,
-        protectedSpans,
-        isPolyphonic: Boolean(res.isPolyphonic),
-        durationSec: res.pcm.length / Math.max(1, res.sampleRate),
-      };
-      setLruElasticAsset(asset);
-      resolve(asset);
-    });
-
-    const req: PrepareElasticVocalAssetRequest = {
-      type: 'PREPARE_ELASTIC_VOCAL_ASSET',
-      requestId,
+    const rawPcm = extractMonoPcmFromAudioBuffer(sourceBuffer);
+    const asset = await buildElasticVocalAssetAsync({
       assetKey,
       patternKey: String(patternKey),
       rawPcm,
       sampleRate: sourceBuffer.sampleRate,
       deltaSemitones,
-      vocalSyllableAnchors: vocalSyllableAnchors ? vocalSyllableAnchors.map((a) => ({ ...a })) : undefined,
+      vocalSyllableAnchors,
       recordedBpm,
       isPolyphonic,
-    };
-    worker.postMessage(req, [rawPcm.buffer]);
-  });
+    });
+    setLruElasticAsset(asset);
+    return asset;
+  }
 
-  pendingAssetPromises.set(assetKey, promise);
-  return promise;
+  return enqueueElasticVocalWorkerJob(
+    {
+      assetKey,
+      patternKey: String(patternKey),
+      sourceBuffer,
+      deltaSemitones,
+      vocalSyllableAnchors,
+      recordedBpm,
+      isPolyphonic: Boolean(isPolyphonic),
+      priority: options.priority ?? 10,
+      generationId: options.generationId ?? getCurrentElasticVocalGeneration(),
+    },
+    (asset) => {
+      setLruElasticAsset(asset);
+    }
+  );
 }
 
-/** Attend de manière bornée la fin des pré-calculs d'assets élastiques déjà en cours (barrière à froid). */
-export async function awaitPendingElasticVocalAssets(timeoutMs = 1500): Promise<void> {
-  if (pendingAssetPromises.size === 0) return;
-  const all = Promise.allSettled(Array.from(pendingAssetPromises.values())).then(() => undefined);
+/**
+ * Attend de manière bornée la fin des pré-calculs d'assets élastiques déjà en cours.
+ * Si `targetAssetKeys` est fourni, attend exclusivement les motifs nécessaires au démarrage immédiat.
+ */
+export async function awaitPendingElasticVocalAssets(
+  timeoutMs = 1500,
+  targetAssetKeys?: readonly string[]
+): Promise<void> {
+  const pending = getPendingElasticPromises(targetAssetKeys);
+  if (pending.length === 0) return;
+  const all = Promise.allSettled(pending).then(() => undefined);
   let timer: ReturnType<typeof setTimeout> | null = null;
   await Promise.race([
     all,
@@ -238,10 +253,10 @@ export function evictElasticVocalAssetsByPrefix(baseKeyOrPatternId: string | num
   for (const key of Array.from(assetCache.keys())) {
     if (key.startsWith(directPrefix) || key.includes(suffixPrefix)) {
       assetCache.delete(key);
-      pendingAssetPromises.delete(key);
       removedKeys.push(key);
     }
   }
+  evictPendingElasticJobsByPrefix(token);
   if (removedKeys.length > 0) {
     assetEvictListeners.forEach((cb) => cb(removedKeys));
   }
@@ -250,7 +265,7 @@ export function evictElasticVocalAssetsByPrefix(baseKeyOrPatternId: string | num
 
 export function clearElasticVocalAssetCache(): void {
   assetCache.clear();
-  pendingAssetPromises.clear();
+  clearPendingElasticWorkerJobs();
   assetClearListeners.forEach((cb) => cb());
 }
 

@@ -58,6 +58,7 @@ export interface TriggerVocalVoiceMessage {
   trimStartSec: number;
   trimEndSec: number;
   gainLinear: number;
+  pitchRatio?: number;
   timeShiftFrames?: number;
 }
 

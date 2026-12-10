@@ -8,6 +8,7 @@ import { useSequencerStore } from '../stores/useSequencerStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import { buildToadaConductorSlots, deployToadaCycle } from './toadaArrangement';
 import { convertToadaPattern, isStepActive } from './toadaPatternConverter';
+import { extractPackReferenceLyrics } from './vocalLexicalWordReconciler';
 import {
   ensureToadaBusAndVocalTracks,
   resolveToadaPackHeaderMeta,
@@ -158,6 +159,10 @@ export async function importToadaPackIntoSequencer(
     store.setBpm(packBpm);
   }
   store.setMetadata(buildImportedToadaMetadata(store.metadata, pack, header));
+  const packRefLyrics = extractPackReferenceLyrics(pack);
+  if (packRefLyrics && !(store.letras || '').trim()) {
+    store.setLetras(packRefLyrics);
+  }
   store.setVocalTransposeSteps(totalTranspositionSt, { silentRestore: true });
   const prewarmBpm = options.preserveMasterBpm ? (store.bpm || packBpm) : packBpm;
   prewarmProjectVocalDspBuffers(prewarmBpm, totalTranspositionSt, true);

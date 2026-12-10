@@ -63,7 +63,7 @@ export async function handleTogglePlay(
     ctx.isPlaybackEndingRef.current = false; ctx.lastPlayedSignalIdRef.current = null;
     initialEngine?.stopAllBarulho();
 
-    const startTracks = await ensureTransportPlayReady(initialEngine, ctx);
+    const startTracks = await ensureTransportPlayReady(initialEngine, ctx, playOptions?.targetMeasure);
     if (launchSeq !== getPlayLaunchSeq()) return;
     const activeEngine = ctx.audioEngine || getAudioEngine();
     const rawCtx = (activeEngine?.getAudioContext?.() || Tone.getContext?.()?.rawContext || Tone.context) as AudioContext | undefined;

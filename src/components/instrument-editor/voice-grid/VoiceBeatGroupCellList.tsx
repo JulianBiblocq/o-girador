@@ -1,7 +1,9 @@
 
 import React from 'react';
 import { Pattern, StepSculptValue } from '../../../types';
+import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { isVoiceStepProlongation } from '../../../utils/musicTheory';
+import { projectVocalNote, resolveEffectiveVocalTransposeDelta } from '../../../utils/vocal/vocalNoteProjection';
 import { VoiceStepCell } from '../grid/VoiceStepCell';
 
 const getSculptNumber = (val: StepSculptValue | undefined, fallback = 100): number => {
@@ -51,6 +53,12 @@ export const VoiceBeatGroupCellList: React.FC<VoiceBeatGroupCellListProps> = Rea
     handleVoiceFocusStep, handleVoiceContextMenu, handleSelectStepForSculpt, handleVoiceNav, focusVoiceStep,
   } = props;
 
+  const vocalTransposeSteps = useSequencerStore((s) => s.vocalTransposeSteps ?? 0);
+  const metadata = useSequencerStore((s) => s.metadata);
+  const trackObj = useSequencerStore((s) => s.tracks.find((t) => t.id === trackId));
+  const transposeDelta = resolveEffectiveVocalTransposeDelta(pattern, trackObj, vocalTransposeSteps, metadata);
+  const troupeKeyHint = metadata?.troupeKey;
+
   const beatIdx = groupItem.beatIndex;
   const groupSteps = groupItem.steps;
   const currentRes = groupItem.resolution;
@@ -80,11 +88,12 @@ export const VoiceBeatGroupCellList: React.FC<VoiceBeatGroupCellListProps> = Rea
         {groupSteps.map((i, indexInGroup) => {
           const state = pattern?.activeSteps?.[i];
           const syl = pattern?.lyrics?.[i] || '';
-          const note = pattern?.notes?.[i] || '';
+          const rawNote = pattern?.notes?.[i] || '';
+          const note = projectVocalNote(rawNote, transposeDelta, troupeKeyHint);
           const isSelected = selectedPatternId === pattern.id && selectedStepIdx === i && Boolean(selectedStepIsPreRoll) === false;
           const isStepActive = (val: any) => val !== undefined && val !== null && val !== 0 && val !== '0';
           const curActive = isStepActive(state);
-          const curNoteTrim = (note || '').trim();
+          const curNoteTrim = (rawNote || '').trim();
           const prevActive = i > 0 ? isStepActive(pattern?.activeSteps?.[i - 1]) : false;
           const prevNote = i > 0 ? (pattern?.notes?.[i - 1] || '').trim() : '';
           const nextActive = i < (pattern?.steps ?? 16) - 1 ? isStepActive(pattern?.activeSteps?.[i + 1]) : false;

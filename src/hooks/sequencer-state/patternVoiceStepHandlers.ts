@@ -2,6 +2,11 @@ import { TrackGroup, Pattern } from '../../types';
 import { instrumentsConfig } from '../../data';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { cleanVoiceSyllableForDisplay } from '../../utils/musicTheory';
+import {
+  projectVocalNote,
+  resolveEffectiveVocalTransposeDelta,
+  SCIENTIFIC_PITCH_RE,
+} from '../../utils/vocal/vocalNoteProjection';
 
 export interface PatternVoiceStepContext {
   pushUndoState: () => void;
@@ -73,6 +78,12 @@ export function createPatternVoiceStepHandlers(ctx: PatternVoiceStepContext) {
             copySteps[stepIdx] = 0;
           } else {
             arrNotes[stepIdx] = val;
+            const trimmedPitch = val.trim();
+            if (SCIENTIFIC_PITCH_RE.test(trimmedPitch)) {
+              const st = useSequencerStore.getState();
+              const delta = resolveEffectiveVocalTransposeDelta(p, t, st.vocalTransposeSteps ?? 0, st.metadata);
+              arrNotes[stepIdx] = delta !== 0 ? projectVocalNote(trimmedPitch, -delta, st.metadata?.sungKey) : trimmedPitch;
+            }
             const instId = instrumentsConfig[t.instrumentIdx]?.id;
             const vocalRole = (instId === 'coro' || String(t.id) === 'coro') ? 'C' : 'P';
             if (!copySteps[stepIdx] || copySteps[stepIdx] === 0 || copySteps[stepIdx] === '0' || copySteps[stepIdx] === (vocalRole === 'P' ? 'C' : 'P')) {
@@ -98,7 +109,9 @@ export function createPatternVoiceStepHandlers(ctx: PatternVoiceStepContext) {
             patterns: t.patterns.map((p: Pattern) => {
               if (p.id !== patternId && String(p.id) !== String(patternId)) return p;
               const arrNotes = [...(p.notes || Array(p.steps).fill(''))];
-              arrNotes[stepIdx] = completedNote;
+              const st = useSequencerStore.getState();
+              const delta = resolveEffectiveVocalTransposeDelta(p, t, st.vocalTransposeSteps ?? 0, st.metadata);
+              arrNotes[stepIdx] = delta !== 0 ? projectVocalNote(completedNote, -delta, st.metadata?.sungKey) : completedNote;
               return { ...p, notes: arrNotes };
             })
           };

@@ -13,6 +13,7 @@ import {
   resolveEffectiveVoicePitch,
   type VoiceMelismaGlide,
 } from '../../utils/musicTheory';
+import { projectVocalNote } from '../../utils/vocal/vocalNoteProjection';
 import { getVoiceNoteStepsFromDecay, noteToFrequency } from './vocalSampleHelpers';
 
 export type VocalMidiZone = 'preRoll' | 'main' | 'tail';
@@ -128,8 +129,10 @@ export function resolveVocalMidiStepAction(params: {
   index: number;
   singleStepSec: number;
   decayVal?: number | number[];
+  transposeDelta?: number;
+  targetKeyHint?: string;
 }): VocalMidiStepAction {
-  const { pattern, zone, index, singleStepSec, decayVal } = params;
+  const { pattern, zone, index, singleStepSec, decayVal, transposeDelta = 0, targetKeyHint } = params;
   const preLen = pattern.preRollActiveSteps?.length || 0;
   const mainLen = pattern.steps || pattern.activeSteps?.length || 16;
   const tailLen = pattern.tailActiveSteps?.length || 0;
@@ -168,14 +171,15 @@ export function resolveVocalMidiStepAction(params: {
   }
   if (isProlongation || isMelisma) return { ...EMPTY_ACTION, isProlongation, isMelisma };
 
-  const attackNote = cur.note && !isVoiceHoldNote(cur.note) && cur.note !== '0' && cur.note !== '𝄽'
+  const rawAttackNote = cur.note && !isVoiceHoldNote(cur.note) && cur.note !== '0' && cur.note !== '𝄽'
     ? cur.note
     : (isRealSyllable ? prevPitch : '');
-  if (!attackNote || isVoiceHoldNote(attackNote)) return EMPTY_ACTION;
+  if (!rawAttackNote || isVoiceHoldNote(rawAttackNote)) return EMPTY_ACTION;
+  const attackNote = projectVocalNote(rawAttackNote, transposeDelta, targetKeyHint);
 
   let spanSteps = 1;
   const melismaGlides: VoiceMelismaGlide[] = [];
-  let runningPitch = attackNote;
+  let runningPitch = rawAttackNote;
   let nextIdx = unifiedIdx + 1;
 
   while (nextIdx < slots.length) {
@@ -183,9 +187,10 @@ export function resolveVocalMidiStepAction(params: {
     if (!next.active || hasRealVocalSyllable(next.lyric)) break;
     const crossing12h = next.zone === 'main' && next.localIdx === 0;
     if (isVoiceMelismaStep(true, true, next.note, runningPitch, next.lyric)) {
+      const projectedGlide = projectVocalNote(next.note, transposeDelta, targetKeyHint);
       melismaGlides.push({
-        note: next.note,
-        freq: noteToFrequency(next.note),
+        note: projectedGlide,
+        freq: noteToFrequency(projectedGlide),
         offsetSec: (nextIdx - unifiedIdx) * singleStepSec,
       });
       runningPitch = next.note;

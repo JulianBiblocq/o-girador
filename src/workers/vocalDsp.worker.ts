@@ -6,8 +6,9 @@
  * Opère sur des TypedArrays transférables (Transferable) sans copie mémoire.
  */
 import type { VocalSyllableAnchor } from '../types/pattern.types';
-import { buildElasticVocalAsset } from '../audio/vocalDsp/elasticVocalAssetBuilder';
+import { buildElasticVocalAssetAsync } from '../audio/vocalDsp/elasticVocalAssetBuilder';
 import { synthesizeTimePitchHybridTdPsola } from '../audio/vocalDsp/formantPreservingTimePitchEngine';
+import { preloadSignalsmithStretchWasm } from '../audio/vocalDsp/signalsmithStretchWasm';
 
 export interface VocalDspWorkerRequest {
   type?: 'LEGACY_TIME_PITCH';
@@ -40,6 +41,12 @@ export interface PrepareElasticVocalAssetRequest {
   vocalSyllableAnchors?: VocalSyllableAnchor[];
   recordedBpm?: number;
   isPolyphonic?: boolean;
+  generationId?: number;
+}
+
+export interface SetElasticGenerationRequest {
+  type: 'SET_ELASTIC_GENERATION';
+  generationId: number;
 }
 
 export interface PrepareElasticVocalAssetResponse {
@@ -49,6 +56,7 @@ export interface PrepareElasticVocalAssetResponse {
   patternKey: string;
   sampleRate: number;
   deltaSemitones: number;
+  bakedSemitones: number;
   pcm: Float32Array;
   epochs: Float32Array;
   epochPeriods: Float32Array;
@@ -56,10 +64,37 @@ export interface PrepareElasticVocalAssetResponse {
   protectedSpanStarts: Int32Array;
   protectedSpanEnds: Int32Array;
   isPolyphonic: boolean;
+  generationId: number;
 }
 
-export type VocalDspWorkerAnyRequest = VocalDspWorkerRequest | PrepareElasticVocalAssetRequest;
-export type VocalDspWorkerAnyResponse = VocalDspWorkerResponse | PrepareElasticVocalAssetResponse;
+export interface ElasticVocalAssetCancelledResponse {
+  type: 'ELASTIC_VOCAL_ASSET_CANCELLED';
+  requestId: string;
+  assetKey: string;
+  generationId: number;
+}
+
+export type VocalDspWorkerAnyRequest =
+  | VocalDspWorkerRequest
+  | PrepareElasticVocalAssetRequest
+  | SetElasticGenerationRequest;
+export type VocalDspWorkerAnyResponse =
+  | VocalDspWorkerResponse
+  | PrepareElasticVocalAssetResponse
+  | ElasticVocalAssetCancelledResponse;
+
+let workerActiveElasticGenerationId = 0;
+
+export function shouldSkipObsoleteElasticJob(
+  reqGenerationId: number | undefined,
+  activeGenerationId: number
+): boolean {
+  return reqGenerationId !== undefined && reqGenerationId < activeGenerationId;
+}
+
+export function setWorkerActiveElasticGenerationForTests(generationId: number): void {
+  workerActiveElasticGenerationId = Math.max(0, Math.floor(generationId));
+}
 
 export function processVocalDspRequest(req: VocalDspWorkerRequest): VocalDspWorkerResponse {
   const effectiveAlpha = Number.isFinite(req.timeStretchRatio) && req.timeStretchRatio! > 0
@@ -82,10 +117,10 @@ export function processVocalDspRequest(req: VocalDspWorkerRequest): VocalDspWork
   };
 }
 
-export function processElasticVocalAssetRequest(
+export async function processElasticVocalAssetRequest(
   req: PrepareElasticVocalAssetRequest
-): PrepareElasticVocalAssetResponse {
-  const asset = buildElasticVocalAsset({
+): Promise<PrepareElasticVocalAssetResponse> {
+  const asset = await buildElasticVocalAssetAsync({
     assetKey: req.assetKey,
     patternKey: req.patternKey,
     rawPcm: req.rawPcm,
@@ -111,6 +146,7 @@ export function processElasticVocalAssetRequest(
     patternKey: asset.patternKey,
     sampleRate: asset.sampleRate,
     deltaSemitones: asset.deltaSemitones,
+    bakedSemitones: asset.bakedSemitones,
     pcm: asset.pcm,
     epochs: asset.epochs,
     epochPeriods: asset.epochPeriods,
@@ -118,14 +154,45 @@ export function processElasticVocalAssetRequest(
     protectedSpanStarts,
     protectedSpanEnds,
     isPolyphonic: asset.isPolyphonic,
+    generationId: req.generationId ?? workerActiveElasticGenerationId,
   };
 }
 
 if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'function' && typeof window === 'undefined') {
-  self.onmessage = (event: MessageEvent<VocalDspWorkerAnyRequest>) => {
+  void preloadSignalsmithStretchWasm().catch(() => {});
+  self.onmessage = async (event: MessageEvent<VocalDspWorkerAnyRequest>) => {
     const data = event.data;
+    if (data && data.type === 'SET_ELASTIC_GENERATION') {
+      if (Number.isFinite(data.generationId) && data.generationId > workerActiveElasticGenerationId) {
+        workerActiveElasticGenerationId = data.generationId;
+      }
+      return;
+    }
     if (data && data.type === 'PREPARE_ELASTIC_VOCAL_ASSET') {
-      const res = processElasticVocalAssetRequest(data);
+      if (shouldSkipObsoleteElasticJob(data.generationId, workerActiveElasticGenerationId)) {
+        const cancelled: ElasticVocalAssetCancelledResponse = {
+          type: 'ELASTIC_VOCAL_ASSET_CANCELLED',
+          requestId: data.requestId,
+          assetKey: data.assetKey,
+          generationId: data.generationId ?? 0,
+        };
+        (self as any).postMessage(cancelled);
+        return;
+      }
+      if (data.generationId !== undefined && data.generationId > workerActiveElasticGenerationId) {
+        workerActiveElasticGenerationId = data.generationId;
+      }
+      const res = await processElasticVocalAssetRequest(data);
+      if (shouldSkipObsoleteElasticJob(data.generationId, workerActiveElasticGenerationId)) {
+        const cancelled: ElasticVocalAssetCancelledResponse = {
+          type: 'ELASTIC_VOCAL_ASSET_CANCELLED',
+          requestId: data.requestId,
+          assetKey: data.assetKey,
+          generationId: data.generationId ?? 0,
+        };
+        (self as any).postMessage(cancelled);
+        return;
+      }
       const transfer = [
         res.pcm.buffer,
         res.epochs.buffer,

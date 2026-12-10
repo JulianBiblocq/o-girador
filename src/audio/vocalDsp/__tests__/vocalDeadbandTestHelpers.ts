@@ -3,8 +3,10 @@
  * Signaux vocaux réalistes (baryton 105 Hz nasal H2/H3 > H1 + souffle + plosive)
  * et sonde de télémétrie pour la validation acoustique du Lot 1-bis (WSOLA bande morte & TD-PSOLA).
  */
+import assert from 'node:assert/strict';
 import { createElasticPsolaVoiceState, renderElasticTdPsolaFrames } from '../elasticTdPsolaKernel';
 import type { ElasticVocalAsset } from '../elasticVocalAssetBuilder';
+import { estimateF0ByAutocorrelation, measureHighFreqConsonantSpanSec } from './elasticVocalTestSignals';
 
 /**
  * Génère une voix masculine grave réaliste (`105 Hz`) avec formants nasaux (`H2/H3 > H1`),
@@ -129,4 +131,19 @@ export function renderElasticKernelWithTelemetry(
     jumpsSrc,
     maxGrainHopOut,
   };
+}
+
+/** Valide la stabilité WSOLA résiduelle sur `pitchRatio !== 1` (justesse + préservation consonantique). */
+export function assertWsolaResidualPitchShift(
+  asset: ElasticVocalAsset,
+  sampleRate: number,
+  pitchRatio: number
+): void {
+  const res = renderElasticKernelWithTelemetry(asset, sampleRate, 100, 112, (1.1 * 100) / 112, pitchRatio);
+  assert.ok(res.totalHops > 0);
+  const shiftedF0 = estimateF0ByAutocorrelation(res.pcm, sampleRate, 0.35, 0.85, 120, 500);
+  const centsErr = Math.abs(1200 * Math.log2(shiftedF0 / (220 * pitchRatio)));
+  assert.ok(centsErr < 15, `Dérive WSOLA résiduel +2 st trop élevée : ${centsErr.toFixed(2)} cents`);
+  const span = measureHighFreqConsonantSpanSec(res.pcm, sampleRate, 1);
+  assert.ok(span.endSec - span.startSec > 0.05);
 }

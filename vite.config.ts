@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { percussionWorkletPlugin } from './vite-plugins/percussionWorkletPlugin.ts';
 import { serveMixdownPlugin } from './vite-plugins/serveMixdownPlugin.ts';
+import { signalsmithWasmPlugin } from './vite-plugins/signalsmithWasmPlugin.ts';
 
 // Stratégie de mise en cache à la volée (Runtime Caching) pour la PWA
 const pwaRuntimeCaching = [
@@ -62,8 +63,12 @@ export default defineConfig(({ command }) => {
     esbuild: {
       drop: command === 'build' ? ['console', 'debugger'] : [],
     },
+    worker: {
+      plugins: () => [signalsmithWasmPlugin()],
+    },
     plugins: [
       percussionWorkletPlugin(),
+      signalsmithWasmPlugin(),
       react(),
       tailwindcss(),
       VitePWA({

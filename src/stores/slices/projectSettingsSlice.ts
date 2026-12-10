@@ -107,8 +107,8 @@ export const createProjectSettingsSlice: StateCreator<SequencerStore, [], [], Pr
       set({ selectedStepIdx: idx, selectedStepIsPreRoll: isPreRoll, selectedSubIndex: null, selectedStepRange: null }),
     setSelectedStepRange: (range) => set({ selectedStepRange: range }),
     setVocalTransposeSteps: (steps, options) => applyVocalTransposeStepsState(steps, set, get, options),
-    incrementVocalTransposeSteps: () => get().setVocalTransposeSteps(Math.min(12, (get().vocalTransposeSteps ?? 0) + 1)),
-    decrementVocalTransposeSteps: () => get().setVocalTransposeSteps(Math.max(-12, (get().vocalTransposeSteps ?? 0) - 1)),
+    incrementVocalTransposeSteps: () => get().setVocalTransposeSteps((get().vocalTransposeSteps ?? 0) + 1),
+    decrementVocalTransposeSteps: () => get().setVocalTransposeSteps((get().vocalTransposeSteps ?? 0) - 1),
     transposePatternNotes: (trackId, patternId, semitones) =>
       applyTransposePatternNotesState(trackId, patternId, semitones, set, get),
     handleExtractLyrics: () => set({ letras: extractLyricsFromTracks(get().tracks) }),

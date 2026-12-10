@@ -7,31 +7,19 @@
  */
 import type { Pattern } from '../types';
 import { cleanVoiceSyllableForDisplay, isKaraokeHiddenToken } from './musicTheory';
+import {
+  collectUnifiedLetraEntries,
+  type LetraStepZone,
+  type LetraSyllableItem,
+  type LetraTransposeOpts,
+  type LetraWordItem,
+  type RawLetraStepEntry,
+} from './vocalLetraStepCollector';
+import { reconcileSyllableWordsWithLexicon } from './vocalLexicalWordReconciler';
 
-export type LetraStepZone = 'preRoll' | 'main' | 'tail';
-
-export interface LetraSyllableItem {
-  step: number;
-  endStep: number;
-  cleanText: string;
-  hasSpace: boolean;
-  note?: string;
-  zone: LetraStepZone;
-  localStep: number;
-}
-
-export interface LetraWordItem {
-  startStep: number;
-  endStep: number;
-  fullWord: string;
-  syllables: LetraSyllableItem[];
-}
+export type { LetraStepZone, LetraSyllableItem, LetraTransposeOpts, LetraWordItem };
 
 const HOLD_ONLY_RE = /^[-─–—_~\s]+$/;
-
-function isActiveVal(val: unknown): boolean {
-  return val !== undefined && val !== null && val !== 0 && val !== '0' && val !== '' && val !== '-';
-}
 
 export function isLetraHoldToken(raw: string | undefined | null): boolean {
   if (raw === undefined || raw === null) return true;
@@ -40,73 +28,32 @@ export function isLetraHoldToken(raw: string | undefined | null): boolean {
   return HOLD_ONLY_RE.test(trimmed);
 }
 
-interface RawStepEntry {
-  globalStep: number;
-  localStep: number;
-  zone: LetraStepZone;
-  active: boolean;
-  lyric: string;
-  note: string;
-}
+type WordBoundaryMode = 'hyphens' | 'trailing_space' | 'lexicon';
 
-function collectUnifiedEntries(pattern: Pattern, defaultSteps = 16): RawStepEntry[] {
-  const entries: RawStepEntry[] = [];
-  const mainLen = pattern.steps || pattern.activeSteps?.length || defaultSteps;
+function detectWordBoundaryMode(entries: readonly RawLetraStepEntry[]): WordBoundaryMode {
+  let nonHoldCount = 0;
+  let trailingSpaceCount = 0;
 
-  if (pattern.preRollActiveSteps && pattern.preRollLyrics) {
-    const preLen = pattern.preRollActiveSteps.length || defaultSteps;
-    for (let s = 0; s < preLen; s++) {
-      entries.push({
-        globalStep: s - preLen,
-        localStep: s,
-        zone: 'preRoll',
-        active: isActiveVal(pattern.preRollActiveSteps[s]),
-        lyric: typeof pattern.preRollLyrics[s] === 'string' ? pattern.preRollLyrics[s] : '',
-        note: typeof pattern.preRollNotes?.[s] === 'string' ? pattern.preRollNotes[s].trim() : '',
-      });
-    }
-  }
-
-  if (pattern.activeSteps && pattern.lyrics) {
-    for (let s = 0; s < mainLen; s++) {
-      entries.push({
-        globalStep: s,
-        localStep: s,
-        zone: 'main',
-        active: isActiveVal(pattern.activeSteps[s]),
-        lyric: typeof pattern.lyrics[s] === 'string' ? pattern.lyrics[s] : '',
-        note: typeof pattern.notes?.[s] === 'string' ? pattern.notes[s].trim() : '',
-      });
-    }
-  }
-
-  if (pattern.tailActiveSteps && pattern.tailLyrics) {
-    const tailLen = pattern.tailActiveSteps.length;
-    for (let s = 0; s < tailLen; s++) {
-      entries.push({
-        globalStep: mainLen + s,
-        localStep: s,
-        zone: 'tail',
-        active: isActiveVal(pattern.tailActiveSteps[s]),
-        lyric: typeof pattern.tailLyrics[s] === 'string' ? pattern.tailLyrics[s] : '',
-        note: typeof pattern.tailNotes?.[s] === 'string' ? pattern.tailNotes[s].trim() : '',
-      });
-    }
-  }
-
-  return entries;
-}
-
-function detectUsesGrammarV2Hyphens(pattern: Pattern, entries: readonly RawStepEntry[]): boolean {
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     if (!e.active || !e.lyric) continue;
     const trimmed = e.lyric.trim();
-    if (trimmed.length > 1 && !HOLD_ONLY_RE.test(trimmed) && trimmed.endsWith('-')) {
-      return true;
+    if (!trimmed || HOLD_ONLY_RE.test(trimmed)) {
+      if (e.lyric.endsWith(' ') && nonHoldCount > 0) trailingSpaceCount++;
+      continue;
     }
+    if (isKaraokeHiddenToken(trimmed)) continue;
+    if (trimmed.length > 1 && trimmed.endsWith('-')) {
+      return 'hyphens';
+    }
+    nonHoldCount++;
+    if (e.lyric.endsWith(' ')) trailingSpaceCount++;
   }
-  return Boolean(pattern.cantadorPatternId);
+
+  if (trailingSpaceCount > 0 && trailingSpaceCount < nonHoldCount) {
+    return 'trailing_space';
+  }
+  return 'lexicon';
 }
 
 /**
@@ -115,13 +62,14 @@ function detectUsesGrammarV2Hyphens(pattern: Pattern, entries: readonly RawStepE
  */
 export function buildUnifiedPatternLetraWords(
   pattern: Pattern | undefined | null,
-  defaultSteps = 16
+  defaultSteps = 16,
+  transposeOpts?: LetraTransposeOpts
 ): LetraWordItem[] {
   if (!pattern) return [];
-  const entries = collectUnifiedEntries(pattern, defaultSteps);
+  const entries = collectUnifiedLetraEntries(pattern, defaultSteps, transposeOpts);
   if (entries.length === 0) return [];
 
-  const usesV2 = detectUsesGrammarV2Hyphens(pattern, entries);
+  const mode = detectWordBoundaryMode(entries);
   const words: LetraWordItem[] = [];
   let currentSyllables: LetraSyllableItem[] = [];
   let lastWordEndStep = 0;
@@ -166,8 +114,13 @@ export function buildUnifiedPatternLetraWords(
     const cleanText = cleanVoiceSyllableForDisplay(rawText);
     if (!cleanText) continue;
 
-    const joinsNext = usesV2 && trimmed.endsWith('-') && !hasTrailingSpace;
-    const closesWord = usesV2 ? !joinsNext : hasTrailingSpace;
+    const joinsNext = mode === 'hyphens' && trimmed.endsWith('-') && !hasTrailingSpace;
+    const closesWord =
+      mode === 'hyphens'
+        ? !joinsNext
+        : mode === 'trailing_space'
+          ? hasTrailingSpace
+          : true;
     const note = pattern.ignoreMelodyPitch
       ? undefined
       : (e.note && !HOLD_ONLY_RE.test(e.note) ? e.note : undefined);
@@ -187,6 +140,12 @@ export function buildUnifiedPatternLetraWords(
   }
 
   flushCurrent(lastWordEndStep);
+  if (mode === 'lexicon') {
+    return reconcileSyllableWordsWithLexicon(words, [
+      pattern.assignedLyricsText,
+      transposeOpts?.referenceText,
+    ]);
+  }
   return words;
 }
 

@@ -126,6 +126,7 @@ export function buildImportedToadaMetadata(
     packTranspositionSemitones: header.packTranspositionSt,
     transpositionSemitones: header.totalTranspositionSt,
     vocalTransposeSteps: header.totalTranspositionSt,
+    savedCloudTranspositionSemitones: header.totalTranspositionSt,
   };
 }
 

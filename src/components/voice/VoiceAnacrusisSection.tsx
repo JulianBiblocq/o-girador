@@ -4,7 +4,9 @@
  */
 import React, { useState } from 'react';
 import { Plus, Mic } from 'lucide-react';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import { isVoiceStepProlongation } from '../../utils/musicTheory';
+import { projectVocalNote, resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 import { VoiceStepCell } from '../instrument-editor/grid/VoiceStepCell';
 import type { VoiceAnacrusisProps } from './voiceAnacrusisTypes';
 
@@ -12,6 +14,11 @@ const isStepActive = (val: any) => val !== undefined && val !== null && val !== 
 
 export const VoiceAnacrusisSection: React.FC<VoiceAnacrusisProps> = (props) => {
   const { pattern, trackId, lang } = props;
+  const vocalTransposeSteps = useSequencerStore((s) => s.vocalTransposeSteps ?? 0);
+  const metadata = useSequencerStore((s) => s.metadata);
+  const trackObj = useSequencerStore((s) => s.tracks.find((t) => t.id === trackId));
+  const transposeDelta = resolveEffectiveVocalTransposeDelta(pattern, trackObj, vocalTransposeSteps, metadata);
+  const troupeKeyHint = metadata?.troupeKey;
   const hasActiveNotes = (pattern?.preRollActiveSteps?.some(isStepActive) ?? false) ||
     (pattern?.preRollLyrics?.some((l) => Boolean(l && l.trim())) ?? false) ||
     (pattern?.preRollNotes?.some((n) => Boolean(n && n.trim())) ?? false);
@@ -49,15 +56,16 @@ export const VoiceAnacrusisSection: React.FC<VoiceAnacrusisProps> = (props) => {
       {group.map((i, idxInGrp) => {
         const state = pattern?.preRollActiveSteps?.[i] ?? 0;
         const syl = pattern?.preRollLyrics?.[i] || '';
-        const note = pattern?.preRollNotes?.[i] || '';
+        const rawNote = pattern?.preRollNotes?.[i] || '';
+        const note = projectVocalNote(rawNote, transposeDelta, troupeKeyHint);
         const curActive = isStepActive(state);
         const prevActive = i > 0 ? isStepActive(pattern?.preRollActiveSteps?.[i - 1]) : false;
         const prevNote = i > 0 ? (pattern?.preRollNotes?.[i - 1] || '').trim() : '';
         const nextActive = i < preRollTotalSteps - 1 ? isStepActive(pattern?.preRollActiveSteps?.[i + 1]) : false;
         const nextNote = i < preRollTotalSteps - 1 ? (pattern?.preRollNotes?.[i + 1] || '').trim() : '';
         const nextSyl = i < preRollTotalSteps - 1 ? (pattern?.preRollLyrics?.[i + 1] || '').trim() : '';
-        const isProlongation = isVoiceStepProlongation(curActive, prevActive, note.trim(), prevNote, syl);
-        const isFollowedByProlongation = isVoiceStepProlongation(nextActive, curActive, nextNote, note.trim(), nextSyl);
+        const isProlongation = isVoiceStepProlongation(curActive, prevActive, rawNote.trim(), prevNote, syl);
+        const isFollowedByProlongation = isVoiceStepProlongation(nextActive, curActive, nextNote, rawNote.trim(), nextSyl);
 
         return (
           <VoiceStepCell

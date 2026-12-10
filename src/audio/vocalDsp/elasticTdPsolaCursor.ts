@@ -85,40 +85,13 @@ const MAX_SPAN_AVAIL_SHARE = 0.7;
 
 export function resolveStaticSrcSample(
   tauNom: number,
-  liveBpm: number,
-  recordedBpm: number,
+  _liveBpm: number,
+  _recordedBpm: number,
   trimStartSample: number,
   spans: readonly ProtectedConsonantSpan[],
-  bypassSpans = false,
-  pitchRatio = 1.0
+  _bypassSpans = true,
+  _pitchRatio = 1.0
 ): { srcSample: number; spanHint: number; inSpanIdx: number } {
-  const isUnityPitch = Math.abs(pitchRatio - 1.0) < 0.001;
-  if (bypassSpans || isUnityPitch || spans.length === 0) {
-    return { srcSample: Math.max(trimStartSample, tauNom), spanHint: spans.length, inSpanIdx: -1 };
-  }
-  const safePitch = Math.max(0.25, pitchRatio);
-  const v = clampElastic(liveBpm / Math.max(1, recordedBpm), 0.25, 4.0) / safePitch;
-  let prevEnd = trimStartSample;
-  for (let k = 0; k < spans.length; k++) {
-    const sp = spans[k];
-    if (sp.endSample <= trimStartSample) continue;
-    const rawLen = Math.max(1, sp.endSample - sp.startSample);
-    const avail = Math.max(1, sp.endSample - prevEnd);
-    const maxProtLen = Math.min(rawLen, (MAX_SPAN_AVAIL_SHARE * avail) / v);
-    const effStart = sp.endSample - maxProtLen;
-    const nomLen = v * maxProtLen;
-    const nomStart = sp.endSample - nomLen;
-    if (tauNom < nomStart) {
-      const nomSpan = Math.max(1, nomStart - prevEnd);
-      const frac = clampElastic((tauNom - prevEnd) / nomSpan, 0, 1);
-      return { srcSample: prevEnd + frac * Math.max(0, effStart - prevEnd), spanHint: k, inSpanIdx: -1 };
-    }
-    if (tauNom < sp.endSample) {
-      const frac = clampElastic((tauNom - nomStart) / Math.max(1e-6, nomLen), 0, 1);
-      return { srcSample: effStart + frac * maxProtLen, spanHint: k, inSpanIdx: k };
-    }
-    prevEnd = sp.endSample;
-  }
   return { srcSample: Math.max(trimStartSample, tauNom), spanHint: spans.length, inSpanIdx: -1 };
 }
 
@@ -162,73 +135,20 @@ export function syncPsolaGrainsToCursor(
 }
 
 /**
- * Avance continue C¹ du curseur source :
- * - À hauteur unitaire (`|pitchRatio - 1.0| < 0.001`) ou sur Coro polyphonique : suivi horloge
- *   direct sans spans à pente variable (`0.00 ms` sur T1, protection des consonnes assurée
- *   intrinsèquement par la bande morte et le report sur transitoire du noyau WSOLA).
- * - En transposition temps-réel (`|pitchRatio - 1.0| >= 0.001`) : préservation consonantique
- *   au pas exact `stepSrc = srRatio * pitchRatio` sans téléportation.
+ * Avance continue C¹ du curseur source pour toutes les voix WSOLA quel que soit `pitchRatio` :
+ * puisque `asset.pcm` conserve sa durée nominale `1.0`, le suivi d'horloge direct garantit
+ * `0.00 ms` de dérive sur T1 sans spans à pente variable.
  */
 export function advanceElasticSourceCursor(
   voice: ElasticPsolaVoiceState,
-  asset: ElasticPsolaCursorAsset,
+  _asset: ElasticPsolaCursorAsset,
   tauNom: number,
-  liveBpm: number,
-  stepSrc: number
+  _liveBpm: number,
+  _stepSrc: number
 ): void {
-  const spans = asset.protectedSpans;
   const dTau = Math.max(0, tauNom - voice.lastTauNom);
   voice.lastTauNom = tauNom;
-  const isUnityPitch = Math.abs(voice.pitchRatio - 1.0) < 0.001;
-
-  if (voice.isPolyphonic || isUnityPitch || spans.length === 0) {
-    const err = tauNom - voice.srcCursorSample;
-    voice.srcCursorSample = Math.abs(err) < 0.5 ? tauNom : voice.srcCursorSample + dTau + clampElastic(err * 0.03, -0.5, 0.5);
-    return;
-  }
-
-  while (voice.spanHint < spans.length && spans[voice.spanHint].endSample <= voice.trimStartSample) {
-    voice.spanHint++;
-  }
-  const k = voice.spanHint;
-  if (k >= spans.length) {
-    const err = tauNom - voice.srcCursorSample;
-    voice.srcCursorSample = Math.abs(err) < 0.5 ? tauNom : voice.srcCursorSample + dTau + clampElastic(err * 0.03, -0.5, 0.5);
-    return;
-  }
-
-  const sp = spans[k];
-  const prevEnd = k > 0 ? Math.max(voice.trimStartSample, spans[k - 1].endSample) : voice.trimStartSample;
-  const rawLen = Math.max(1, sp.endSample - sp.startSample);
-  const avail = Math.max(1, sp.endSample - prevEnd);
-  const safePitch = Math.max(0.25, voice.pitchRatio);
-  const v = clampElastic(liveBpm / voice.recordedBpm, 0.25, 4.0) / safePitch;
-  const maxProtLen = Math.min(rawLen, (MAX_SPAN_AVAIL_SHARE * avail) / v);
-  const effStart = sp.endSample - maxProtLen;
-  const nomLen = v * maxProtLen;
-  const nomStart = sp.endSample - nomLen;
-
-  if (voice.inConsonantSpanIdx === k) {
-    voice.srcCursorSample += stepSrc;
-    if (voice.srcCursorSample >= sp.endSample || tauNom >= sp.endSample) {
-      voice.inConsonantSpanIdx = -1;
-      voice.spanHint = k + 1;
-    }
-    return;
-  }
-
-  if (tauNom >= nomStart) {
-    voice.inConsonantSpanIdx = k;
-    voice.srcCursorSample += stepSrc;
-    if (voice.srcCursorSample >= sp.endSample || tauNom >= sp.endSample) {
-      voice.inConsonantSpanIdx = -1;
-      voice.spanHint = k + 1;
-    }
-    return;
-  }
-
-  const remSrc = Math.max(0, effStart - voice.srcCursorSample);
-  const remNom = Math.max(1, nomStart - tauNom);
-  const slope = clampElastic(remSrc / remNom, 0.25, 3.0);
-  voice.srcCursorSample = Math.min(effStart, voice.srcCursorSample + dTau * slope);
+  const err = tauNom - voice.srcCursorSample;
+  voice.srcCursorSample =
+    Math.abs(err) < 0.5 ? tauNom : voice.srcCursorSample + dTau + clampElastic(err * 0.03, -0.5, 0.5);
 }

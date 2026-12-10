@@ -4,6 +4,7 @@
  */
 import type { Pattern, VocalClipMeta } from '../types/store.types';
 import { normalizeVocalStepsV1ToV2 } from './vocalGrammarV2';
+import { sanitizeAssignedLyricsText } from './vocalLexicalWordReconciler';
 import { syncPatternVocalSyllableAnchors } from './vocal/vocalSyllableAnchorSanitizer';
 
 export function isStepActive(s: any): boolean {
@@ -78,7 +79,16 @@ function processSteps(
       const currentPitch = noteRaw && noteRaw !== '0' && noteRaw !== '───' ? noteRaw : (lastActivePitch || 'C4');
       lastActivePitch = currentPitch; attackHeadIdx = idx; spanSteps = 1;
       activeSteps[idx] = roleSymbol; notes[idx] = ignoreMelodyPitch ? '' : currentPitch;
-      lyrics[idx] = (sylRaw && sylRaw !== '_' && sylRaw !== '0' && sylRaw !== '𝄽') ? sylStr : '';
+      let formattedSyl = (sylRaw && sylRaw !== '_' && sylRaw !== '0' && sylRaw !== '𝄽') ? sylStr : '';
+      if (
+        formattedSyl &&
+        (s.syllabic === 'begin' || s.syllabic === 'middle') &&
+        !formattedSyl.trimEnd().endsWith('-') &&
+        !formattedSyl.endsWith(' ')
+      ) {
+        formattedSyl = `${formattedSyl.trimEnd()}-`;
+      }
+      lyrics[idx] = formattedSyl;
       if (s.velocity !== undefined) volumes[idx] = s.velocity;
     }
   }
@@ -134,7 +144,12 @@ export function convertToadaPattern(
   const seedPitchForMain = pre.lastActivePitch;
   const normMain = normalizeVocalStepsV1ToV2([...mainRaw, ...tailRaw], gVer, seedPitchForMain || null);
   const fullMain = processSteps(normMain, stepsCount + 4, roleSymbol, ignoreMelodyPitch, seedPitchForMain);
-  fillMissingAttackLyrics(fullMain.activeSteps, fullMain.lyrics, p.assignedLyricsText);
+  const rawAssignedLyrics =
+    typeof p.assignedLyricsText === 'string' && p.assignedLyricsText.trim()
+      ? p.assignedLyricsText
+      : (typeof p.lyrics === 'string' ? p.lyrics : '');
+  const assignedLyricsText = sanitizeAssignedLyricsText(rawAssignedLyrics) || undefined;
+  fillMissingAttackLyrics(fullMain.activeSteps, fullMain.lyrics, assignedLyricsText);
   const hasTailBeat = Boolean(p.hasTailBeat || p.exitBeat === 1 || normMain.slice(stepsCount, stepsCount + 4).some(isStepActive));
   const variant = p.variants?.[p.activeVariantKey] || (Object.values(p.variants || {})[0] as any);
   const cantadorPatternId = p.id !== undefined && p.id !== null ? String(p.id) : undefined;
@@ -156,6 +171,7 @@ export function convertToadaPattern(
     ignoreMelodyPitch, hasTailBeat, packTranspositionSemitones: Number(p.transpositionSemitones ?? clonedClipMeta?.packTranspositionSemitones ?? 0),
     preRollActiveSteps: pre.activeSteps, preRollNotes: pre.notes, preRollLyrics: pre.lyrics,
     preRollVolumes: pre.volumes, preRollDecays: pre.decays, hasAnacrusis,
+    ...(assignedLyricsText ? { assignedLyricsText } : {}),
   };
   syncPatternVocalSyllableAnchors(converted, rawAnchors);
   return converted;

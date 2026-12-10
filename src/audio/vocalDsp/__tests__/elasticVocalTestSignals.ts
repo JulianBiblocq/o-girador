@@ -3,10 +3,11 @@
  * Générateurs de signaux vocaux synthétiques, analyseurs acoustiques (F0, énergie HF/LF)
  * et pilotes de rendu kernel/Worklet pour la suite `elasticVocalWorkletAndAnchors.test.ts`.
  */
+import assert from 'node:assert/strict';
 import { VocalPsolaEngineProcessor } from '../../worklet/vocalPsolaEngineProcessor';
 import type { VocalTempoHorizonSegment } from '../../worklet/vocalPsolaWorkletTypes';
 import { createElasticPsolaVoiceState, renderElasticTdPsolaFrames } from '../elasticTdPsolaKernel';
-import type { ElasticVocalAsset } from '../elasticVocalAssetBuilder';
+import { buildElasticVocalAssetAsync, type ElasticVocalAsset } from '../elasticVocalAssetBuilder';
 
 /**
  * Génère une voyelle synthétique réaliste à `f0Hz` avec H2 dominant H1 de `+12 dB` (`ampH2 = 4 * ampH1`).
@@ -233,4 +234,39 @@ export function createLoadedWorkletProcessor(
   );
   proc.handleMessage({ type: 'SET_TEMPO_HORIZON', segments: horizon }, sampleRate);
   return proc;
+}
+
+/**
+ * Valide le contrat WSOLA pur (`useWsolaBlend === 1`), `bakedSemitones` Signalsmith
+ * et l'ancrage exact de `t1OffsetSec` (`0.00 ms` de dérive) sur un asset vocal.
+ */
+export async function assertPureWsolaBakedAndAnchorContract(
+  asset: ElasticVocalAsset,
+  rawPcm: Float32Array,
+  sampleRate: number
+): Promise<void> {
+  assert.equal(asset.epochs.length, 0);
+  assert.equal(asset.epochPeriods.length, 0);
+  assert.equal(asset.bakedSemitones, 0);
+  assert.equal(asset.pcm.length, rawPcm.length);
+
+  const baked = await buildElasticVocalAssetAsync({
+    assetKey: `${asset.assetKey}_plus2`,
+    patternKey: asset.patternKey,
+    rawPcm,
+    sampleRate,
+    deltaSemitones: 2,
+  });
+  assert.equal(baked.bakedSemitones, 2);
+  assert.equal(baked.pcm.length, rawPcm.length);
+
+  const t1OffsetSec = 0.25;
+  const voice = createElasticPsolaVoiceState(
+    { recordedBpm: 100, t1OffsetSec, trimStartSec: 0, trimEndSec: baked.durationSec },
+    baked,
+    sampleRate
+  );
+  renderElasticTdPsolaFrames(voice, baked, new Float32Array(1), new Float64Array([0]), new Float32Array([115]), 1, sampleRate);
+  assert.equal(voice.useWsolaBlend, 1);
+  assert.equal(voice.srcCursorSample, t1OffsetSec * sampleRate);
 }

@@ -11,6 +11,7 @@ import {
   isVoiceHoldNote, isVoiceMelismaStep, isVoiceStepProlongation, resolveEffectiveVoicePitch, type VoiceMelismaGlide,
 } from '../musicTheory';
 import { resolveVocalPhraseInfo } from '../vocalPhraseBlock';
+import { projectVocalNote } from '../vocal/vocalNoteProjection';
 import { capVoiceNoteSteps } from '../voiceNoteDuration';
 
 function triggerOfflineSynthVoice(
@@ -66,8 +67,12 @@ export function scheduleOfflineVocalSynthForMeasure(params: {
   ctx: OfflineAudioContext; dest: AudioNode; track: any; pattern: any; measureIdx: number;
   timing: BaqueCycleTimingResult; timeSig: string; bpm: number; globalSwing: any;
   presetId: VocalPresetId; referencePitchHz?: number; ignoreGlobalPitch?: boolean;
+  transposeDelta?: number; targetKeyHint?: string;
 }): void {
-  const { ctx, dest, track, pattern, measureIdx, timing, timeSig, bpm, globalSwing, presetId, referencePitchHz, ignoreGlobalPitch } = params;
+  const {
+    ctx, dest, track, pattern, measureIdx, timing, timeSig, bpm, globalSwing,
+    presetId, referencePitchHz, ignoreGlobalPitch, transposeDelta = 0, targetKeyHint,
+  } = params;
   if (!pattern || pattern.ignoreMelodyPitch || ignoreGlobalPitch) return;
 
   const phrase = resolveVocalPhraseInfo({ pattern, measureIdx, beatsPerMeasure: getBeatsPerMeasure(timeSig), isSolo: false, soloMeasureCounter: 0 });
@@ -96,9 +101,16 @@ export function scheduleOfflineVocalSynthForMeasure(params: {
     const microRaw = pattern.microtimings?.[cellIdx] ?? 0;
     const microPct = Array.isArray(microRaw) ? (microRaw[0] ?? 0) : Number(microRaw) || 0;
     const { spanSteps, melismaGlides } = scanVoiceLegatoChain(pattern.activeSteps, pattern.notes, lyrics, cellIdx, totalSteps, noteVal, singleStepSec);
+    const projectedNote = projectVocalNote(noteVal, transposeDelta, targetKeyHint);
+    const projectedGlides = transposeDelta !== 0
+      ? melismaGlides.map((g) => {
+          const pNote = projectVocalNote(g.note, transposeDelta, targetKeyHint);
+          return { ...g, note: pNote, freq: noteToFrequency(pNote, referencePitchHz) };
+        })
+      : melismaGlides;
     const decayRaw = pattern.decays?.[cellIdx] ?? 10;
     const decayNum = Array.isArray(decayRaw) ? (decayRaw[0] ?? 10) : Number(decayRaw) || 10;
     const effSteps = capVoiceNoteSteps({ spanSteps, decaySteps: getVoiceNoteStepsFromDecay(decayNum), activeSteps: pattern.activeSteps, startIdx: cellIdx + spanSteps, totalSteps });
-    triggerOfflineSynthVoice(ctx, dest, presetId, noteToFrequency(noteVal, referencePitchHz), baseTime + balanco + (microPct / 100) * singleStepSec * 0.5, Math.max(0.05, effSteps * singleStepSec * 0.95), 0.85, melismaGlides);
+    triggerOfflineSynthVoice(ctx, dest, presetId, noteToFrequency(projectedNote, referencePitchHz), baseTime + balanco + (microPct / 100) * singleStepSec * 0.5, Math.max(0.05, effSteps * singleStepSec * 0.95), 0.85, projectedGlides);
   }
 }

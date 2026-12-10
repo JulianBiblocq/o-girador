@@ -7,7 +7,11 @@
 import vocalWorkletIIFECode from 'virtual:vocal-psola-worklet-code';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { unwrapNativeAudioContext } from '../../utils/audio/unwrapNativeAudioContext';
-import { type ElasticVocalAsset, registerElasticAssetCallbacks } from '../vocalDsp/elasticVocalAssetCache';
+import {
+  type ElasticVocalAsset,
+  registerElasticAssetCallbacks,
+  setVocalWorkletActiveFlag,
+} from '../vocalDsp/elasticVocalAssetCache';
 import {
   type LoadVocalAssetMessage,
   type TriggerVocalVoiceMessage,
@@ -46,6 +50,10 @@ export class VocalPsolaWorkletManager {
 
   public hasAssetLoaded(assetKey: string): boolean {
     return this.loadedAssetKeys.has(assetKey);
+  }
+
+  public getLoadedAssetKeys(): ReadonlySet<string> {
+    return this.loadedAssetKeys;
   }
 
   public getSampleRate(): number {
@@ -104,6 +112,7 @@ export class VocalPsolaWorkletManager {
         node.onprocessorerror = (err) => {
           console.error('[VocalPsolaWorklet] Processor runtime error:', err);
           this._isReady = false;
+          setVocalWorkletActiveFlag(false);
           try { node.disconnect(); } catch (_) {}
           this.workletNode = null;
         };
@@ -126,6 +135,7 @@ export class VocalPsolaWorkletManager {
           this.postMessage({ type: 'SET_TEMPO_HORIZON', segments: this.compiledHorizon });
         }
         this._isReady = true;
+        setVocalWorkletActiveFlag(true);
         return true;
       })
       .catch((err) => {
@@ -275,6 +285,7 @@ export class VocalPsolaWorkletManager {
 
   public dispose(): void {
     this._isReady = false;
+    setVocalWorkletActiveFlag(false);
     this.initPromise = null;
     this.stopAllVoices();
     this.loadedAssetKeys.clear();

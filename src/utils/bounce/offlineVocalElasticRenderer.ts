@@ -1,15 +1,17 @@
 /**
  * offlineVocalElasticRenderer.ts
- * Rendu hors-ligne des phrases vocales Toada par le noyau partagé `elasticTdPsolaKernel.ts`
- * asservi à la trajectoire exacte des tempos (`immediate`, `ramp`, `bezier`),
- * avec préservation `vocalSyllableAnchors` et passe LPC si `deltaSemitones !== 0`.
+ * Rendu hors-ligne des phrases vocales Toada :
+ * - Transposition studio `Signalsmith Stretch` C++/WASM (`rate = 1.0`, `formantCompensation = true`,
+ *   `tonalityHz = 7000`, `bakedSemitones = deltaSemitones`) -> `pitchRatio = 1.0` sans double-découpage.
+ * - Asservissement temporel exact (`immediate`, `ramp`, `bezier`) par `elasticTdPsolaKernel.ts`
+ *   (bypass `1:1` continu pur à tempo nominal).
  */
 import {
   createElasticPsolaVoiceState,
   renderElasticTdPsolaFrames,
 } from '../../audio/vocalDsp/elasticTdPsolaKernel';
 import {
-  buildElasticVocalAsset,
+  buildElasticVocalAssetAsync,
   extractMonoPcmFromAudioBuffer,
 } from '../../audio/vocalDsp/elasticVocalAssetBuilder';
 import type { VocalTempoCurveType, VocalTempoHorizonSegment } from '../../audio/worklet/vocalPsolaWorkletTypes';
@@ -73,7 +75,7 @@ export function buildOfflineVocalTempoHorizon(
  * Synthétise hors-ligne une phrase vocale sur toute sa durée (anacrouse + mesures + chute +1T)
  * en suivant exactement la trajectoire BPM / courbes `compiledHorizon`.
  */
-export function renderOfflineElasticVocalPhrase(params: {
+export async function renderOfflineElasticVocalPhrase(params: {
   ctx: BaseAudioContext;
   patternKey: string;
   rawBuffer: AudioBuffer;
@@ -85,7 +87,7 @@ export function renderOfflineElasticVocalPhrase(params: {
   nudgeMs: number;
   balancoOffsetSec: number;
   isPolyphonic?: boolean;
-}): { buffer: AudioBuffer; startSec: number } | null {
+}): Promise<{ buffer: AudioBuffer; startSec: number } | null> {
   const {
     ctx,
     patternKey,
@@ -106,7 +108,7 @@ export function renderOfflineElasticVocalPhrase(params: {
   const rawPcm = extractMonoPcmFromAudioBuffer(rawBuffer);
   const anchors = pattern.vocalSyllableAnchors ?? clip?.vocalSyllableAnchors;
 
-  const asset = buildElasticVocalAsset({
+  const asset = await buildElasticVocalAssetAsync({
     assetKey: `${patternKey}_offline_${Math.round(deltaSemitones * 100)}`,
     patternKey,
     rawPcm,
@@ -135,8 +137,11 @@ export function renderOfflineElasticVocalPhrase(params: {
   const renderStartFrame = Math.max(0, Math.floor((approxStartSec - 0.15) * sr));
   const maxFrames = Math.max(OFFLINE_BLOCK_FRAMES, Math.ceil((Math.max(1, trimEndSec - trimStartSec) * 3.0 + 1.2) * sr));
 
+  const clampedDelta = Math.max(-12, Math.min(12, Number.isFinite(deltaSemitones) ? deltaSemitones : 0));
+  const residualSemitones = clampedDelta - Number(asset.bakedSemitones ?? 0);
+  const pitchRatio = Math.abs(residualSemitones) < 0.01 ? 1.0 : Math.pow(2, residualSemitones / 12);
   const voice = createElasticPsolaVoiceState(
-    { recordedBpm: recBpm, t1OffsetSec, trimStartSec, trimEndSec, isPolyphonic: Boolean(isPolyphonic) },
+    { recordedBpm: recBpm, t1OffsetSec, trimStartSec, trimEndSec, isPolyphonic: Boolean(isPolyphonic), pitchRatio },
     asset,
     sr
   );

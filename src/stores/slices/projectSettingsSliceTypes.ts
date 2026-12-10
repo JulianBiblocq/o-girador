@@ -57,7 +57,10 @@ export interface ProjectSettingsSlice {
   setSelectedStepIdx: (idx: number | null, isPreRoll?: boolean, subIndex?: 0 | 1 | null) => void;
   setSelectedStepIndex: (idx: number | null, isPreRoll?: boolean) => void;
   setSelectedStepRange: (range: SelectedStepRange | null) => void;
-  setVocalTransposeSteps: (steps: number, options?: { silentRestore?: boolean }) => void;
+  setVocalTransposeSteps: (
+    steps: number,
+    options?: { silentRestore?: boolean; skipUndo?: boolean; previewNote?: boolean }
+  ) => void;
   incrementVocalTransposeSteps: () => void;
   decrementVocalTransposeSteps: () => void;
   transposePatternNotes: (trackId: number, patternId: string | number, semitones: number) => void;

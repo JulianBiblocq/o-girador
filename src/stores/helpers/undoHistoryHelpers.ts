@@ -10,6 +10,9 @@ export interface StructureSnapshot {
   songSections: SongSection[];
   songMarkers: SongMarker[];
   vocalTransposeSteps?: number;
+  troupeKey?: string;
+  transpositionSemitones?: number;
+  firstVocalNote?: string;
 }
 
 export interface PendingUndoSnapshot {
@@ -68,6 +71,7 @@ export const captureStructureSnapshot = (state: {
   songSections?: SongSection[];
   songMarkers?: SongMarker[];
   vocalTransposeSteps?: number;
+  metadata?: Record<string, any>;
 }): StructureSnapshot => ({
   totalMeasures: state.totalMeasures,
   measureTimeSigs: state.measureTimeSigs ? [...state.measureTimeSigs] : [],
@@ -78,9 +82,16 @@ export const captureStructureSnapshot = (state: {
   songSections: state.songSections ? [...state.songSections] : [],
   songMarkers: state.songMarkers ? [...state.songMarkers] : [],
   vocalTransposeSteps: state.vocalTransposeSteps ?? 0,
+  troupeKey: state.metadata?.troupeKey,
+  transpositionSemitones: state.metadata?.transpositionSemitones,
+  firstVocalNote: state.metadata?.firstVocalNote,
 });
 
-export const applyStructureSnapshot = (target: Record<string, any>, snap: StructureSnapshot): void => {
+export const applyStructureSnapshot = (
+  target: Record<string, any>,
+  snap: StructureSnapshot,
+  prevMetadata?: Record<string, any>
+): void => {
   if (snap.totalMeasures !== undefined) target.totalMeasures = snap.totalMeasures;
   target.measureTimeSigs = snap.measureTimeSigs;
   target.measureBpms = snap.measureBpms;
@@ -89,7 +100,18 @@ export const applyStructureSnapshot = (target: Record<string, any>, snap: Struct
   if (snap.measureVolTransitions) target.measureVolTransitions = snap.measureVolTransitions;
   if (snap.songSections) target.songSections = snap.songSections;
   if (snap.songMarkers) target.songMarkers = snap.songMarkers;
-  if (snap.vocalTransposeSteps !== undefined) target.vocalTransposeSteps = snap.vocalTransposeSteps;
+  if (snap.vocalTransposeSteps !== undefined) {
+    target.vocalTransposeSteps = snap.vocalTransposeSteps;
+    if (prevMetadata) {
+      target.metadata = {
+        ...prevMetadata,
+        vocalTransposeSteps: snap.vocalTransposeSteps,
+        transpositionSemitones: snap.transpositionSemitones ?? snap.vocalTransposeSteps,
+        ...(snap.troupeKey !== undefined ? { troupeKey: snap.troupeKey } : {}),
+        ...(snap.firstVocalNote !== undefined ? { firstVocalNote: snap.firstVocalNote } : {}),
+      };
+    }
+  }
 };
 
 export const popHistoryState = (
@@ -125,7 +147,7 @@ export const popHistoryState = (
   };
 
   if (poppedTracks) updates.tracks = poppedTracks;
-  if (poppedStruct) applyStructureSnapshot(updates, poppedStruct);
+  if (poppedStruct) applyStructureSnapshot(updates, poppedStruct, prev.metadata);
 
   return updates;
 };

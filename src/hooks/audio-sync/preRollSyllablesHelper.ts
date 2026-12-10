@@ -16,6 +16,7 @@ import { playNativeVoiceSynth } from '../../audio/nativeSynths';
 import { audioEngine } from './audioEngineNodes';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useAudioStore } from '../../stores/useAudioStore';
+import { resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 
 export function schedulePreRollSyllables(
   track: Track,
@@ -30,10 +31,17 @@ export function schedulePreRollSyllables(
   if (!activePattern.preRollActiveSteps) return;
   const preRollTotal = activePattern.preRollActiveSteps.length || 16;
   const currentVocalMode = explicitVocalMode ?? useAudioStore.getState().vocalMode;
+  const seqState = useSequencerStore.getState();
   const isPitchIgnored = Boolean(
-    activePattern.ignoreMelodyPitch || useSequencerStore.getState().metadata?.ignoreMelodyPitch
+    activePattern.ignoreMelodyPitch || seqState.metadata?.ignoreMelodyPitch
   );
   const allowSynth = shouldTriggerVocalMidiSynth(currentVocalMode, hasVocalSample, isPitchIgnored);
+  const transposeDelta = resolveEffectiveVocalTransposeDelta(
+    activePattern,
+    track,
+    seqState.vocalTransposeSteps ?? 0,
+    seqState.metadata
+  );
 
   for (let s = 0; s < preRollTotal; s++) {
     const preRollState = activePattern.preRollActiveSteps[s];
@@ -55,6 +63,8 @@ export function schedulePreRollSyllables(
       index: s,
       singleStepSec: runwayStepDurationSec,
       decayVal: activePattern.preRollDecays?.[s] ?? 10,
+      transposeDelta,
+      targetKeyHint: seqState.metadata?.troupeKey,
     });
     if (!action.shouldAttack) continue;
 

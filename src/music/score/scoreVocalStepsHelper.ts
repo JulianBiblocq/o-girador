@@ -5,6 +5,7 @@
  */
 import { isVoiceHoldNote, isVoiceMelismaStep, isVoiceStepProlongation, cleanVoiceSyllableForDisplay } from '../../utils/musicTheory';
 import { isExplicitRestToken, normalizeElisionApostrophes } from '../../utils/vocalGrammarV2';
+import { resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 import { parsePitchString, resolveMeasureAccidentals, transposePitch } from './scorePitchHelper';
 import type { QuantizableInterval } from './scoreRhythmQuantizer';
 import { TICKS_TO_DIV, type ScoreLyricEvent, type ScorePitch } from './scoreTypes';
@@ -34,14 +35,8 @@ export function isVocalStepActive(rawState: unknown, rawNote?: string, rawSyl?: 
 }
 
 export function computeVocalTranspositionDelta(pattern: any, track: any, storeVocalTransposeSteps = 0, metadata?: any): number {
-  const trackTuningSt = Math.round((track?.tuning ?? 0) * 12);
   const globalSteps = Number(pattern?.vocalTransposeSteps ?? storeVocalTransposeSteps ?? 0);
-  const targetSt = Math.round(globalSteps + trackTuningSt);
-  const localTransposed = pattern?.notesTransposedSemitones;
-  const bakedSt = localTransposed !== undefined
-    ? Number(localTransposed)
-    : Number(pattern?.packTranspositionSemitones ?? pattern?.vocalClip?.packTranspositionSemitones ?? metadata?.packTranspositionSemitones ?? 0);
-  return targetSt - Math.round(bakedSt);
+  return resolveEffectiveVocalTransposeDelta(pattern, track, globalSteps, metadata);
 }
 
 export function trackHasValidVocalPitch(track: any): boolean {

@@ -9,6 +9,7 @@ import { faderPositionToGain } from '../../utils/audioMath';
 import { pushVisualHitTrigger } from '../../audio/visualTickBuffer';
 import { getBalancoOffsetSec } from '../../utils/balancoUtils';
 import { noteToFrequency } from './vocalSampleHelpers';
+import { resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 import {
   resolveVocalMidiStepAction,
   shouldTriggerVocalMidiSynth,
@@ -66,16 +67,25 @@ export function playActiveVoiceStep(p: ActiveVoiceStepParams): void {
   let trackVolPct = track ? (isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id)) : 75;
   if (isSoloTrack && trackVolPct <= 3) trackVolPct = 75;
 
-  const isPitchIgnored = Boolean(effectivePattern.ignoreMelodyPitch || useSequencerStore.getState().metadata?.ignoreMelodyPitch);
+  const seqState = useSequencerStore.getState();
+  const isPitchIgnored = Boolean(effectivePattern.ignoreMelodyPitch || seqState.metadata?.ignoreMelodyPitch);
   const allowSynthPlayback = shouldTriggerVocalMidiSynth(currentVocalMode, hasVocalSample, isPitchIgnored);
 
   if (allowSynthPlayback && trackVolPct > 3) {
+    const transposeDelta = resolveEffectiveVocalTransposeDelta(
+      effectivePattern,
+      track,
+      seqState.vocalTransposeSteps ?? 0,
+      seqState.metadata
+    );
     const action = resolveVocalMidiStepAction({
       pattern: effectivePattern,
       zone: 'main',
       index: cellIdx,
       singleStepSec,
       decayVal: effectivePattern.decays?.[cellIdx] ?? 10,
+      transposeDelta,
+      targetKeyHint: seqState.metadata?.troupeKey,
     });
     if (action.shouldAttack) {
       const trackVolLinear = faderPositionToGain(trackVolPct);

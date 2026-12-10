@@ -3,6 +3,7 @@
  * Intègre `puxStepOffset`, `coroStepOffset` et les frontières multi-mesures pour éliminer tout faux cache-hit.
  */
 import { InstrumentConfig, Pattern } from '../../types';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import { extractVoiceSteps, VoiceStepData } from './voiceStepExtraction';
 import { buildVoiceBlocks, VoiceBlock } from './voiceBlockHelpers';
 
@@ -36,6 +37,9 @@ interface ToadaCacheEntry {
   nextCoroIsBlockStart: boolean;
   prevPuxIsBlockEnd: boolean;
   prevCoroIsBlockEnd: boolean;
+  vocalTransposeSteps: number;
+  troupeKey: string;
+  packTranspositionSemitones: number;
   result: CachedToadaGeometry;
 }
 
@@ -80,6 +84,10 @@ export function resolveCachedToadaStepsAndBlocks(params: {
   const nextCoroIsBlockStart = params.nextCoroIsBlockStart ?? Boolean(params.nextCoroPattern);
   const prevPuxIsBlockEnd = params.prevPuxIsBlockEnd ?? Boolean(params.prevPuxPattern);
   const prevCoroIsBlockEnd = params.prevCoroIsBlockEnd ?? Boolean(params.prevCoroPattern);
+  const seqState = useSequencerStore.getState();
+  const vocalTransposeSteps = seqState.vocalTransposeSteps ?? 0;
+  const troupeKey = seqState.metadata?.troupeKey || '';
+  const packTranspositionSemitones = Number(seqState.metadata?.packTranspositionSemitones ?? 0);
 
   let slots = toadaCacheByTrack.get(trackId);
   if (!slots) {
@@ -112,7 +120,10 @@ export function resolveCachedToadaStepsAndBlocks(params: {
     prev.nextPuxIsBlockStart === nextPuxIsBlockStart &&
     prev.nextCoroIsBlockStart === nextCoroIsBlockStart &&
     prev.prevPuxIsBlockEnd === prevPuxIsBlockEnd &&
-    prev.prevCoroIsBlockEnd === prevCoroIsBlockEnd
+    prev.prevCoroIsBlockEnd === prevCoroIsBlockEnd &&
+    prev.vocalTransposeSteps === vocalTransposeSteps &&
+    prev.troupeKey === troupeKey &&
+    prev.packTranspositionSemitones === packTranspositionSemitones
   ) {
     return prev.result;
   }
@@ -142,6 +153,9 @@ export function resolveCachedToadaStepsAndBlocks(params: {
       nextCoroIsBlockStart,
       prevPuxIsBlockEnd,
       prevCoroIsBlockEnd,
+      vocalTransposeSteps,
+      troupeKey: troupeKey || undefined,
+      packTranspositionSemitones,
     }
   );
   const result: CachedToadaGeometry = {
@@ -173,6 +187,9 @@ export function resolveCachedToadaStepsAndBlocks(params: {
     nextCoroIsBlockStart,
     prevPuxIsBlockEnd,
     prevCoroIsBlockEnd,
+    vocalTransposeSteps,
+    troupeKey,
+    packTranspositionSemitones,
     result,
   };
   return result;

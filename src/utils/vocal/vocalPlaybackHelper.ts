@@ -8,6 +8,7 @@
  * - Lecture pure via `Tone.Player` (`AudioBufferSourceNode`) à `playbackRate = 1.0` et `detuneCents = 0` (< 115 lignes).
  */
 import type { Pattern, Track } from '../../types';
+import { isVocalWorkletActive } from '../../audio/vocalDsp/elasticVocalAssetCache';
 import {
   type VocalPatternDspCacheEntry,
   buildVocalDspCacheKey,
@@ -45,7 +46,7 @@ export function resolveVocalPlaybackBuffer(
   const recordedBpm = Number(clip?.recordedBpm || clipSampleBpm || ptnRef.vocalBaseBpm || effectiveBpm || 88);
   const currentBpm = Number(effectiveBpm || recordedBpm || 88);
   const packTranspositionSt = Number(ptnRef.packTranspositionSemitones ?? clip?.packTranspositionSemitones ?? 0);
-  const trackTuningSt = Math.round((voiceTrack.tuning ?? 0) * 12);
+  const trackTuningSt = Math.round(voiceTrack.tuning ?? 0);
   const targetTranspositionSt = Math.round(Number(vocalTransposeSteps ?? 0) + trackTuningSt);
   const pitchShiftSemitones = targetTranspositionSt - Math.round(packTranspositionSt);
 
@@ -80,12 +81,13 @@ export function resolveVocalPlaybackBuffer(
 
   if (!dspEntry) {
     if (typeof Worker !== 'undefined' && typeof window !== 'undefined') {
-      // Environnement navigateur : lancement Worker asynchrone ; le repli immédiat lit le buffer brut
-      // à `playbackRate = 1.0`, donc son ancre T1 doit rester cohérente avec les offsets non étirés.
-      void requestVocalPatternDspAsync(
-        canonicalPatternKey, baseAudioBuffer, recordedBpm, currentBpm,
-        targetTranspositionSt, packTranspositionSt, timingMeta
-      );
+      // Ne jamais lancer le 2e Worker legacy redondant lorsque le Worklet vocal est actif
+      if (!isVocalWorkletActive()) {
+        void requestVocalPatternDspAsync(
+          canonicalPatternKey, baseAudioBuffer, recordedBpm, currentBpm,
+          targetTranspositionSt, packTranspositionSt, timingMeta
+        );
+      }
       const rawStart = Math.max(0, Number(clip?.trimStartSec ?? 0));
       const rawEnd = Number(clip?.trimEndSec) > rawStart ? Number(clip?.trimEndSec) : baseAudioBuffer.duration;
       const rawT1 = Number(clip?.t1OffsetSec ?? rawStart);

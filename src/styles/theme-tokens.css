@@ -65,6 +65,13 @@
   --cordel-voice-coro-rim: #b3dcd8;
   --cordel-voice-anacrusis-rim: #f4ecd8;
   --cordel-voice-ink-on-fill: #ffffff;
+  --cordel-folheto-bg: #f4ecd8;
+  --cordel-folheto-bg-alt: #efe5cc;
+  --cordel-folheto-ink: #1a1a1a;
+  --cordel-folheto-muted: #5c5243;
+  --cordel-folheto-puxador-ink: #a63814;
+  --cordel-folheto-coro-ink: #0d6873;
+  --cordel-folheto-active-tint: rgba(26, 26, 26, 0.055);
   --wallpaper-opacity: 0.16; --wallpaper-mixer-opacity: 0.16;
 }
 
@@ -85,6 +92,25 @@
   --cordel-text: var(--roda-skin-text);
   --cordel-border: var(--roda-skin-border);
   --cordel-wood: var(--roda-skin-wood);
+}
+
+.cordel-folheto-scroll {
+  color-scheme: light;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(92, 82, 67, 0.35) transparent;
+}
+.cordel-folheto-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.cordel-folheto-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cordel-folheto-scroll::-webkit-scrollbar-thumb {
+  background: rgba(92, 82, 67, 0.32);
+  border-radius: 999px;
+}
+.cordel-folheto-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(92, 82, 67, 0.52);
 }
 
 [data-theme='light'] {
@@ -138,5 +164,12 @@
   --cordel-voice-coro-rim: #b3dcd8;
   --cordel-voice-anacrusis-rim: #f4ecd8;
   --cordel-voice-ink-on-fill: #ffffff;
+  --cordel-folheto-bg: #f4ecd8;
+  --cordel-folheto-bg-alt: #efe5cc;
+  --cordel-folheto-ink: #1a1a1a;
+  --cordel-folheto-muted: #5c5243;
+  --cordel-folheto-puxador-ink: #a63814;
+  --cordel-folheto-coro-ink: #0d6873;
+  --cordel-folheto-active-tint: rgba(26, 26, 26, 0.055);
   --wallpaper-opacity: 0.12; --wallpaper-mixer-opacity: 0.12;
 }

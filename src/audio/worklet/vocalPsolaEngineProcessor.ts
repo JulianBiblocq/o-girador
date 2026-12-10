@@ -168,6 +168,7 @@ export class VocalPsolaEngineProcessor extends BaseWorkletProcessor {
         trimStartSec: msg.trimStartSec,
         trimEndSec: msg.trimEndSec,
         isPolyphonic: outputBusIndex === 1 || Boolean(asset.isPolyphonic),
+        pitchRatio: msg.pitchRatio,
       },
       asset,
       sr

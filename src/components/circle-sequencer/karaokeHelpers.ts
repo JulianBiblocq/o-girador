@@ -2,6 +2,8 @@
  * karaokeHelpers.ts — Cache & façade Letra du centre Roda sur le moteur pur `vocalLetraWordBuilder.ts`.
  */
 import type { Pattern } from '../../types';
+import { useSequencerStore } from '../../stores/useSequencerStore';
+import { resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 import {
   buildUnifiedPatternLetraWords,
   filterLetraWordsForWindow,
@@ -17,17 +19,37 @@ export function getUnifiedPatternWords(
   defaultSteps = 16
 ): LetraWordItem[] {
   if (!pattern) return [];
+  const seqState = useSequencerStore.getState();
+  const deltaSemitones = resolveEffectiveVocalTransposeDelta(
+    pattern,
+    undefined,
+    seqState.vocalTransposeSteps ?? 0,
+    seqState.metadata
+  );
+  const troupeKey = seqState.metadata?.troupeKey || '';
+  const referenceText = [
+    seqState.letras || '',
+    ((seqState.metadata as any)?.lyrics as string) || '',
+    seqState.metadata?.toada || '',
+  ]
+    .filter(Boolean)
+    .join('\n');
   const mainLen = pattern.steps || defaultSteps;
   const preKey = pattern.preRollLyrics ? `${pattern.preRollLyrics.join('|')}:${pattern.preRollActiveSteps?.join(',')}` : '';
   const mainKey = pattern.lyrics ? `${pattern.lyrics.join('|')}:${pattern.activeSteps?.join(',')}` : '';
   const tailKey = pattern.tailLyrics ? `${pattern.tailLyrics.join('|')}:${pattern.tailActiveSteps?.join(',')}` : '';
-  const cacheKey = `${pattern.id}_${mainLen}_${pattern.ignoreMelodyPitch ? 1 : 0}_${preKey}_${mainKey}_${tailKey}`;
+  const refSig = `${pattern.assignedLyricsText || ''}|${referenceText.length}:${referenceText.slice(0, 24)}:${referenceText.slice(-24)}`;
+  const cacheKey = `${pattern.id}_${mainLen}_${pattern.ignoreMelodyPitch ? 1 : 0}_${deltaSemitones}_${troupeKey}_${refSig}_${preKey}_${mainKey}_${tailKey}`;
 
   const cached = patternWordsCache.get(cacheKey);
   if (cached) return cached;
   if (patternWordsCache.size > 120) patternWordsCache.clear();
 
-  const words = buildUnifiedPatternLetraWords(pattern, defaultSteps);
+  const words = buildUnifiedPatternLetraWords(pattern, defaultSteps, {
+    deltaSemitones,
+    troupeKey: troupeKey || undefined,
+    referenceText: referenceText || undefined,
+  });
   patternWordsCache.set(cacheKey, words);
   return words;
 }

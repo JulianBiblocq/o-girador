@@ -28,15 +28,16 @@ import {
 } from '../elasticVocalAssetCache';
 import { evictVocalDspVariantsByPrefix } from '../vocalDspLruStore';
 import {
+  assertPureWsolaBakedAndAnchorContract,
   createLoadedWorkletProcessor,
   estimateF0ByAutocorrelation,
   makeConsonantPlusVowelSignal,
   makeH2DominantVowelSignal,
   makeTestAudioBuffer,
-  measureHighFreqConsonantSpanSec,
   renderElasticKernelConstantBpm,
 } from './elasticVocalTestSignals';
 import {
+  assertWsolaResidualPitchShift,
   makeMaleBaritoneNasalVoiceSignal,
   measureSubBandToFundamentalRatio,
   renderElasticKernelWithTelemetry,
@@ -124,8 +125,7 @@ const SR = 44100;
     sampleRate: SR,
     deltaSemitones: 0,
   });
-  const samplePeriod = asset.epochPeriods[Math.min(10, asset.epochPeriods.length - 1)];
-  assert.ok(Math.abs(SR / samplePeriod - 220) < 3, `GCI anti-H2>H1 doit verrouiller 220 Hz (obtenu ${(SR / samplePeriod).toFixed(1)} Hz)`);
+  await assertPureWsolaBakedAndAnchorContract(asset, rawVowel, SR);
 
   for (const targetBpm of [75, 125]) {
     const rendered = renderElasticKernelConstantBpm(asset, SR, 100, targetBpm, (1.4 * 100) / targetBpm);
@@ -169,10 +169,7 @@ const SR = 44100;
     vocalSyllableAnchors: [{ stepIndex: 1, audioStartSec: 0.12, pCenterSec: 0.2, consonantHeadRatio: 0.5 }],
     recordedBpm: 100,
   });
-  const resPsola = renderElasticKernelWithTelemetry(consAsset, SR, 100, 112, (1.1 * 100) / 112, pitchRatio);
-  assert.ok(resPsola.maxGrainHopOut < (SR / 220 / pitchRatio) * 1.35);
-  const span = measureHighFreqConsonantSpanSec(resPsola.pcm, SR, 1);
-  assert.ok(span.endSec - span.startSec > 0.05);
+  assertWsolaResidualPitchShift(consAsset, SR, pitchRatio);
 }
 
 // 4. Saut live +15 BPM en pleine voyelle (zéro clic) + rampe bezier 110 -> 80 BPM (atterrissage T1 <= 1.5 ms)

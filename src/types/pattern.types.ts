@@ -108,6 +108,7 @@ export interface Pattern {
   tailLyrics?: string[];
   tailNotes?: string[];
   hasAnacrusis?: boolean;
+  assignedLyricsText?: string;
   vocalVariantKeys?: string[];
 }
 

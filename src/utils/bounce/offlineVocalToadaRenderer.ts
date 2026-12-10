@@ -9,7 +9,8 @@ import { base64ToBlob } from '../../contexts/audio/audioVocalBase64';
 import { instrumentsConfig } from '../../data';
 import { getVocalBufferForPattern, isSamplePlaybackAllowed, isVocalSamplePattern } from '../../hooks/audio-sync/vocalSampleHelpers';
 import { useAudioStore } from '../../stores/useAudioStore';
-import { getEffectiveMuteState, getEffectiveVolume, isToadaBus } from '../../stores/useSequencerStore';
+import { getEffectiveMuteState, getEffectiveVolume, isToadaBus, useSequencerStore } from '../../stores/useSequencerStore';
+import { resolveEffectiveVocalTransposeDelta } from '../vocal/vocalNoteProjection';
 import { applyMonoCompatiblePan } from '../audio/monoCompatiblePan';
 import { multiplyPolarity } from '../audio/polarityGain';
 import { CONSOLE_HEADROOM_GAIN, faderPositionToDb, faderPositionToGain } from '../audioMath';
@@ -113,12 +114,12 @@ export async function scheduleOfflineVocalTracks(params: {
       if (rawBuf && phrase.isBlockStart) {
         const clip = ptn.vocalClip;
         const packTr = Number(ptn.packTranspositionSemitones ?? clip?.packTranspositionSemitones ?? 0);
-        const targetTr = Math.round(Number((ptn as any).vocalTransposeSteps ?? vocalTransposeSteps ?? 0) + Math.round((track.tuning ?? 0) * 12));
+        const targetTr = Math.round(Number((ptn as any).vocalTransposeSteps ?? vocalTransposeSteps ?? 0) + Math.round(track.tuning ?? 0));
         const deltaSemitones = targetTr - Math.round(packTr);
         const tCalc = VocalTimingCalculator.calculateTiming({
           clip, ptnRef: ptn, voiceTrack: track, effectiveBpm: curBpm, measureStartTime: timing.measureStartsSec[m], sequencerStore: { bpm: curBpm, measureBpms: unrolledBpms, globalSwing },
         });
-        const rendered = renderOfflineElasticVocalPhrase({
+        const rendered = await renderOfflineElasticVocalPhrase({
           ctx: fxCtx, patternKey: `${track.id}_${ptn.id}`, rawBuffer: rawBuf, pattern: ptn, measureIdx: m,
           timing, compiledHorizon, deltaSemitones, nudgeMs: tCalc.nudgeMs, balancoOffsetSec: tCalc.balancoOffset,
           isPolyphonic: isCoro,
@@ -130,7 +131,18 @@ export async function scheduleOfflineVocalTracks(params: {
         }
       }
       if (vocalMode === 'synth' || vocalMode === 'both' || !rawBuf) {
-        scheduleOfflineVocalSynthForMeasure({ ctx: fxCtx, dest: input, track, pattern: ptn, measureIdx: m, timing, timeSig: sig, bpm: curBpm, globalSwing, presetId, referencePitchHz, ignoreGlobalPitch });
+        const seqMeta = useSequencerStore.getState().metadata;
+        const synthDelta = resolveEffectiveVocalTransposeDelta(
+          ptn,
+          track,
+          Number((ptn as any).vocalTransposeSteps ?? vocalTransposeSteps ?? 0),
+          seqMeta
+        );
+        scheduleOfflineVocalSynthForMeasure({
+          ctx: fxCtx, dest: input, track, pattern: ptn, measureIdx: m, timing, timeSig: sig,
+          bpm: curBpm, globalSwing, presetId, referencePitchHz, ignoreGlobalPitch,
+          transposeDelta: synthDelta, targetKeyHint: seqMeta?.troupeKey,
+        });
       }
     }
   }

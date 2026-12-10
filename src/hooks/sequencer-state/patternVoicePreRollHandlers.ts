@@ -1,6 +1,11 @@
 import { TrackGroup, Pattern } from '../../types';
 import { instrumentsConfig } from '../../data';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import {
+  projectVocalNote,
+  resolveEffectiveVocalTransposeDelta,
+  SCIENTIFIC_PITCH_RE,
+} from '../../utils/vocal/vocalNoteProjection';
 
 export interface VoicePreRollContext {
   pushUndoState: () => void;
@@ -56,7 +61,14 @@ export function createPatternVoicePreRollHandlers(ctx: VoicePreRollContext) {
           if (p.id !== patternId && String(p.id) !== String(patternId)) return p;
           const arrNotes = p.preRollNotes ? [...p.preRollNotes] : Array(16).fill('');
           const copySteps = p.preRollActiveSteps ? [...p.preRollActiveSteps] : Array(16).fill(0);
-          arrNotes[stepIdx] = val;
+          const trimmedPitch = (val || '').trim();
+          if (SCIENTIFIC_PITCH_RE.test(trimmedPitch)) {
+            const st = useSequencerStore.getState();
+            const delta = resolveEffectiveVocalTransposeDelta(p, t, st.vocalTransposeSteps ?? 0, st.metadata);
+            arrNotes[stepIdx] = delta !== 0 ? projectVocalNote(trimmedPitch, -delta, st.metadata?.sungKey) : trimmedPitch;
+          } else {
+            arrNotes[stepIdx] = val;
+          }
           if (!val || val.trim() === '' || val === '0') {
             arrNotes[stepIdx] = '';
             if (!p.preRollLyrics?.[stepIdx] || p.preRollLyrics[stepIdx].trim() === '') copySteps[stepIdx] = 0;
@@ -87,7 +99,9 @@ export function createPatternVoicePreRollHandlers(ctx: VoicePreRollContext) {
               if (p.id !== patternId && String(p.id) !== String(patternId)) return p;
               const arrNotes = p.preRollNotes ? [...p.preRollNotes] : Array(16).fill('');
               const copySteps = p.preRollActiveSteps ? [...p.preRollActiveSteps] : Array(16).fill(0);
-              arrNotes[stepIdx] = completedNote;
+              const st = useSequencerStore.getState();
+              const delta = resolveEffectiveVocalTransposeDelta(p, t, st.vocalTransposeSteps ?? 0, st.metadata);
+              arrNotes[stepIdx] = delta !== 0 ? projectVocalNote(completedNote, -delta, st.metadata?.sungKey) : completedNote;
               if (!copySteps[stepIdx] || copySteps[stepIdx] === 0 || copySteps[stepIdx] === '0') {
                 const instId = instrumentsConfig[t.instrumentIdx]?.id;
                 copySteps[stepIdx] = (instId === 'coro' || String(t.id) === 'coro') ? 'C' : 'P';

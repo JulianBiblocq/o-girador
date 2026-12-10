@@ -22,6 +22,7 @@ import {
   shouldTriggerVocalMidiSynth,
 } from './vocalMidiChainResolver';
 import { playNativeVoiceSynth } from '../../audio/nativeSynths';
+import { resolveEffectiveVocalTransposeDelta } from '../../utils/vocal/vocalNoteProjection';
 import { audioEngine } from './audioEngineNodes';
 
 export interface FreeStepAnacrusisParams {
@@ -78,9 +79,10 @@ export function evaluateFreeStepAnacrusis(p: FreeStepAnacrusisParams): void {
     ? p.localCell
     : (p.cellIdx >= 0 ? p.cellIdx % safeStepCount : 0);
 
+  const seqState = useSequencerStore.getState();
   const isConnectedToBus = Boolean(track?.busId && busChannels[track.busId]);
   const trackVolPct = track ? (isConnectedToBus ? (track.volumeVal ?? 75) : getEffectiveVolume(tracks, track.id)) : 75;
-  const globalIgnorePitch = Boolean(useSequencerStore.getState().metadata?.ignoreMelodyPitch);
+  const globalIgnorePitch = Boolean(seqState.metadata?.ignoreMelodyPitch);
 
   // 1. Chute +1T du bloc précédent sur Temps 1 libre
   if (prevIsBlockEnd && prevTailPat?.tailActiveSteps && localCell < stepsInFirstBeat) {
@@ -94,11 +96,14 @@ export function evaluateFreeStepAnacrusis(p: FreeStepAnacrusisParams): void {
       const prevHasSample = Boolean(prevBuf && isVocalSamplePattern(prevTailPat) && isSamplePlaybackAllowed(currentVocalMode));
       const prevIgnore = Boolean(prevTailPat.ignoreMelodyPitch || globalIgnorePitch);
       if (shouldTriggerVocalMidiSynth(currentVocalMode, prevHasSample, prevIgnore) && trackVolPct > 3) {
+        const tailDelta = resolveEffectiveVocalTransposeDelta(prevTailPat, track, seqState.vocalTransposeSteps ?? 0, seqState.metadata);
         const action = resolveVocalMidiStepAction({
           pattern: prevTailPat,
           zone: 'tail',
           index: localCell,
           singleStepSec,
+          transposeDelta: tailDelta,
+          targetKeyHint: seqState.metadata?.troupeKey,
         });
         if (action.shouldAttack) {
           emitVoiceNote(track.id, action.attackNote, action.durationSec, time, trackVolPct, action.melismaGlides, channels);
@@ -140,12 +145,15 @@ export function evaluateFreeStepAnacrusis(p: FreeStepAnacrusisParams): void {
   const isPitchIgnored = Boolean(targetAnacrusisPat.ignoreMelodyPitch || globalIgnorePitch);
   if (!shouldTriggerVocalMidiSynth(currentVocalMode, anacrusisHasSample, isPitchIgnored) || trackVolPct <= 3) return;
 
+  const preDelta = resolveEffectiveVocalTransposeDelta(targetAnacrusisPat, track, seqState.vocalTransposeSteps ?? 0, seqState.metadata);
   const action = resolveVocalMidiStepAction({
     pattern: targetAnacrusisPat,
     zone: 'preRoll',
     index: localCell,
     singleStepSec,
     decayVal: targetAnacrusisPat.preRollDecays?.[localCell] ?? 10,
+    transposeDelta: preDelta,
+    targetKeyHint: seqState.metadata?.troupeKey,
   });
   if (action.shouldAttack) {
     emitVoiceNote(track.id, action.attackNote, action.durationSec, triggerTime, trackVolPct, action.melismaGlides, channels);

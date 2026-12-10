@@ -151,7 +151,8 @@ export function extractVoiceSteps(
           currentInst,
           activePlayingSteps,
           soloPlayId,
-          stepsInLastBeat
+          stepsInLastBeat,
+          multiMeasureOpts
         );
 
     const prevPActive = i > 0
