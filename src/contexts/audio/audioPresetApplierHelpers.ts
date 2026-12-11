@@ -5,6 +5,13 @@
 
 import type { TrackGroup } from '../../types';
 import { recordMeasureSpan, resolveVisualCursor, sampleVisualAudioClock } from '../../audio/visualTickBuffer';
+import { getExpandedMeasures } from '../../utils/measureHelpers';
+
+function resizeMeasureArray<T>(source: T[], targetLength: number, fillValue: T): T[] {
+  const arr = source.slice(0, targetLength);
+  while (arr.length < targetLength) arr.push(fillValue);
+  return arr;
+}
 
 export function resolveAppliedRodaOrder(rawRodaOrder: unknown, loadedTracks: TrackGroup[]): number[] {
   const loadedTrackIds = new Set(loadedTracks.map((t) => t.id));
@@ -18,18 +25,27 @@ export function resolveAppliedRodaOrder(rawRodaOrder: unknown, loadedTracks: Tra
 export function normalizeAppliedMeasureArrays(p: any, loadedMeasures: number) {
   const defaultBpm = Math.round(p.bpm || 90);
   const defaultTimeSig = p.timeSig || '4/4';
-  const loadedBpms =
+  const loadedBpms = resizeMeasureArray(
     p.measureBpms && Array.isArray(p.measureBpms)
       ? p.measureBpms.map((b: number) => Math.round(b))
-      : Array(loadedMeasures).fill(defaultBpm);
-  const loadedTimeSigs =
+      : Array(loadedMeasures).fill(defaultBpm),
+    loadedMeasures,
+    defaultBpm
+  );
+  const loadedTimeSigs = resizeMeasureArray(
     p.measureTimeSigs && Array.isArray(p.measureTimeSigs)
-      ? p.measureTimeSigs
-      : Array(loadedMeasures).fill(defaultTimeSig);
-  const loadedBpmTransitions =
+      ? [...p.measureTimeSigs]
+      : Array(loadedMeasures).fill(defaultTimeSig),
+    loadedMeasures,
+    defaultTimeSig
+  );
+  const loadedBpmTransitions = resizeMeasureArray(
     p.measureBpmTransitions && Array.isArray(p.measureBpmTransitions)
-      ? p.measureBpmTransitions
-      : Array(loadedMeasures).fill('immediate');
+      ? [...p.measureBpmTransitions]
+      : Array(loadedMeasures).fill('immediate'),
+    loadedMeasures,
+    'immediate'
+  );
   let rawMeasureVols =
     p.measureVols && Array.isArray(p.measureVols)
       ? p.measureVols.map((v: number) =>
@@ -39,10 +55,14 @@ export function normalizeAppliedMeasureArrays(p: any, loadedMeasures: number) {
   if (rawMeasureVols.length > 0 && rawMeasureVols.every((v: number) => v === 75)) {
     rawMeasureVols = Array(loadedMeasures).fill(100);
   }
-  const loadedVolTransitions =
+  const normalizedMeasureVols = resizeMeasureArray(rawMeasureVols, loadedMeasures, 100);
+  const loadedVolTransitions = resizeMeasureArray(
     p.measureVolTransitions && Array.isArray(p.measureVolTransitions)
-      ? p.measureVolTransitions
-      : Array(loadedMeasures).fill('immediate');
+      ? [...p.measureVolTransitions]
+      : Array(loadedMeasures).fill('immediate'),
+    loadedMeasures,
+    'immediate'
+  );
 
   const loadedSections =
     p.songSections && Array.isArray(p.songSections) ? JSON.parse(JSON.stringify(p.songSections)) : [];
@@ -53,10 +73,17 @@ export function normalizeAppliedMeasureArrays(p: any, loadedMeasures: number) {
           mk && typeof mk === 'object' && !mk.id ? { ...mk, id: `mk-${Date.now()}-${idx}` } : mk
         )
       : [];
-  const loadedSignals =
+  const rawSignals: (string | null)[] =
     p.measureSignals && Array.isArray(p.measureSignals)
       ? JSON.parse(JSON.stringify(p.measureSignals))
       : Array(loadedMeasures).fill(null);
+  const expandedMeasures = getExpandedMeasures(loadedMeasures, loadedSections);
+  const loadedSignals: (string | null)[] =
+    rawSignals.length === expandedMeasures.length
+      ? rawSignals
+      : expandedMeasures.map((item) =>
+          item.iteration === 1 && item.baseMeasure < rawSignals.length ? rawSignals[item.baseMeasure] : null
+        );
   const loadedMestreSignals =
     p.mestreSignals && Array.isArray(p.mestreSignals)
       ? JSON.parse(JSON.stringify(p.mestreSignals))
@@ -68,12 +95,13 @@ export function normalizeAppliedMeasureArrays(p: any, loadedMeasures: number) {
     loadedBpms,
     loadedTimeSigs,
     loadedBpmTransitions,
-    loadedVols: rawMeasureVols,
+    loadedVols: normalizedMeasureVols,
     loadedVolTransitions,
     loadedSections,
     loadedMarkers,
     loadedSignals,
     loadedMestreSignals,
+    expandedMeasures,
   };
 }
 
@@ -107,4 +135,34 @@ export function syncAppliedTimelineAndSwing(params: {
   if (p.globalSwing) audioSync.setGlobalSwing(p.globalSwing);
   else if (p.isSwingOn !== undefined) audioSync.setGlobalSwing(p.isSwingOn ? { mode: 'maracatu', customOffsets: [0, 8, -29, -58] } : { mode: 'off', customOffsets: [0, 8, -29, -58] });
   else audioSync.setGlobalSwing({ mode: 'maracatu', customOffsets: [0, 8, -29, -58] });
+}
+
+export function syncAppliedSequencerRefs(
+  sequencer: any,
+  data: {
+    loadedMeasures: number;
+    loadedBpms: number[];
+    loadedTimeSigs: any[];
+    loadedBpmTransitions: any[];
+    loadedVols: number[];
+    loadedVolTransitions: any[];
+    loadedSections: any[];
+    loadedMarkers: any[];
+    loadedSignals: (string | null)[];
+    expandedMeasures: { baseMeasure: number; iteration: number }[];
+    finalTracks: TrackGroup[];
+  }
+): void {
+  if (sequencer.songSectionsRef) sequencer.songSectionsRef.current = data.loadedSections;
+  if (sequencer.songMarkersRef) sequencer.songMarkersRef.current = data.loadedMarkers;
+  if (sequencer.measureSignalsRef) sequencer.measureSignalsRef.current = data.loadedSignals;
+  if (sequencer.lastExpandedRef) sequencer.lastExpandedRef.current = data.expandedMeasures;
+  sequencer.totalMeasuresRef.current = data.loadedMeasures;
+  sequencer.measureBpmsRef.current = data.loadedBpms;
+  sequencer.measureTimeSigsRef.current = data.loadedTimeSigs;
+  sequencer.measureBpmTransitionsRef.current = data.loadedBpmTransitions;
+  sequencer.measureVolsRef.current = data.loadedVols;
+  sequencer.measureVolTransitionsRef.current = data.loadedVolTransitions;
+  sequencer.measureCountRef.current = 0;
+  sequencer.tracksRef.current = data.finalTracks;
 }

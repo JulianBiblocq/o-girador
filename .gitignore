@@ -19,3 +19,5 @@ codebase-*.txt
 .firebase/
 *.tsbuildinfo
 output/
+backups/*.wav
+backups/recup_*.json

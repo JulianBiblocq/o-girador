@@ -20,6 +20,7 @@ export interface UnsavedChangesState {
   canEditActive: boolean;
   restoredUnsavedSession: boolean;
   lastBackupMeta: LastUnsavedBackupMeta | null;
+  isReloadModalOpen: boolean;
   setCanEditActive: (canEdit: boolean) => void;
   setBaselineClean: (sig: string) => void;
   markRestoredUnsaved: () => void;
@@ -30,6 +31,8 @@ export interface UnsavedChangesState {
   openInterception: (action: PendingProtectedAction) => void;
   confirmAndRunPending: () => Promise<void>;
   cancelPending: () => void;
+  openReloadModal: () => void;
+  closeReloadModal: () => void;
 }
 
 export const useUnsavedChangesStore = create<UnsavedChangesState>((set, get) => ({
@@ -39,15 +42,23 @@ export const useUnsavedChangesStore = create<UnsavedChangesState>((set, get) => 
   canEditActive: false,
   restoredUnsavedSession: false,
   lastBackupMeta: null,
+  isReloadModalOpen: false,
 
   setCanEditActive: (canEdit) => {
     const state = get();
     if (!canEdit) {
-      if (state.canEditActive || state.isDirty || state.pendingAction || state.lastBackupMeta !== null) {
+      if (
+        state.canEditActive ||
+        state.isDirty ||
+        state.pendingAction ||
+        state.isReloadModalOpen ||
+        state.lastBackupMeta !== null
+      ) {
         set({
           canEditActive: false,
           isDirty: false,
           pendingAction: null,
+          isReloadModalOpen: false,
           lastBackupMeta: null,
         });
       }
@@ -126,5 +137,13 @@ export const useUnsavedChangesStore = create<UnsavedChangesState>((set, get) => 
 
   cancelPending: () => {
     set({ pendingAction: null });
+  },
+
+  openReloadModal: () => {
+    set({ isReloadModalOpen: true });
+  },
+
+  closeReloadModal: () => {
+    set({ isReloadModalOpen: false });
   },
 }));

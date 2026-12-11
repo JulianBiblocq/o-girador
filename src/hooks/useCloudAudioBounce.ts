@@ -7,6 +7,7 @@ import { isBounceAbortError } from '../utils/bounceAbortController';
 import { renderAndUploadPatternBounce } from './cloud-bounce/cloudPatternBounce';
 import { renderAndUploadSectionBounce } from './cloud-bounce/cloudSectionBounce';
 import { renderAndUploadPresetBounce } from './cloud-bounce/cloudPresetBounce';
+import { beginCloudBounceInFlight, endCloudBounceInFlight } from '../utils/unloadProtectionRegistry';
 
 export function useCloudAudioBounce() {
   const [isBouncingCloud, setIsBouncingCloud] = useState(false);
@@ -29,6 +30,7 @@ export function useCloudAudioBounce() {
   ): Promise<string | null> => {
     setIsBouncingCloud(true);
     setBounceError(null);
+    beginCloudBounceInFlight();
     try {
       return await renderAndUploadPatternBounce(patternId, patternData, bpm, timeSig);
     } catch (err: any) {
@@ -37,6 +39,7 @@ export function useCloudAudioBounce() {
       setBounceError('Échec de la génération audio');
       return null;
     } finally {
+      endCloudBounceInFlight();
       setIsBouncingCloud(false);
     }
   }, []);
@@ -48,6 +51,7 @@ export function useCloudAudioBounce() {
   ): Promise<string | null> => {
     setIsBouncingCloud(true);
     setBounceError(null);
+    beginCloudBounceInFlight();
     try {
       return await renderAndUploadSectionBounce(sectionId, sectionData, baseBpm);
     } catch (err: any) {
@@ -56,6 +60,7 @@ export function useCloudAudioBounce() {
       setBounceError('Échec de la génération audio');
       return null;
     } finally {
+      endCloudBounceInFlight();
       setIsBouncingCloud(false);
     }
   }, []);
@@ -80,6 +85,7 @@ export function useCloudAudioBounce() {
   ): Promise<string | null> => {
     setIsBouncingCloud(true);
     setBounceError(null);
+    beginCloudBounceInFlight();
     if (!options?.preserveInitialProgress) setProgress(0);
     try {
       return await renderAndUploadPresetBounce(
@@ -92,6 +98,7 @@ export function useCloudAudioBounce() {
       setBounceError('Échec de la génération audio');
       return null;
     } finally {
+      endCloudBounceInFlight();
       setIsBouncingCloud(false);
     }
   }, [audio, setStage]);

@@ -18,6 +18,7 @@ import { notifyToast } from '../../utils/toastHelper';
 import { tUnsaved } from '../../i18n/unsavedChangesTranslations';
 import { resolveSavePresetTarget } from './resolveSavePresetTarget';
 import { buildQuickInterceptPresetPayload } from './buildQuickInterceptPayload';
+import { withCloudSaveInFlight } from '../../utils/unloadProtectionRegistry';
 import type { CatalogVisibility, CloudPreset } from '../../types';
 
 export interface QuickInterceptSaveParams {
@@ -126,19 +127,21 @@ export async function executeQuickInterceptCloudSave(
     ? 'admin'
     : (isMestre || policy.isTrialActive ? 'mestre' : userProfile.role);
 
-  const presetId = await savePresetToCloud(
-    presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, existingAudioUrl,
-    targetDocId, targetGroupId ? (effectiveMestreId || undefined) : undefined, targetGroupId,
-    canWrite, finalDraft, effectiveRole,
-    {
-      isShowcase: policy.isSuperAdmin ? effectiveShowcase : undefined,
-      keepInGroup,
-      skipVocalUpload: !policy.canUploadVocalCloud,
-      saveSource: 'quick_intercept',
-      explicitUnlockConfirmed: false,
-      catalogSnapshot: cloudPresets,
-      loadedAnchor,
-    }
+  const presetId = await withCloudSaveInFlight(() =>
+    savePresetToCloud(
+      presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, existingAudioUrl,
+      targetDocId, targetGroupId ? (effectiveMestreId || undefined) : undefined, targetGroupId,
+      canWrite, finalDraft, effectiveRole,
+      {
+        isShowcase: policy.isSuperAdmin ? effectiveShowcase : undefined,
+        keepInGroup,
+        skipVocalUpload: !policy.canUploadVocalCloud,
+        saveSource: 'quick_intercept',
+        explicitUnlockConfirmed: false,
+        catalogSnapshot: cloudPresets,
+        loadedAnchor,
+      }
+    )
   );
 
   try { await savePresetToLibrary(presetName, finalPresetData); } catch (_) {}

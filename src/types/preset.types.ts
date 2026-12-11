@@ -32,12 +32,17 @@ export interface RhythmSignal {
   createdAt?: number;
 }
 
+export type VideoOrientationPreference = 'auto' | 'portrait' | 'landscape';
+export type ResolvedVideoAspect = 'portrait' | 'landscape';
+
 export interface PresetMetadata {
   toada: string;
   nacao: string;
   compositor: string;
   ritmo: string;
   youtubeUrl?: string;
+  videoOrientation?: VideoOrientationPreference;
+  videoNaturalAspect?: ResolvedVideoAspect;
   partitionImage?: string; // base64 JPEG
   rhythmSignals?: RhythmSignal[];
   description?: string;

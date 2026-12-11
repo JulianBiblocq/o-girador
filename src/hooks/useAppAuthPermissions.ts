@@ -7,6 +7,8 @@ import { syncMobileViewModeWithProfile, hasDirectModeUrlParam } from '../utils/v
 import { resolvePracticeModeForProfile } from '../stores/helpers/practiceModeHelpers';
 import { getStoredDesktopStartupMode } from '../utils/userPreferencesStorage';
 import { resolveUserAccessPolicy } from '../utils/userAccessPolicy';
+import { useUnsavedChangesStore } from '../stores/useUnsavedChangesStore';
+import { markEditorialBaselineClean } from '../utils/editorialDirtySignature';
 
 export function useAppAuthPermissions(userProfile: UserProfile | null, isAdmin: boolean) {
   const { currentUser } = useAuth();
@@ -69,8 +71,13 @@ export function useAppAuthPermissions(userProfile: UserProfile | null, isAdmin: 
     if (userProfile && (userProfile as any).customSwingOffsets) {
       const savedOffsets = (userProfile as any).customSwingOffsets;
       const savedIntensity = (userProfile as any).customSwingIntensity !== undefined ? (userProfile as any).customSwingIntensity : 100;
+      const unsavedState = useUnsavedChangesStore.getState();
+      const preserveClean = !unsavedState.isDirty && !unsavedState.restoredUnsavedSession && unsavedState.baselineSignature !== null;
       const currentSwing = useTransportStore.getState().globalSwing;
       useTransportStore.getState().setGlobalSwing({ ...currentSwing, customOffsets: savedOffsets, swingIntensity: savedIntensity });
+      if (preserveClean) {
+        markEditorialBaselineClean();
+      }
     }
   }, [userProfile?.uid]);
 }

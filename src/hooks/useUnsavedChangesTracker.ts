@@ -17,8 +17,9 @@ import {
   useUnsavedChangesStore,
 } from '../stores/useUnsavedChangesStore';
 import { getLastUnsavedBackup, toLastUnsavedBackupMeta } from '../utils/unsavedBackupIdb';
+import { useNativeBeforeUnloadGuard, useReloadShortcutGuard } from './useReloadShortcutGuard';
 
-function evaluateDirtySynchronously(effectiveCanEdit?: boolean): boolean {
+export function evaluateDirtySynchronously(effectiveCanEdit?: boolean): boolean {
   const store = useUnsavedChangesStore.getState();
   if (!(effectiveCanEdit ?? store.canEditActive)) return false;
   if (store.restoredUnsavedSession && store.baselineSignature === null) {
@@ -171,15 +172,6 @@ export function useUnsavedChangesTracker(audio: {
     };
   }, [canEdit, audio.isLoading, audio.isPresetLoading]);
 
-  useEffect(() => {
-    if (!canEditActive || typeof window === 'undefined') return;
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      const dirty = evaluateDirtySynchronously();
-      if (!dirty) return;
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [canEditActive]);
+  useReloadShortcutGuard(canEditActive, evaluateDirtySynchronously);
+  useNativeBeforeUnloadGuard();
 }

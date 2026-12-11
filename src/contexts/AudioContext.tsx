@@ -11,7 +11,6 @@ import { executeApplyPreset, type ApplyPresetOptions } from './audio/audioPreset
 import { fetchFallbackPresetData } from './audio/audioPresetLoader';
 import { buildCurrentPresetData } from './audio/audioPresetDataBuilder';
 import { handleTimeSigChange as resizeTimeSig } from './audio/audioTimeSigService';
-import { reconcileAllLinkedTracks } from '../utils/trackLinkingSync';
 
 export * from './audio/audioContextTypes';
 
@@ -82,12 +81,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const applyPreset = useCallback(async (p: any, options?: ApplyPresetOptions): Promise<boolean> => {
     beginPresetLoading();
     try {
-      const applied = await executeApplyPreset(p, sequencer, audioSync, fxState, options);
-      if (applied) {
-        const rec = reconcileAllLinkedTracks(useSequencerStore.getState().tracks);
-        if (rec.changed) useSequencerStore.getState().setTracks(rec.tracks);
-      }
-      return applied;
+      return await executeApplyPreset(p, sequencer, audioSync, fxState, options);
     } finally {
       endPresetLoading(300);
     }

@@ -13,7 +13,13 @@ import { resolvePresetVocalTransposeSteps, restorePresetAutomationsAndVocal, res
 import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayloadBuilder';
 import { markEditorialBaselineClean } from '../../utils/editorialDirtySignature';
 import { resetActiveCloudPresetId, syncActiveCloudPresetId } from '../../utils/cloudPresetState';
-import { normalizeAppliedMeasureArrays, resolveAppliedRodaOrder, syncAppliedTimelineAndSwing } from './audioPresetApplierHelpers';
+import { reconcileAllLinkedTracks } from '../../utils/trackLinkingSync';
+import {
+  normalizeAppliedMeasureArrays,
+  resolveAppliedRodaOrder,
+  syncAppliedSequencerRefs,
+  syncAppliedTimelineAndSwing,
+} from './audioPresetApplierHelpers';
 
 export interface ApplyPresetOptions {
   cloudPresetId?: string | null;
@@ -79,32 +85,27 @@ export async function executeApplyPreset(
     sequencer.setMetadata(fullMeta);
     useSequencerStore.getState().setMetadata(fullMeta);
 
-    const finalRodaOrder = resolveAppliedRodaOrder(p.rodaTrackOrder, loadedTracks);
+    const reconciled = reconcileAllLinkedTracks(loadedTracks);
+    const finalTracks = reconciled.changed ? reconciled.tracks : loadedTracks;
+    const finalRodaOrder = resolveAppliedRodaOrder(p.rodaTrackOrder, finalTracks);
+    const normalized = normalizeAppliedMeasureArrays(p, loadedMeasures);
     const {
-      defaultBpm,
-      defaultTimeSig,
-      loadedBpms,
-      loadedTimeSigs,
-      loadedBpmTransitions,
-      loadedVols,
-      loadedVolTransitions,
-      loadedSections,
-      loadedMarkers,
-      loadedSignals,
-      loadedMestreSignals,
-    } = normalizeAppliedMeasureArrays(p, loadedMeasures);
+      defaultBpm, defaultTimeSig, loadedBpms, loadedTimeSigs, loadedBpmTransitions,
+      loadedVols, loadedVolTransitions, loadedSections, loadedMarkers, loadedSignals,
+      loadedMestreSignals, expandedMeasures,
+    } = normalized;
 
     useSequencerStore.setState({
-      rodaTrackOrder: finalRodaOrder, totalMeasures: loadedMeasures, bpm: defaultBpm, measureBpms: loadedBpms,
-      vocalTransposeSteps: targetTranspose, tracksVersion: useSequencerStore.getState().tracksVersion + 1,
-      isLetraActive: false,
+      rodaTrackOrder: finalRodaOrder, totalMeasures: loadedMeasures, bpm: defaultBpm, timeSig: defaultTimeSig,
+      measureBpms: loadedBpms, vocalTransposeSteps: targetTranspose,
+      tracksVersion: useSequencerStore.getState().tracksVersion + 1, isLetraActive: false,
       toadaConductorSlots: Array.isArray(p.toadaConductorSlots) ? JSON.parse(JSON.stringify(p.toadaConductorSlots)) : [],
     });
-    useSequencerStore.getState().setTracks(loadedTracks);
+    useSequencerStore.getState().setTracks(finalTracks);
     useSequencerStore.getState().setRodaTrackOrder(finalRodaOrder);
     useSequencerStore.getState().resetSpeedTrainerConfig();
 
-    const hasRecordedVocal = Boolean(p.metadata?.toadaPackId) || loadedTracks.some((t) =>
+    const hasRecordedVocal = Boolean(p.metadata?.toadaPackId) || finalTracks.some((t) =>
       (t.instrumentIdx === 10 || t.instrumentIdx === 11) && t.patterns?.some((ptn: any) => Boolean(ptn.hasVocalAudio || ptn.vocalAudioUrl || ptn.vocalClip || ptn.vocalMode === 'micro' || ptn.vocalMode === 'recorded' || ptn.vocalMode === 'audio'))
     );
     if (hasRecordedVocal) useAudioStore.getState().setVocalMode('voice');
@@ -113,7 +114,7 @@ export async function executeApplyPreset(
     sequencer.setBpmRaw(defaultBpm);
     sequencer.setTimeSig(defaultTimeSig);
     useSequencerStore.getState().setNominalPresetTempo(defaultBpm, loadedBpms);
-    useSequencerStore.setState({ bpm: defaultBpm, measureBpms: loadedBpms });
+    useSequencerStore.setState({ bpm: defaultBpm, timeSig: defaultTimeSig, measureBpms: loadedBpms });
     sequencer.setMeasureBpms(loadedBpms); sequencer.setMeasureTimeSigs(loadedTimeSigs);
     sequencer.setMeasureBpmTransitions(loadedBpmTransitions); sequencer.setMeasureVols(loadedVols); sequencer.setMeasureVolTransitions(loadedVolTransitions);
 
@@ -133,52 +134,39 @@ export async function executeApplyPreset(
       sequencer.setLetras(p.letras);
     }
     sequencer.setSongSections(loadedSections); sequencer.setSongMarkers(loadedMarkers); sequencer.setMeasureSignals(loadedSignals);
-    if (sequencer.songSectionsRef) sequencer.songSectionsRef.current = loadedSections;
-    if (sequencer.songMarkersRef) sequencer.songMarkersRef.current = loadedMarkers;
-    if (sequencer.measureSignalsRef) sequencer.measureSignalsRef.current = loadedSignals;
     if ((p as any).speakerProfile !== undefined) delete (p as any).speakerProfile;
     restoreMasterFxFromPreset(p, setters.setMasterEQ, setters.setMasterCompressor, setters.setMasterVol, setters.setMasterReverbVol, setters.setReverbDecay);
     syncAppliedTimelineAndSwing({
-      p,
-      isPlaying: Boolean(useSequencerStore.getState().isPlaying || useTransportStore.getState().isPlaying),
-      loadedMeasures,
-      defaultBpm,
-      loadedTimeSigs,
-      loadedBpms,
-      loadedBpmTransitions,
-      loadedTracks,
-      audioSync,
+      p, isPlaying: Boolean(useSequencerStore.getState().isPlaying || useTransportStore.getState().isPlaying),
+      loadedMeasures, defaultBpm, loadedTimeSigs, loadedBpms, loadedBpmTransitions, loadedTracks: finalTracks, audioSync,
     });
-
-    sequencer.totalMeasuresRef.current = loadedMeasures; sequencer.measureBpmsRef.current = loadedBpms;
-    sequencer.measureTimeSigsRef.current = loadedTimeSigs; sequencer.measureBpmTransitionsRef.current = loadedBpmTransitions;
-    sequencer.measureVolsRef.current = loadedVols; sequencer.measureVolTransitionsRef.current = loadedVolTransitions;
     if (p.metadata?.preRollSettings || p.preRollSettings) {
       useTransportStore.getState().setPreRollSettings(p.metadata?.preRollSettings || p.preRollSettings);
     }
-
     const targetVocalPreset = p.vocalPreset || p.metadata?.vocalPreset;
     if (targetVocalPreset) useAudioStore.getState().setVocalPreset(targetVocalPreset as any);
 
     restorePresetAutomationsAndVocal(p);
     restorePresetVigilancePoints(p);
-
     if (options?.syncCloudPointer) {
       if (explicitCloudId) {
         syncActiveCloudPresetId({
-          morceauId: explicitCloudId,
-          metadataToada: fullMeta.toada,
-          targetDocName: options.cloudPresetName ?? null,
-          fromAutosave: options.fromAutosave,
+          morceauId: explicitCloudId, metadataToada: fullMeta.toada,
+          targetDocName: options.cloudPresetName ?? null, fromAutosave: options.fromAutosave,
         });
       } else {
         resetActiveCloudPresetId();
       }
     }
 
-    sequencer.measureCountRef.current = 0; sequencer.tracksRef.current = loadedTracks;
-    invalidateAudioParamsCache(); markAutosaveBaselineClean(); markEditorialBaselineClean();
+    syncAppliedSequencerRefs(sequencer, {
+      loadedMeasures, loadedBpms, loadedTimeSigs, loadedBpmTransitions, loadedVols, loadedVolTransitions,
+      loadedSections, loadedMarkers, loadedSignals, expandedMeasures, finalTracks,
+    });
+    invalidateAudioParamsCache();
     audioSync.setCurrentMeasure(0);
+    markAutosaveBaselineClean();
+    markEditorialBaselineClean();
     return true;
   } finally {
     activeApplyInFlight = Math.max(0, activeApplyInFlight - 1);

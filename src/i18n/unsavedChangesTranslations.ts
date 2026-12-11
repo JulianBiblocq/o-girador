@@ -38,6 +38,12 @@ export const unsavedChangesTranslationsFr = {
   backupMeasuresShort: 'mes.',
   backupRestoreAction: 'Restaurer',
   backupDismissAria: 'Supprimer le brouillon récupérable',
+  reloadModalTitle: "ACTUALISER L'ATELIER ?",
+  reloadModalMessage:
+    'Vos dernières modifications ne sont pas encore sauvegardées dans le catalogue Cloud. Votre brouillon local reste préservé sur cet appareil.',
+  reloadSaveAction: 'Sauvegarder',
+  reloadConfirmAction: 'Actualiser',
+  reloadingAction: 'Actualisation…',
 };
 
 export const unsavedChangesTranslationsPt: Record<keyof typeof unsavedChangesTranslationsFr, string> = {
@@ -75,6 +81,12 @@ export const unsavedChangesTranslationsPt: Record<keyof typeof unsavedChangesTra
   backupMeasuresShort: 'comp.',
   backupRestoreAction: 'Restaurar',
   backupDismissAria: 'Descartar rascunho recuperável',
+  reloadModalTitle: 'ATUALIZAR O ATELIÊ?',
+  reloadModalMessage:
+    'Suas últimas alterações ainda não foram salvas no catálogo na Nuvem. Seu rascunho local permanece preservado neste dispositivo.',
+  reloadSaveAction: 'Salvar',
+  reloadConfirmAction: 'Atualizar',
+  reloadingAction: 'Atualizando…',
 };
 
 export type UnsavedChangesI18nKey = keyof typeof unsavedChangesTranslationsFr;

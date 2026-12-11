@@ -5,6 +5,8 @@ import React from 'react';
 import { Video, ExternalLink, Music, BookOpen, User, Users } from 'lucide-react';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useAudio } from '../../contexts/AudioContext';
+import { useVideoOrientation } from '../../hooks/useVideoOrientation';
+import { resolveVideoMediaSource } from '../../utils/videoOrientationHelpers';
 
 interface Props {
   lang?: 'fr' | 'pt';
@@ -22,10 +24,16 @@ export const MobileSongInfoTab: React.FC<Props> = ({ lang: propLang }) => {
   const ritmoName = metadata?.ritmo || '—';
   const description = (lang === 'pt' ? (metadata?.descriptionPt || metadata?.description) : (metadata?.descriptionFr || metadata?.description)) || '';
   const youtubeUrl = metadata?.youtubeUrl || '';
-
-  const match = youtubeUrl ? youtubeUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/) : null;
-  const videoId = match ? match[1] : null;
-  const embedUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+  const { orientation, handleVideoLoadedMetadata } = useVideoOrientation({
+    url: youtubeUrl,
+    savedOrientation: metadata?.videoOrientation,
+  });
+  const media = resolveVideoMediaSource(youtubeUrl);
+  const embedUrl = media?.embedUrl || null;
+  const videoFrameClass =
+    orientation === 'portrait'
+      ? 'aspect-[9/16] max-h-[460px] w-auto mx-auto border-2 border-[var(--cordel-border-strong)] shadow-[1px_1px_0px_var(--cordel-shadow-color)] overflow-hidden bg-black'
+      : 'aspect-video w-full border-2 border-[var(--cordel-border-strong)] shadow-[1px_1px_0px_var(--cordel-shadow-color)] overflow-hidden bg-black';
 
   return (
     <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-3 custom-scrollbar text-[var(--cordel-text)]">
@@ -70,8 +78,8 @@ export const MobileSongInfoTab: React.FC<Props> = ({ lang: propLang }) => {
         )}
       </div>
 
-      {/* 3. Vidéo de Référence YouTube */}
-      {embedUrl && (
+      {/* 3. Vidéo de Référence YouTube / Vimeo / Directe */}
+      {media && (
         <div className="bg-[var(--cordel-card-btn-bg)] border-2 border-[var(--cordel-border)] p-2.5 shadow-[2px_2px_0px_#000] flex flex-col gap-2">
           <div className="flex items-center justify-between gap-1 border-b border-[var(--cordel-border)]/40 pb-1">
             <span className="text-xs font-cactus font-bold uppercase tracking-wider text-[var(--cordel-text)] flex items-center gap-1.5">
@@ -84,19 +92,30 @@ export const MobileSongInfoTab: React.FC<Props> = ({ lang: propLang }) => {
               rel="noopener noreferrer"
               className="text-[10px] font-cactus font-bold uppercase text-[#b94a2c] hover:underline flex items-center gap-1"
             >
-              <span>YouTube</span>
+              <span>{media.kind === 'vimeo' ? 'Vimeo' : media.kind === 'direct' ? 'Vidéo' : 'YouTube'}</span>
               <ExternalLink size={10} />
             </a>
           </div>
-          <div className="aspect-video w-full border-2 border-[#1a1a1a] shadow-[1px_1px_0px_#000] overflow-hidden bg-black">
-            <iframe
-              width="100%"
-              height="100%"
-              src={embedUrl}
-              title={toadaName}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+          <div className={videoFrameClass}>
+            {media.kind === 'direct' ? (
+              <video
+                src={media.directUrl}
+                controls
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={handleVideoLoadedMetadata}
+                className="w-full h-full object-contain bg-black"
+              />
+            ) : (
+              <iframe
+                width="100%"
+                height="100%"
+                src={embedUrl || ''}
+                title={toadaName}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            )}
           </div>
         </div>
       )}

@@ -9,12 +9,20 @@ import { useTransportStore } from '../../stores/useTransportStore';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { CURRENT_AUDIO_SCALE_VERSION } from '../../utils/audioMath';
 import { sanitizeVocalTransposeSteps } from '../../contexts/audio/presetSerializationHelpers';
+import { setAutosavePending } from '../../utils/unloadProtectionRegistry';
 
 let baselineAutosaveSignature: string | null = null;
 let unsavedSessionRestored = false;
 
 export function markAutosaveBaselineClean(currentSig?: string): void {
   baselineAutosaveSignature = currentSig ?? computeAutosaveSignature(useSequencerStore.getState());
+  setAutosavePending(false);
+}
+
+export function isAutosaveDirtyRelativeToBaseline(currentSig?: string): boolean {
+  if (baselineAutosaveSignature === null) return false;
+  const sig = currentSig ?? computeAutosaveSignature(useSequencerStore.getState());
+  return sig !== baselineAutosaveSignature;
 }
 
 export function setUnsavedSessionRestored(flag: boolean): void {

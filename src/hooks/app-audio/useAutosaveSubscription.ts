@@ -6,7 +6,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { saveAutosave } from '../../db';
-import { buildAutosavePayload, computeAutosaveSignature } from './autosavePayloadBuilder';
+import {
+  buildAutosavePayload,
+  computeAutosaveSignature,
+  isAutosaveDirtyRelativeToBaseline,
+} from './autosavePayloadBuilder';
+import {
+  registerImmediateAutosaveFlush,
+  setAutosavePending,
+} from '../../utils/unloadProtectionRegistry';
 
 export interface PlaybackAutosaveGate {
   onStoreChange: (isPlaying: boolean, wasPlaying: boolean) => 'defer' | 'flush_now' | 'debounce';
@@ -53,7 +61,10 @@ export function useAutosaveSubscription(audio: any, audioRef: React.MutableRefOb
   useEffect(() => {
     workerRef.current = new Worker(new URL('../../workers/dbWorker.ts', import.meta.url), { type: 'module' });
     workerRef.current.onmessage = (e) => {
-      if (e.data?.type === 'SAVE_SUCCESS') setIsSavedIndicatorVisible(true);
+      if (e.data?.type === 'SAVE_SUCCESS') {
+        setAutosavePending(false);
+        setIsSavedIndicatorVisible(true);
+      }
     };
     return () => { workerRef.current?.terminate(); };
   }, []);
@@ -63,37 +74,58 @@ export function useAutosaveSubscription(audio: any, audioRef: React.MutableRefOb
     let timeoutId: ReturnType<typeof setTimeout>;
     const gate = createPlaybackAutosaveGate();
 
-    const checkAndPerformSave = (useDirectSave = false) => {
+    const checkAndPerformSave = async (useDirectSave = false): Promise<void> => {
       const state = useSequencerStore.getState();
       const currentSig = computeAutosaveSignature(state);
-      if (currentSig === lastNotesSignatureRef.current) return;
+      if (currentSig === lastNotesSignatureRef.current) {
+        setAutosavePending(false);
+        return;
+      }
       const dataToSave = buildAutosavePayload(audioRef.current, currentSig);
-      if (!dataToSave) return;
+      if (!dataToSave) {
+        setAutosavePending(false);
+        return;
+      }
       lastNotesSignatureRef.current = currentSig;
       if (useDirectSave || !workerRef.current) {
-        saveAutosave(dataToSave).catch(() => {});
+        try {
+          await saveAutosave(dataToSave);
+        } catch (_) {
+        } finally {
+          setAutosavePending(false);
+        }
       } else {
         workerRef.current.postMessage({ type: 'SAVE_AUTOSAVE', payload: dataToSave });
       }
     };
+
+    registerImmediateAutosaveFlush(async () => {
+      clearTimeout(timeoutId);
+      gate.onVisibilityOrPageHide();
+      await checkAndPerformSave(true);
+    });
 
     const unsub = useSequencerStore.subscribe((state, prevState) => {
       clearTimeout(timeoutId);
       const action = gate.onStoreChange(Boolean(state.isPlaying), Boolean(prevState?.isPlaying));
       if (action === 'defer') return;
       if (action === 'flush_now') {
-        checkAndPerformSave(false);
+        void checkAndPerformSave(false);
         return;
+      }
+      const currentSig = computeAutosaveSignature(state);
+      if (currentSig !== lastNotesSignatureRef.current && isAutosaveDirtyRelativeToBaseline(currentSig)) {
+        setAutosavePending(true);
       }
       timeoutId = setTimeout(() => {
         if (useSequencerStore.getState().isPlaying) { gate.onStoreChange(true, true); return; }
         if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
           (window as any).requestIdleCallback(() => {
-            if (!useSequencerStore.getState().isPlaying) checkAndPerformSave(false);
+            if (!useSequencerStore.getState().isPlaying) void checkAndPerformSave(false);
             else gate.onStoreChange(true, true);
           }, { timeout: 800 });
         } else {
-          checkAndPerformSave(false);
+          void checkAndPerformSave(false);
         }
       }, 1200);
     });
@@ -101,14 +133,14 @@ export function useAutosaveSubscription(audio: any, audioRef: React.MutableRefOb
     const handleForceAutosave = () => {
       clearTimeout(timeoutId);
       if (gate.onForceSave(Boolean(useSequencerStore.getState().isPlaying)) === 'flush_soon') {
-        timeoutId = setTimeout(() => checkAndPerformSave(true), 60);
+        timeoutId = setTimeout(() => { void checkAndPerformSave(true); }, 60);
       }
     };
 
     const handlePageHide = () => {
       clearTimeout(timeoutId);
       gate.onVisibilityOrPageHide();
-      checkAndPerformSave(true);
+      void checkAndPerformSave(true);
     };
 
     const handleVisibilityChange = () => {
@@ -122,6 +154,7 @@ export function useAutosaveSubscription(audio: any, audioRef: React.MutableRefOb
 
     return () => {
       clearTimeout(timeoutId);
+      registerImmediateAutosaveFlush(null);
       unsub();
       window.removeEventListener('force-autosave', handleForceAutosave);
       window.removeEventListener('pagehide', handlePageHide);

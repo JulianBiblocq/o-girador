@@ -2,6 +2,7 @@
 import React from 'react';
 import { BookOpen } from 'lucide-react';
 import { Language, PresetMetadata } from '../../types';
+import { buildMetadataWithVideoUrl } from '../../utils/videoOrientationHelpers';
 import { RightSidebarYouTubePreview } from './RightSidebarYouTubePreview';
 
 interface RightSidebarMetadataTabProps {
@@ -79,12 +80,24 @@ export const RightSidebarMetadataTab: React.FC<RightSidebarMetadataTabProps> = (
         <input
           ref={youtubeInputRef}
           type="text"
-          placeholder={lang === 'pt' ? 'Link do YouTube' : 'Lien YouTube'}
+          placeholder={lang === 'pt' ? 'Link do YouTube / Vídeo' : 'Lien YouTube / Vidéo'}
           defaultValue={metadata.youtubeUrl || ''}
-          onBlur={(e) => { if (e.target.value !== (metadata.youtubeUrl || '')) onMetadataChange({ ...metadata, youtubeUrl: e.target.value }); }}
+          onBlur={(e) => {
+            const updated = buildMetadataWithVideoUrl(metadata, e.target.value);
+            if (updated !== metadata) onMetadataChange(updated);
+          }}
           className="bg-transparent border-b border-[var(--cordel-border)]/30 text-[var(--cordel-text)] font-bold text-xs p-1.5 focus:border-[var(--cordel-border)] outline-none w-full"
         />
-        {metadata.youtubeUrl && <RightSidebarYouTubePreview youtubeUrl={metadata.youtubeUrl} lang={lang} />}
+        {metadata.youtubeUrl && (
+          <RightSidebarYouTubePreview
+            youtubeUrl={metadata.youtubeUrl}
+            videoOrientation={metadata.videoOrientation}
+            onVideoOrientationChange={(next) =>
+              onMetadataChange({ ...metadata, videoOrientation: next })
+            }
+            lang={lang}
+          />
+        )}
         <div className="flex items-center justify-between gap-2 mt-3 mb-1">
           <span className="text-[11px] font-bold text-[var(--cordel-text)] uppercase font-cactus tracking-wide truncate">
             {lang === 'fr' ? 'Histoire & Contexte' : 'História & Contexto'}

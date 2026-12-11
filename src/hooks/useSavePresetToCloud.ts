@@ -12,6 +12,7 @@ import { getActiveCloudPresetId, getLoadedCloudPresetAnchor } from '../utils/clo
 import { isBounceAbortError } from '../utils/bounceAbortController';
 import { resolveInitialSaveName } from '../utils/presetTargetIntegrity';
 import { resolveSaveModalContext } from './save-preset/resolveSaveModalContext';
+import { beginCloudSaveInFlight, endCloudSaveInFlight } from '../utils/unloadProtectionRegistry';
 
 interface UseSavePresetOptions {
   presetData: Preset;
@@ -104,6 +105,7 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
     setIsSkippingAudio(false);
     setIsSaving(true);
     setProgress(0);
+    beginCloudSaveInFlight();
     try {
       const effectiveOptions = finder.isForeignActivePreset ? { ...options, forceNew: true } : options;
       const outcome = await executeSavePresetToCloud({
@@ -129,6 +131,7 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
         await sequencer.alertAsync((lang === 'fr' ? 'Erreur lors de la sauvegarde : ' : 'Erro ao salvar : ') + (err.message || String(err)));
       }
     } finally {
+      endCloudSaveInFlight();
       bounceAbortRef.current = null;
       setIsSkippingAudio(false);
       setIsSaving(false);
