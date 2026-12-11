@@ -1,3 +1,5 @@
+import { requestProtectedAction } from '../useUnsavedChangesTracker';
+
 export function setupPwaLaunchHandler(applyPreset: (data: any) => Promise<void>): () => void {
   if (typeof window === 'undefined') return () => {};
 
@@ -12,7 +14,8 @@ export function setupPwaLaunchHandler(applyPreset: (data: any) => Promise<void>)
         const file: File = await fileHandle.getFile();
         if (!file.name.endsWith('.json')) return;
         const text = await file.text();
-        await applyPreset(JSON.parse(text));
+        const parsed = JSON.parse(text);
+        requestProtectedAction(undefined, () => applyPreset(parsed));
       } catch (err) {
         console.error('Failed to load file from launchQueue:', err);
       }

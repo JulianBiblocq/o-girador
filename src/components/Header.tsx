@@ -15,6 +15,7 @@ import { useHeaderProject } from './header/useHeaderProject';
 import { HeaderProps } from './header/headerTypes';
 import { useAuth } from '../contexts/AuthContext';
 import { isMestreOrAdminProfile } from '../utils/presetPermissions';
+import { UnsavedIndicatorBadge } from './header/UnsavedIndicatorBadge';
 
 export type { HeaderProps };
 
@@ -100,6 +101,7 @@ const HeaderComponent: React.FC<HeaderProps> = (props) => {
             </button>
           </div>
         )}
+        <UnsavedIndicatorBadge lang={lang} onCloudSave={props.onCloudSave} />
       </div>
       <HeaderViewSwitcher lang={lang} viewMode={props.viewMode} onViewModeToggle={props.onViewModeToggle} isEditorOpen={isEditorOpen} createTabTouchHandlers={createTabTouchHandlers} onOpenInstrumentEditor={props.onOpenInstrumentEditor} />
       <HeaderAuxiliaryControls

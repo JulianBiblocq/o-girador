@@ -143,7 +143,7 @@ export function executePaintRodaFrame(rt: RodaFrameRuntime, ctxTime: number, cur
     hasPrevMeasure: effHasPrev, hasNextMeasure, currTimeSig: localTimeSig, nextTimeSig: nextSig, prevTimeSig: prevSig, soloId, dynamicScale,
     isLeftHanded: Boolean(stCur.isLeftHanded), themeWood: theme.skinWood, themeBorder: theme.skinBorder, voiceColors: theme, activeVariationsRef: rt.activeVariationsRef,
   });
-  syncRodaHitAndHaloDom({ haloGroupEl: rt.hitDomRefs.haloGroupRef.current, haloOuterEl: rt.hitDomRefs.haloOuterRef.current, haloInnerEl: rt.hitDomRefs.haloInnerRef.current, cache: rt.hitDomCache, haloState, isCurrentlyPlaying, disableAnimations, live, localTimeSig, playheadRatio });
+  syncRodaHitAndHaloDom({ haloGroupEl: rt.hitDomRefs.haloGroupRef.current, haloOuterEl: rt.hitDomRefs.haloOuterRef.current, haloInnerEl: rt.hitDomRefs.haloInnerRef.current, cache: rt.hitDomCache, haloState, isCurrentlyPlaying, disableAnimations, live, localTimeSig, playheadRatio, cursor, audibleSec });
   syncKaraokeOverlayLayer({
     karaokeCanvas: rt.karaokeCanvasRef.current,
     targetPx,

@@ -5,9 +5,8 @@ import { BUTTERWORTH_Q, resolveLowCutTargetHz } from '../../audio/effects/lowCut
 import { computeEffectiveAuxSendLinearGain } from '../../audio/effects/postBusSendRouter';
 import { VocalRehydration } from '../../audio/vocal/vocalRehydration';
 import { VocalTimingCalculator } from '../../audio/vocal/vocalTimingCalculator';
-import { base64ToBlob } from '../../contexts/audio/audioVocalBase64';
 import { instrumentsConfig } from '../../data';
-import { getVocalBufferForPattern, isSamplePlaybackAllowed, isVocalSamplePattern } from '../../hooks/audio-sync/vocalSampleHelpers';
+import { isSamplePlaybackAllowed, isVocalSamplePattern } from '../../hooks/audio-sync/vocalSampleHelpers';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getEffectiveMuteState, getEffectiveVolume, isToadaBus, useSequencerStore } from '../../stores/useSequencerStore';
 import { resolveEffectiveVocalTransposeDelta } from '../vocal/vocalNoteProjection';
@@ -19,32 +18,13 @@ import { hasActiveTrackAutomation } from '../automationDetectHelper';
 import type { BaqueCycleTimingResult } from '../baqueBounceTiming';
 import { getBeatsPerMeasure } from '../measureHelpers';
 import { resolveVocalPhraseInfo } from '../vocalPhraseBlock';
+import { throwIfBounceAborted } from '../bounceAbortController';
+import { type BounceProgressCallback, maybeYieldTimeSlice, nowPerfMs } from './offlineProgressHelper';
+import { createOfflineVocalBounceCache } from './offlineVocalPhraseCache';
+import { countOfflineVocalSamplePhrases } from './offlineVocalSliceWindow';
 import { buildOfflineVocalTempoHorizon, renderOfflineElasticVocalPhrase } from './offlineVocalElasticRenderer';
 import { scheduleOfflineVocalSynthForMeasure } from './offlineVocalSynthRenderer';
-
-async function resolveOfflinePatternVocalBuffer(ctx: BaseAudioContext, trackId: number | string, pattern: any): Promise<AudioBuffer | undefined> {
-  const existing = getVocalBufferForPattern(trackId, pattern);
-  if (existing) return existing;
-  const store = useAudioStore.getState(), key = `${trackId}_${pattern.id}`;
-  const blob = store.vocalBlobs?.[key] || store.vocalBlobs?.[pattern.id];
-  if (blob) { try { return await ctx.decodeAudioData((await blob.arrayBuffer()).slice(0)); } catch { /* ignore */ } }
-  if (typeof pattern.vocalAudioData === 'string' && pattern.vocalAudioData.length > 32) {
-    try { return await ctx.decodeAudioData((await base64ToBlob(pattern.vocalAudioData).arrayBuffer()).slice(0)); } catch { /* ignore */ }
-  }
-  return undefined;
-}
-
-function connectCoroHaasIfNeeded(ctx: OfflineAudioContext, src: AudioNode, dest: AudioNode, isCoro: boolean, disableFx: boolean): void {
-  if (!isCoro || disableFx) { src.connect(dest); return; }
-  const monoIn = ctx.createGain(); monoIn.channelCount = 1; monoIn.channelCountMode = 'explicit';
-  const delay = ctx.createDelay(0.05); delay.delayTime.value = 0.018;
-  const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 280;
-  const sL = ctx.createGain(), sR = ctx.createGain(), merge = ctx.createChannelMerger(2);
-  sL.gain.value = 0.38; sR.gain.value = -0.38;
-  src.connect(monoIn); monoIn.connect(merge, 0, 0); monoIn.connect(merge, 0, 1);
-  monoIn.connect(delay); delay.connect(hpf); hpf.connect(sL); hpf.connect(sR);
-  sL.connect(merge, 0, 0); sR.connect(merge, 0, 1); merge.connect(dest);
-}
+import { connectCoroHaasIfNeeded, resolveOfflinePatternVocalBuffer } from './offlineVocalTrackStrip';
 
 export async function scheduleOfflineVocalTracks(params: {
   fxCtx: OfflineAudioContext; allTracks: any[]; unrolledTracks: any[]; timing: BaqueCycleTimingResult;
@@ -52,13 +32,15 @@ export async function scheduleOfflineVocalTracks(params: {
   unrolledTimeSigs: string[]; voxTarget: AudioNode; revSendTarget: AudioNode;
   distSendTarget: AudioNode; globalSwing: any; vocalTransposeSteps: number; disableEq: boolean;
   disableFx: boolean; globalBypass: any; referencePitchHz?: number; ignoreGlobalPitch?: boolean;
+  onProgress?: BounceProgressCallback; signal?: AbortSignal;
 }): Promise<void> {
   const {
     fxCtx, allTracks, unrolledTracks, timing, unrolledBpms, unrolledBpmTransitions, unrolledTimeSigs, voxTarget,
     revSendTarget, distSendTarget, globalSwing, vocalTransposeSteps, disableEq, disableFx, globalBypass,
-    referencePitchHz, ignoreGlobalPitch,
+    referencePitchHz, ignoreGlobalPitch, onProgress, signal,
   } = params;
 
+  throwIfBounceAborted(signal);
   const voiceTracks = unrolledTracks.filter((t) => {
     if (t.isBusFolder || t.isLinkFolder || t.id === 999901 || String(t.id) === '999901') return false;
     const inst = instrumentsConfig[t.instrumentIdx];
@@ -67,12 +49,21 @@ export async function scheduleOfflineVocalTracks(params: {
   if (voiceTracks.length === 0) return;
 
   try { await VocalRehydration.rehydrateVocalBuffers(allTracks); } catch { /* ignore */ }
+  throwIfBounceAborted(signal);
   const audioState = useAudioStore.getState(), vocalMode = audioState.vocalMode || 'audio';
   const allowSamples = isSamplePlaybackAllowed(vocalMode), presetId = audioState.vocalPreset || 'guide';
   const toadaBus = allTracks.find((b) => isToadaBus(b));
   const compiledHorizon = buildOfflineVocalTempoHorizon(timing, unrolledBpms, unrolledBpmTransitions, fxCtx.sampleRate);
+  const sliceRef = { value: nowPerfMs() };
+  const totalVocalPhrases = countOfflineVocalSamplePhrases(voiceTracks, unrolledTimeSigs, timing.totalMeasures, allowSamples);
+  let renderedPhraseIdx = 0;
+  if (totalVocalPhrases > 0) {
+    onProgress?.(47, `Synthèse vocale studio (0 / ${totalVocalPhrases})...`, `Síntese vocal estúdio (0 / ${totalVocalPhrases})...`);
+  }
+  const bounceCache = createOfflineVocalBounceCache();
 
-  for (const track of voiceTracks) {
+  try {
+    for (const track of voiceTracks) {
     const isCoro = instrumentsConfig[track.instrumentIdx]?.id === 'coro';
     const parents = toadaBus && String(toadaBus.id) !== String(track.id) ? [toadaBus] : [];
     const input = fxCtx.createGain(); input.gain.value = CONSOLE_HEADROOM_GAIN * multiplyPolarity(track, ...parents);
@@ -105,11 +96,13 @@ export async function scheduleOfflineVocalTracks(params: {
     }
 
     for (let m = 0; m < timing.totalMeasures; m++) {
+      await maybeYieldTimeSlice(sliceRef, 32, signal);
       const ptn = track.patterns?.find((p: any) => p.measureAssignments?.[m]);
       if (!ptn) continue;
       const sig = unrolledTimeSigs[m] || '4/4', curBpm = unrolledBpms[m] || timing.bpm;
       const phrase = resolveVocalPhraseInfo({ pattern: ptn, measureIdx: m, beatsPerMeasure: getBeatsPerMeasure(sig), isSolo: false, soloMeasureCounter: 0 });
       const rawBuf = allowSamples && isVocalSamplePattern(ptn) ? await resolveOfflinePatternVocalBuffer(fxCtx, track.id, ptn) : undefined;
+      throwIfBounceAborted(signal);
 
       if (rawBuf && phrase.isBlockStart) {
         const clip = ptn.vocalClip;
@@ -122,12 +115,17 @@ export async function scheduleOfflineVocalTracks(params: {
         const rendered = await renderOfflineElasticVocalPhrase({
           ctx: fxCtx, patternKey: `${track.id}_${ptn.id}`, rawBuffer: rawBuf, pattern: ptn, measureIdx: m,
           timing, compiledHorizon, deltaSemitones, nudgeMs: tCalc.nudgeMs, balancoOffsetSec: tCalc.balancoOffset,
-          isPolyphonic: isCoro,
+          isPolyphonic: isCoro, cache: bounceCache, signal,
         });
         if (rendered) {
           const src = fxCtx.createBufferSource(); src.buffer = rendered.buffer;
           connectCoroHaasIfNeeded(fxCtx, src, input, isCoro, disableFx);
           src.start(rendered.startSec);
+        }
+        if (totalVocalPhrases > 0) {
+          renderedPhraseIdx = Math.min(totalVocalPhrases, renderedPhraseIdx + 1);
+          const pct = Math.round(47 + (15 * renderedPhraseIdx) / totalVocalPhrases);
+          onProgress?.(pct, `Synthèse vocale studio (${renderedPhraseIdx} / ${totalVocalPhrases})...`, `Síntese vocal estúdio (${renderedPhraseIdx} / ${totalVocalPhrases})...`);
         }
       }
       if (vocalMode === 'synth' || vocalMode === 'both' || !rawBuf) {
@@ -145,5 +143,8 @@ export async function scheduleOfflineVocalTracks(params: {
         });
       }
     }
+  }
+  } finally {
+    bounceCache.clear();
   }
 }

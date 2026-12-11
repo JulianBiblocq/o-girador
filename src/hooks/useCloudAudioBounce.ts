@@ -3,6 +3,7 @@ import { SavedPattern, TimeSignature, SavedSectionData, Preset } from '../types'
 import { useAudio } from '../contexts/AudioContext';
 import { useSequencerStore } from '../stores/useSequencerStore';
 import { telemetryService } from '../services/telemetryService';
+import { isBounceAbortError } from '../utils/bounceAbortController';
 import { renderAndUploadPatternBounce } from './cloud-bounce/cloudPatternBounce';
 import { renderAndUploadSectionBounce } from './cloud-bounce/cloudSectionBounce';
 import { renderAndUploadPresetBounce } from './cloud-bounce/cloudPresetBounce';
@@ -74,6 +75,7 @@ export function useCloudAudioBounce() {
       uploadPctEnd?: number;
       preserveInitialProgress?: boolean;
       deferFinalStage?: boolean;
+      signal?: AbortSignal;
     }
   ): Promise<string | null> => {
     setIsBouncingCloud(true);
@@ -84,6 +86,7 @@ export function useCloudAudioBounce() {
         presetId, presetData, baseBpm, audio, options, setStage, setProgress
       );
     } catch (err: any) {
+      if (isBounceAbortError(err)) throw err;
       console.error('[Cloud Bounce] Preset Erreur:', err);
       telemetryService.logError(err, 'useCloudAudioBounce_Preset');
       setBounceError('Échec de la génération audio');

@@ -10,6 +10,9 @@
  *   `out.length === rawPcm.length` et `0.00 ms` de dérive sur `t1OffsetSec`.
  */
 
+import { maybeYieldTimeSlice, nowPerfMs } from '../../utils/bounce/offlineProgressHelper';
+import { throwIfBounceAborted } from '../../utils/bounceAbortController';
+
 const SHORT_CIRCUIT_SEMITONES = 0.02;
 const VOCAL_TONALITY_HZ = 7000;
 const VOCAL_FORMANT_BASE_HZ = 170;
@@ -43,6 +46,8 @@ interface SignalsmithWasmHandle {
 
 export interface SignalsmithVocalPitchOptions {
   isPolyphonic?: boolean;
+  signal?: AbortSignal;
+  yieldBudgetMs?: number;
 }
 
 let cachedHandle: SignalsmithWasmHandle | null = null;
@@ -173,21 +178,13 @@ export async function preloadSignalsmithStretchWasm(): Promise<void> {
   await pendingInitPromise;
 }
 
-function runPitchShiftOnHandle(
+function prepareSignalsmithRun(
   handle: SignalsmithWasmHandle,
   rawPcm: Float32Array,
   sampleRate: number,
-  deltaSemitones: number,
-  _options: SignalsmithVocalPitchOptions
-): Float32Array {
+  clampedSt: number
+): { prePad: number; sliceOffset: number; totalFrames: number; out: Float32Array } {
   const nIn = rawPcm.length;
-  if (nIn === 0 || sampleRate <= 0) return new Float32Array(0);
-
-  const clampedSt = Math.max(-12, Math.min(12, Number.isFinite(deltaSemitones) ? deltaSemitones : 0));
-  if (Math.abs(clampedSt) < SHORT_CIRCUIT_SEMITONES) {
-    return new Float32Array(rawPcm);
-  }
-
   const { exports } = handle;
   const safeSr = Math.max(8000, Math.round(sampleRate));
   if (handle.configuredSr !== safeSr) {
@@ -206,46 +203,88 @@ function runPitchShiftOnHandle(
   exports.u(VOCAL_FORMANT_BASE_HZ / safeSr);
 
   const prePad = handle.inLat;
-  const totalLat = handle.inLat + handle.outLat;
-  const sliceOffset = prePad + totalLat;
-  const totalFrames = sliceOffset + nIn;
-  const out = new Float32Array(nIn);
+  const sliceOffset = prePad + handle.inLat + handle.outLat;
+  return { prePad, sliceOffset, totalFrames: sliceOffset + nIn, out: new Float32Array(nIn) };
+}
 
-  for (let pos = 0; pos < totalFrames; pos += STREAM_CHUNK_SAMPLES) {
-    const len = Math.min(STREAM_CHUNK_SAMPLES, totalFrames - pos);
-    const memIn = new Float32Array(handle.memory.buffer, handle.inPtr, len);
-    const rawStart = pos - prePad;
-    if (rawStart >= nIn || rawStart + len <= 0) {
-      memIn.fill(0);
-    } else {
-      const dstOffset = rawStart < 0 ? -rawStart : 0;
-      const srcOffset = rawStart < 0 ? 0 : rawStart;
-      const copyCount = Math.min(len - dstOffset, nIn - srcOffset);
-      if (dstOffset > 0) memIn.fill(0, 0, dstOffset);
-      memIn.set(rawPcm.subarray(srcOffset, srcOffset + copyCount), dstOffset);
-      if (dstOffset + copyCount < len) memIn.fill(0, dstOffset + copyCount, len);
-    }
-
-    exports.w(len, len);
-
-    const outStart = pos - sliceOffset;
-    if (outStart + len > 0 && outStart < nIn) {
-      const memOut = new Float32Array(handle.memory.buffer, handle.outPtr, len);
-      const srcOff = outStart < 0 ? -outStart : 0;
-      const dstOff = outStart < 0 ? 0 : outStart;
-      const count = Math.min(len - srcOff, nIn - dstOff);
-      for (let i = 0; i < count; i++) {
-        const s = memOut[srcOff + i];
-        out[dstOff + i] = s < -1 ? -1 : s > 1 ? 1 : s;
-      }
-    }
+function processSignalsmithChunk(
+  handle: SignalsmithWasmHandle,
+  rawPcm: Float32Array,
+  out: Float32Array,
+  pos: number,
+  prePad: number,
+  sliceOffset: number,
+  totalFrames: number
+): void {
+  const nIn = rawPcm.length;
+  const len = Math.min(STREAM_CHUNK_SAMPLES, totalFrames - pos);
+  const memIn = new Float32Array(handle.memory.buffer, handle.inPtr, len);
+  const rawStart = pos - prePad;
+  if (rawStart >= nIn || rawStart + len <= 0) {
+    memIn.fill(0);
+  } else {
+    const dstOffset = rawStart < 0 ? -rawStart : 0;
+    const srcOffset = rawStart < 0 ? 0 : rawStart;
+    const copyCount = Math.min(len - dstOffset, nIn - srcOffset);
+    if (dstOffset > 0) memIn.fill(0, 0, dstOffset);
+    memIn.set(rawPcm.subarray(srcOffset, srcOffset + copyCount), dstOffset);
+    if (dstOffset + copyCount < len) memIn.fill(0, dstOffset + copyCount, len);
   }
 
-  return out;
+  handle.exports.w(len, len);
+
+  const outStart = pos - sliceOffset;
+  if (outStart + len > 0 && outStart < nIn) {
+    const memOut = new Float32Array(handle.memory.buffer, handle.outPtr, len);
+    const srcOff = outStart < 0 ? -outStart : 0;
+    const dstOff = outStart < 0 ? 0 : outStart;
+    const count = Math.min(len - srcOff, nIn - dstOff);
+    for (let i = 0; i < count; i++) {
+      const s = memOut[srcOff + i];
+      out[dstOff + i] = s < -1 ? -1 : s > 1 ? 1 : s;
+    }
+  }
+}
+
+function runPitchShiftOnHandle(
+  handle: SignalsmithWasmHandle,
+  rawPcm: Float32Array,
+  sampleRate: number,
+  deltaSemitones: number,
+  _options: SignalsmithVocalPitchOptions
+): Float32Array {
+  if (rawPcm.length === 0 || sampleRate <= 0) return new Float32Array(0);
+  const clampedSt = Math.max(-12, Math.min(12, Number.isFinite(deltaSemitones) ? deltaSemitones : 0));
+  if (Math.abs(clampedSt) < SHORT_CIRCUIT_SEMITONES) return new Float32Array(rawPcm);
+  const prep = prepareSignalsmithRun(handle, rawPcm, sampleRate, clampedSt);
+  for (let pos = 0; pos < prep.totalFrames; pos += STREAM_CHUNK_SAMPLES) {
+    processSignalsmithChunk(handle, rawPcm, prep.out, pos, prep.prePad, prep.sliceOffset, prep.totalFrames);
+  }
+  return prep.out;
+}
+
+async function runPitchShiftOnHandleAsync(
+  handle: SignalsmithWasmHandle,
+  rawPcm: Float32Array,
+  sampleRate: number,
+  clampedSt: number,
+  options: SignalsmithVocalPitchOptions
+): Promise<Float32Array> {
+  const prep = prepareSignalsmithRun(handle, rawPcm, sampleRate, clampedSt);
+  const sliceRef = { value: nowPerfMs() };
+  const budgetMs = options.yieldBudgetMs ?? 25;
+  let blockIdx = 0;
+  for (let pos = 0; pos < prep.totalFrames; pos += STREAM_CHUNK_SAMPLES) {
+    processSignalsmithChunk(handle, rawPcm, prep.out, pos, prep.prePad, prep.sliceOffset, prep.totalFrames);
+    if ((++blockIdx & 7) === 0) {
+      await maybeYieldTimeSlice(sliceRef, budgetMs, options.signal);
+    }
+  }
+  return prep.out;
 }
 
 /**
- * Transpose un signal vocal mono via `Signalsmith Stretch` WASM (asynchrone, charge le WASM au 1er appel).
+ * Transpose un signal vocal mono via `Signalsmith Stretch` WASM (asynchrone avec yields anti-gel).
  */
 export async function pitchShiftVocalWithSignalsmithAsync(
   rawPcm: Float32Array,
@@ -253,13 +292,15 @@ export async function pitchShiftVocalWithSignalsmithAsync(
   deltaSemitones: number,
   options: SignalsmithVocalPitchOptions = {}
 ): Promise<Float32Array> {
+  throwIfBounceAborted(options.signal);
   const clampedSt = Math.max(-12, Math.min(12, Number.isFinite(deltaSemitones) ? deltaSemitones : 0));
   if (rawPcm.length === 0 || sampleRate <= 0) return new Float32Array(0);
   if (Math.abs(clampedSt) < SHORT_CIRCUIT_SEMITONES) {
     return new Float32Array(rawPcm);
   }
   await preloadSignalsmithStretchWasm();
-  return runPitchShiftOnHandle(cachedHandle!, rawPcm, sampleRate, clampedSt, options);
+  throwIfBounceAborted(options.signal);
+  return runPitchShiftOnHandleAsync(cachedHandle!, rawPcm, sampleRate, clampedSt, options);
 }
 
 /**

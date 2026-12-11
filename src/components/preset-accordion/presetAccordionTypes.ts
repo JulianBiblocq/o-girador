@@ -19,5 +19,6 @@ export interface PresetAccordionSelectorProps {
   onToggleDraft?: (presetId: string, currentDraft: boolean) => Promise<void> | void;
   onToggleShowcase?: (presetId: string, currentShowcase: boolean) => Promise<void> | void;
   onSelectPreset: (presetValue: string, cloudId?: string) => void;
+  onCloseMenu?: () => void;
   className?: string;
 }

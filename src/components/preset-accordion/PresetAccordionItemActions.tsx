@@ -86,7 +86,8 @@ export const PresetAccordionItemActions: React.FC<PresetAccordionItemActionsProp
             type="button"
             data-testid={isDefault ? 'cactus-default-preset' : 'cactus-preset-toggle'}
             aria-label={isDefault ? 'Cactus' : 'Épingler le morceau'}
-            onClick={(e) => { e.stopPropagation(); onSetDefaultPreset?.(isDefault ? null : preset.id); }}
+            onPointerDown={stopEvent} onMouseDown={stopEvent}
+            onClick={(e) => { stopEvent(e); onSetDefaultPreset?.(isDefault ? null : preset.id); }}
             title={lang === 'pt'
               ? (isDefault ? 'Ritmo de referência ativo (clique para desafixar)' : 'Fixar como ritmo de referência do grupo')
               : (isDefault ? 'Morceau de travail actif (cliquer pour désépingler)' : 'Épingler comme morceau de travail du groupe')}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSequencer } from '../contexts/SequencerContext';
 import { CatalogVisibility, Preset } from '../types';
@@ -9,6 +9,7 @@ import { useCloudPresets } from './queries/useCloudPresets';
 import { useMatchedPresetFinder } from './save-preset/useMatchedPresetFinder';
 import { executeSavePresetToCloud } from './save-preset/usePresetCloudSaverAction';
 import { getActiveCloudPresetId } from '../utils/cloudPresetState';
+import { isBounceAbortError } from '../utils/bounceAbortController';
 import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../utils/presetPermissions';
 import { isLegacySamambaiaGroup } from '../utils/tenantGroupHelpers';
 import { resolveUserAccessPolicy } from '../utils/userAccessPolicy';
@@ -20,6 +21,7 @@ interface UseSavePresetOptions {
   lang: 'fr' | 'pt';
 }
 
+/** Gère l'état, l'exécution et l'interruption réactive de la modale SavePresetModal. */
 export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }: UseSavePresetOptions) {
   const { currentUser, userProfile, isAdmin } = useAuth();
   const sequencer = useSequencer();
@@ -36,10 +38,13 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
   const [name, setName] = useState(defaultName || '');
   const [visibility, setVisibility] = useState<CatalogVisibility>(canPublishToGroup ? 'mestre_group' : 'private');
   const [isSaving, setIsSaving] = useState(false);
+  const [isSkippingAudio, setIsSkippingAudio] = useState(false);
+  const [bounceAbortNotice, setBounceAbortNotice] = useState<string | null>(null);
   const [autoGenerateAudio, setAutoGenerateAudio] = useState(false);
   const [isDraft, setIsDraft] = useState<boolean>(() => Boolean((presetData as any)?.isDraft ?? false));
   const [isShowcase, setIsShowcase] = useState<boolean>(() => Boolean((presetData as any)?.isShowcase ?? false));
   const [keepInGroup, setKeepInGroup] = useState<boolean>(false);
+  const bounceAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setVisibility(canPublishToGroup ? 'mestre_group' : 'private');
@@ -98,30 +103,66 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
       useSequencerStore.getState().openSubscriptionModal('trial_expired');
       return;
     }
+
+    const controller = new AbortController();
+    bounceAbortRef.current = controller;
+    setBounceAbortNotice(null);
+    setIsSkippingAudio(false);
     setIsSaving(true);
     setProgress(0);
     try {
       const effectiveOptions = finder.isForeignActivePreset ? { ...options, forceNew: true } : options;
-      await executeSavePresetToCloud({
+      const outcome = await executeSavePresetToCloud({
         name, presetData, userProfile, isAdmin, isMestre, visibility, isDraft,
         isShowcase: isSuperAdmin ? isShowcase : false, keepInGroup,
         effectiveMestreId, effectiveGroupId, matchedPreset: finder.matchedPreset, loadedMorceauId,
-        cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce, setStage,
+        cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce,
+        bounceAbortSignal: controller.signal, setStage,
         lang, sequencer, queryClient, onClose, options: effectiveOptions,
       });
+      if (outcome === 'cancelled-bounce') {
+        setProgress(0);
+        setStage(0, '', '');
+        setBounceAbortNotice(
+          lang === 'fr'
+            ? "Mixage audio interrompu. La partition a été conservée ; vous pouvez décocher « Générer l'audio » ou fermer."
+            : 'Mixagem de áudio interrompida. A partitura foi mantida; você pode desmarcar « Gerar áudio » ou fechar.'
+        );
+      }
     } catch (err: any) {
-      console.error(err);
-      await sequencer.alertAsync((lang === 'fr' ? 'Erreur lors de la sauvegarde : ' : 'Erro ao salvar : ') + (err.message || String(err)));
+      if (!isBounceAbortError(err)) {
+        console.error(err);
+        await sequencer.alertAsync((lang === 'fr' ? 'Erreur lors de la sauvegarde : ' : 'Erro ao salvar : ') + (err.message || String(err)));
+      }
     } finally {
+      bounceAbortRef.current = null;
+      setIsSkippingAudio(false);
       setIsSaving(false);
     }
   };
 
+  const handleSkipAudioAndFinish = useCallback(() => {
+    if (!bounceAbortRef.current || isSkippingAudio) return;
+    setIsSkippingAudio(true);
+    setStage(82, 'Finalisation de la partition sans mix audio...', 'Finalizando partitura sem mix de áudio...');
+    bounceAbortRef.current.abort('skip-audio');
+  }, [isSkippingAudio, setStage]);
+
+  const handleCancelBounceOrClose = useCallback(() => {
+    if (isBouncingCloud && bounceAbortRef.current) {
+      bounceAbortRef.current.abort('cancel-bounce');
+      return;
+    }
+    if (!isSaving) {
+      onClose();
+    }
+  }, [isBouncingCloud, isSaving, onClose]);
+
   return {
     name, setName, visibility, setVisibility, isSaving, autoGenerateAudio, setAutoGenerateAudio,
-    isBouncingCloud, handleSave, userProfile, groupDisplayName, progress, stepLabel,
-    ...finder, isMestre, isDraft, setIsDraft, isSuperAdmin, isShowcase, setIsShowcase,
-    keepInGroup, setKeepInGroup, canPublishToGroup, canUploadAudio: policy.canUploadVocalCloud,
-    ownedPrivateCount, maxPrivateCloudPresets: policy.maxPrivateCloudPresets,
+    isBouncingCloud, isSkippingAudio, bounceAbortNotice, handleSave, handleSkipAudioAndFinish, handleCancelBounceOrClose,
+    userProfile, groupDisplayName, progress, stepLabel, ...finder, isMestre, isDraft, setIsDraft,
+    isSuperAdmin, isShowcase, setIsShowcase, keepInGroup, setKeepInGroup, canPublishToGroup,
+    canUploadAudio: policy.canUploadVocalCloud, ownedPrivateCount, maxPrivateCloudPresets: policy.maxPrivateCloudPresets,
   };
 }

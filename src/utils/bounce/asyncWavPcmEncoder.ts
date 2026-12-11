@@ -1,6 +1,7 @@
 /**
  * asyncWavPcmEncoder.ts — Encodage PCM 16-bit WAV par tranches (< 50 ms par tranche, zéro gel UI) (< 70 lignes).
  */
+import { throwIfBounceAborted } from '../bounceAbortController';
 import { maybeYieldTimeSlice, nowPerfMs } from './offlineProgressHelper';
 
 function writeAsciiHeaderString(view: DataView, offset: number, str: string): void {
@@ -13,8 +14,10 @@ export async function encodeStereoPcmWavAsync(
   left: Float32Array,
   right: Float32Array,
   sampleRate: number,
-  budgetMs = 30
+  budgetMs = 30,
+  signal?: AbortSignal
 ): Promise<Blob> {
+  throwIfBounceAborted(signal);
   const length = Math.min(left.length, right.length);
   const numChannels = 2;
   const bytesPerSample = 2;
@@ -52,7 +55,7 @@ export async function encodeStereoPcmWavAsync(
       byteOffset += 4;
     }
     if (end < length) {
-      await maybeYieldTimeSlice(sliceRef, budgetMs);
+      await maybeYieldTimeSlice(sliceRef, budgetMs, signal);
     }
   }
 

@@ -17,13 +17,16 @@ import {
   BounceLoudnessCalibrationResult,
   computeKWeightingCoeffs,
 } from '../bounceLoudnessCalibrator';
+import { throwIfBounceAborted } from '../bounceAbortController';
 import { BounceProgressCallback, maybeYieldTimeSlice, nowPerfMs } from './offlineProgressHelper';
 
 export async function processOfflineMasterBusAsync(
   chL: Float32Array, chR: Float32Array, sr: number,
   params?: Partial<MasterBusDspParams>, scL?: Float32Array | null, scR?: Float32Array | null,
-  budgetMs = 30
+  budgetMs = 30,
+  signal?: AbortSignal
 ): Promise<void> {
+  throwIfBounceAborted(signal);
   const state = createMasterBusDspState(sr);
   updateMasterBusDspParams(state, { telemetryEnabled: true, ...params });
   primeMasterBusBypassMixes(state);
@@ -36,14 +39,15 @@ export async function processOfflineMasterBusAsync(
     const subScL = scL ? scL.subarray(offset, offset + len) : null;
     const subScR = scR ? scR.subarray(offset, offset + len) : null;
     processMasterBusDspBlock(state, subL, subR, subScL, subScR, subL, subR, len);
-    if ((++blockCount & 255) === 0) await maybeYieldTimeSlice(sliceRef, budgetMs);
+    if ((++blockCount & 255) === 0) await maybeYieldTimeSlice(sliceRef, budgetMs, signal);
   }
 }
 
 export async function calibrateBounceLoudnessAsync(
   left: Float32Array, right: Float32Array, sampleRate: number,
-  onProgress?: BounceProgressCallback, budgetMs = 30
+  onProgress?: BounceProgressCallback, budgetMs = 30, signal?: AbortSignal
 ): Promise<BounceLoudnessCalibrationResult> {
+  throwIfBounceAborted(signal);
   const n = Math.min(left.length, right.length);
   if (n === 0) return { integratedLufsBefore: -100, integratedLufsAfter: -100, appliedGainDb: 0, finalPeakDb: -100 };
 
@@ -70,7 +74,7 @@ export async function calibrateBounceLoudnessAsync(
       subSum += yL * yL + yR * yR;
       if (++subCount === hop) { subEnergies.push(subSum / subCount); subSum = 0; subCount = 0; }
     }
-    if (end < n) await maybeYieldTimeSlice(sliceRef, budgetMs);
+    if (end < n) await maybeYieldTimeSlice(sliceRef, budgetMs, signal);
   }
   if (subCount > 0 && subEnergies.length === 0) subEnergies.push(subSum / subCount);
   const peakDb = peakLin > 1e-6 ? 20 * Math.log10(peakLin) : -100;
@@ -86,7 +90,7 @@ export async function calibrateBounceLoudnessAsync(
   const integratedLufs = -0.691 + 10 * Math.log10(finalBlocks.reduce((a, b) => a + b, 0) / finalBlocks.length);
   if (!Number.isFinite(integratedLufs) || integratedLufs < -65) return { integratedLufsBefore: -100, integratedLufsAfter: -100, appliedGainDb: 0, finalPeakDb: -100 };
 
-  onProgress?.(74, 'Calibration -14 LUFS & limiteur de crête...', 'Calibrando -14 LUFS e limitador de pico...');
+  onProgress?.(75, 'Calibration -14 LUFS & limiteur de crête...', 'Calibrando -14 LUFS e limitador de pico...');
   const desiredGainDb = Math.max(0, Math.min(12.0, BOUNCE_TARGET_LUFS - integratedLufs));
   const maxAllowedGainDb = (BOUNCE_CEILING_DBFS - peakDb) + BOUNCE_MAX_PEAK_SHAVE_DB;
   const appliedGainDb = desiredGainDb > 0 ? Math.max(0, Math.min(desiredGainDb, maxAllowedGainDb)) : (peakDb > BOUNCE_CEILING_DBFS ? BOUNCE_CEILING_DBFS - peakDb : 0);
@@ -100,7 +104,7 @@ export async function calibrateBounceLoudnessAsync(
       const p = Math.max(Math.abs(l), Math.abs(r));
       if (p > postPeak) postPeak = p;
     }
-    if (end < n) await maybeYieldTimeSlice(sliceRef, budgetMs);
+    if (end < n) await maybeYieldTimeSlice(sliceRef, budgetMs, signal);
   }
 
   if (postPeak > ceilingLin) {
@@ -122,7 +126,7 @@ export async function calibrateBounceLoudnessAsync(
           if (p > postPeak) postPeak = p;
         }
       }
-      if ((++blk & 255) === 0) await maybeYieldTimeSlice(sliceRef, budgetMs);
+      if ((++blk & 255) === 0) await maybeYieldTimeSlice(sliceRef, budgetMs, signal);
     }
   }
   return { integratedLufsBefore: integratedLufs, integratedLufsAfter: integratedLufs + appliedGainDb, appliedGainDb, finalPeakDb: postPeak > 1e-6 ? 20 * Math.log10(postPeak) : -100 };

@@ -85,6 +85,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         window.history.replaceState(null, '', url.toString());
       } catch (_) {}
     }
+    if (value.startsWith('draft:')) return;
     await loadFallbackPreset(value);
   }, [loadFallbackPreset]);
 

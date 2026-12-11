@@ -1,5 +1,6 @@
 import { useWizardStore, SwingIntensities } from '../../stores/useWizardStore';
 import { useSequencerStore, isSequencerVisibleTrack } from '../../stores/useSequencerStore';
+import { useUnsavedChangesStore } from '../../stores/useUnsavedChangesStore';
 import { useBalancoStore } from '../../stores/useBalancoStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { useNomenclatureStore } from '../../stores/useNomenclatureStore';
@@ -105,6 +106,7 @@ export function useWizardGeneration(wizardLang: Language, customSignalsMap: Reco
     seq.setShowLinkedTracksOnRoda(false);
     seq.setTracks(orderedTracks);
     seq.setRodaTrackOrder(rodaOrder);
+    useUnsavedChangesStore.getState().markDirtyNow();
     if (typeof sequencer?.setMasterVol === 'function') sequencer.setMasterVol(0);
 
     notifyToast(t[wizardLang].consacree, 'success');

@@ -9,6 +9,7 @@ import { executeArmTrainingSession } from './training/armTrainingSession';
 import { cleanTrainingUrlParams } from './training/trainingUrlParams';
 import { fetchExternalTrainingPreset } from './training/fetchExternalTrainingPreset';
 import { setPendingUrlRoleOverride } from '../stores/slices/trainingSlice';
+import { requestProtectedAction } from './useUnsavedChangesTracker';
 
 export { resolveTrackForRole };
 
@@ -97,7 +98,10 @@ export function useTrainingUrlHandler({ audio, changeViewMode, alertAsync }: Use
     }
     if (typeof window !== 'undefined' && 'launchQueue' in window) {
       (window as any).launchQueue.setConsumer((launchParams: any) => {
-        if (launchParams.targetURL) parseUrlParams(new URL(launchParams.targetURL).searchParams);
+        if (launchParams.targetURL) {
+          const params = new URL(launchParams.targetURL).searchParams;
+          requestProtectedAction(undefined, () => parseUrlParams(params));
+        }
         if (launchParams.files?.length > 0) {
           window.dispatchEvent(new CustomEvent('pwa-launch-files', { detail: { files: launchParams.files } }));
         }
@@ -105,7 +109,10 @@ export function useTrainingUrlHandler({ audio, changeViewMode, alertAsync }: Use
     }
     const handlePwaLaunchUrl = (e: Event) => {
       const customEvent = e as CustomEvent<{ targetURL: string }>;
-      if (customEvent.detail?.targetURL) parseUrlParams(new URL(customEvent.detail.targetURL).searchParams);
+      if (customEvent.detail?.targetURL) {
+        const params = new URL(customEvent.detail.targetURL).searchParams;
+        requestProtectedAction(undefined, () => parseUrlParams(params));
+      }
     };
     window.addEventListener('pwa-launch-url', handlePwaLaunchUrl);
     return () => window.removeEventListener('pwa-launch-url', handlePwaLaunchUrl);

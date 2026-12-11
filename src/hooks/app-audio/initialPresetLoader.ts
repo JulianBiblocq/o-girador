@@ -6,6 +6,7 @@ import { resolveEffectiveStartupGroupId } from '../../services/cloud-common/clou
 import { setUnsavedSessionRestored } from './autosavePayloadBuilder';
 import { sanitizeRestoredAutosave } from './autosaveRestoreSanitizer';
 import { tryLoadInitialPresetFromUrlOrHash } from './initialUrlPresetLoader';
+import { useUnsavedChangesStore } from '../../stores/useUnsavedChangesStore';
 
 export { tryLoadInitialPresetFromUrlOrHash };
 
@@ -41,6 +42,7 @@ export async function loadInitialPresetPipeline(
     await audio.applyPreset(savedState);
     if (lastPresetId) audio.setActivePresetName(`cloud:${lastPresetId}`);
     setUnsavedSessionRestored(true);
+    useUnsavedChangesStore.getState().markRestoredUnsaved();
     restored = true;
   }
 
@@ -61,7 +63,10 @@ export async function loadInitialPresetPipeline(
 
   if (!restored && savedState) {
     await audio.applyPreset(savedState);
-    if (savedState.hasUnsavedChanges) setUnsavedSessionRestored(true);
+    if (savedState.hasUnsavedChanges) {
+      setUnsavedSessionRestored(true);
+      useUnsavedChangesStore.getState().markRestoredUnsaved();
+    }
     restored = true;
   }
 

@@ -9,6 +9,7 @@
  * Module 100 % pur (zéro DOM, zéro Tone).
  */
 import type { VocalSyllableAnchor } from '../../types/pattern.types';
+import { throwIfBounceAborted } from '../../utils/bounceAbortController';
 import {
   pitchShiftVocalWithSignalsmithAsync,
   pitchShiftVocalWithSignalsmithSync,
@@ -42,6 +43,7 @@ export interface BuildElasticVocalAssetParams {
   vocalSyllableAnchors?: readonly VocalSyllableAnchor[];
   recordedBpm?: number;
   isPolyphonic?: boolean;
+  signal?: AbortSignal;
 }
 
 /**
@@ -90,6 +92,7 @@ function finalizeElasticAsset(
 export async function buildElasticVocalAssetAsync(
   params: BuildElasticVocalAssetParams
 ): Promise<ElasticVocalAsset> {
+  throwIfBounceAborted(params.signal);
   const safeSr = params.sampleRate > 0 ? params.sampleRate : 44100;
   const rawDelta = Number.isFinite(params.deltaSemitones) ? params.deltaSemitones : 0;
   const clampedDelta = Math.max(-12, Math.min(12, rawDelta));
@@ -102,7 +105,7 @@ export async function buildElasticVocalAssetAsync(
     params.rawPcm,
     safeSr,
     clampedDelta,
-    { isPolyphonic: Boolean(params.isPolyphonic) }
+    { isPolyphonic: Boolean(params.isPolyphonic), signal: params.signal }
   );
   return finalizeElasticAsset(params, safeSr, clampedDelta, clampedDelta, shifted);
 }

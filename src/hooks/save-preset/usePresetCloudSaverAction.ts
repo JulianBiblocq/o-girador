@@ -1,3 +1,8 @@
+/**
+ * usePresetCloudSaverAction.ts — Orchestration complète de sauvegarde Cloud :
+ * écriture Firestore immédiate, bounce audio interruptible, gestion Piste B
+ * (`skip-audio` vs `cancel-bounce`) et protection stricte de `existingAudioUrl`.
+ */
 import { Preset } from '../../types';
 import { savePresetToCloud } from '../../cloudLibrary';
 import { useSequencerStore } from '../../stores/useSequencerStore';
@@ -10,17 +15,19 @@ import { isMestreOrAdminProfile } from '../../utils/presetPermissions';
 import { evaluateCloudPresetSave, resolveUserAccessPolicy } from '../../utils/userAccessPolicy';
 import { applyGateDecisionToModals } from '../../utils/cloudWriteGuard';
 import { collectPendingVocalUploads } from '../../services/cloud-presets/vocalRecordingsUploader';
-import { syncPresetMasterToToadaCloud } from '../../services/cloud-presets/presetToadaMasterSync';
-import { resolveOfficialPresetBpm } from '../../utils/resolveOfficialPresetBpm';
+import { getBounceAbortReason } from '../../utils/bounceAbortController';
 import { resolveSavePresetTarget } from './resolveSavePresetTarget';
-import type { ExecuteSaveParams } from './usePresetCloudSaverTypes';
+import { markEditorialBaselineClean } from '../../utils/editorialDirtySignature';
+import { finalizeCloudPresetSave } from './finalizeCloudPresetSave';
+import type { ExecuteSaveOutcome, ExecuteSaveParams } from './usePresetCloudSaverTypes';
 
+/** Exécute la sauvegarde Cloud d'un morceau et orchestre les interruptions Piste B. */
 export async function executeSavePresetToCloud({
   name, presetData, userProfile, isAdmin, visibility, isDraft, isShowcase, keepInGroup,
   effectiveMestreId, effectiveGroupId, matchedPreset, loadedMorceauId,
-  cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce, setStage,
+  cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce, bounceAbortSignal, setStage,
   lang, sequencer, queryClient, onClose, options,
-}: ExecuteSaveParams) {
+}: ExecuteSaveParams): Promise<ExecuteSaveOutcome> {
   const presetName = name.trim();
   const policy = resolveUserAccessPolicy(userProfile, { hasAuthUser: Boolean(userProfile?.uid), isAdminFlag: isAdmin });
   const isMestreOrAdmin = isMestreOrAdminProfile(userProfile, isAdmin) || policy.isTrialActive;
@@ -30,7 +37,7 @@ export async function executeSavePresetToCloud({
     matchedPreset, loadedMorceauId, cloudPresets,
     forceNew: options?.forceNew, lang, alertAsync: sequencer.alertAsync,
   });
-  if (resolved.aborted) return;
+  if (resolved.aborted) return 'aborted';
 
   const { targetDocId, targetPreset } = resolved;
   const effectiveShowcase = Boolean(policy.isSuperAdmin && isShowcase);
@@ -47,7 +54,7 @@ export async function executeSavePresetToCloud({
   if (!gate.allowed) {
     onClose();
     applyGateDecisionToModals(gate);
-    return;
+    return 'aborted';
   }
 
   setStage?.(6, 'Préparation de la sauvegarde Cloud...', 'Preparando salvamento na nuvem...');
@@ -86,56 +93,59 @@ export async function executeSavePresetToCloud({
   );
   try { await savePresetToLibrary(presetName, finalPresetData); } catch (_) {}
 
-  if (shouldBounce) {
-    let bouncedUrl: string | null = null;
-    try {
-      const pendingVocals = await collectPendingVocalUploads(finalPresetData);
-      const hasVocals = pendingVocals.length > 0;
-      bouncedUrl = await genererEtUploaderPresetCloudBounce(presetId, finalPresetData, finalPresetData.bpm || 100, {
-        tenantId: targetGroupIdForSave, isLoopRegionActive: storeState.isLoopRegionActive,
-        loopStartMeasure: storeState.loopStartMeasure, loopEndMeasure: storeState.loopEndMeasure,
-        loopMode: storeState.loopMode, lang, uploadPctStart: 78, uploadPctEnd: hasVocals ? 89 : 96,
-        preserveInitialProgress: true, deferFinalStage: true,
-      });
-      await savePresetToCloud(
-        presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, bouncedUrl ?? existingAudioUrl ?? null,
-        presetId, mestreForSave, targetGroupIdForSave, canWrite, finalDraft, effectiveRoleForSave,
-        { ...baseSaveOpts, skipVocalUpload: false, onUploadProgress: setStage, vocalPctRange: { start: 90, end: 96 } }
-      );
-    } catch (e) { console.warn('Audio cloud bounce non-bloquant:', e); }
-  }
-
-  const officialBpm = resolveOfficialPresetBpm(finalPresetData);
   const canPropagateMaster = Boolean(
     requestedVisibility !== 'private' &&
     (policy.isSuperAdmin || isMestreOrAdminProfile(userProfile, isAdmin) || canWrite)
   );
-  const masterSync = await syncPresetMasterToToadaCloud({
-    presetId,
-    presetData: finalPresetData,
-    isDraft: finalDraft,
-    canPropagateMaster,
-  });
 
-  setStage?.(100, 'Terminé !', 'Concluído!');
-  setActiveCloudPresetId(presetId);
-  const newMeta = {
-    nacao: '',
-    compositor: '',
-    ritmo: '',
-    rhythmSignals: [],
-    ...finalPresetData.metadata,
-    toada: presetName,
-    morceauId: presetId,
-    officialBpm: masterSync.officialBpm ?? officialBpm,
-    ...(masterSync.resolvedDocId ? { toadaDocId: masterSync.resolvedDocId } : {}),
-    ...(masterSync.troupeKey ? { troupeKey: masterSync.troupeKey } : {}),
-  };
-  useSequencerStore.getState().setMetadata(newMeta);
-  if (sequencer.setMetadata) sequencer.setMetadata(newMeta);
-  queryClient.invalidateQueries({ queryKey: ['cloudPresets'] });
-  window.dispatchEvent(new Event('refresh-cloud-presets'));
-  window.dispatchEvent(new CustomEvent('force-autosave'));
-  await sequencer.alertAsync(lang === 'pt' ? 'Salvo na nuvem!' : 'Sauvegardé dans le cloud !');
-  onClose();
+  if (shouldBounce) {
+    const pendingVocals = await collectPendingVocalUploads(finalPresetData);
+    const hasVocals = pendingVocals.length > 0;
+    const finalizeWithVocals = async (audioUrlValue: string | undefined) => {
+      await savePresetToCloud(
+        presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, audioUrlValue,
+        presetId, mestreForSave, targetGroupIdForSave, canWrite, finalDraft, effectiveRoleForSave,
+        { ...baseSaveOpts, skipVocalUpload: false, onUploadProgress: setStage, vocalPctRange: { start: 90, end: 96 } }
+      );
+    };
+
+    try {
+      const bouncedUrl = await genererEtUploaderPresetCloudBounce(presetId, finalPresetData, finalPresetData.bpm || 100, {
+        tenantId: targetGroupIdForSave, isLoopRegionActive: storeState.isLoopRegionActive,
+        loopStartMeasure: storeState.loopStartMeasure, loopEndMeasure: storeState.loopEndMeasure,
+        loopMode: storeState.loopMode, lang, uploadPctStart: 78, uploadPctEnd: hasVocals ? 89 : 96,
+        preserveInitialProgress: true, deferFinalStage: true, signal: bounceAbortSignal,
+      });
+      await finalizeWithVocals(bouncedUrl ?? existingAudioUrl);
+    } catch (e) {
+      const abortReason = getBounceAbortReason(e);
+      if (abortReason === 'skip-audio') {
+        if (hasVocals) await finalizeWithVocals(existingAudioUrl);
+        await finalizeCloudPresetSave({
+          presetId, presetName, finalPresetData, isDraft: finalDraft, canPropagateMaster, setStage,
+          sequencer, queryClient, onClose,
+          alertMessage: lang === 'pt'
+            ? 'Partitura salva na nuvem (sem regenerar o mix de áudio)!'
+            : 'Partition sauvegardée dans le cloud (sans regénération du mix audio) !',
+        });
+        return 'skipped-audio';
+      }
+      if (abortReason === 'cancel-bounce') {
+        setActiveCloudPresetId(presetId);
+        if (!hasVocals) markEditorialBaselineClean();
+        queryClient.invalidateQueries({ queryKey: ['cloudPresets'] });
+        window.dispatchEvent(new Event('refresh-cloud-presets'));
+        return 'cancelled-bounce';
+      }
+      console.warn('Audio cloud bounce non-bloquant:', e);
+      if (hasVocals) await finalizeWithVocals(existingAudioUrl);
+    }
+  }
+
+  await finalizeCloudPresetSave({
+    presetId, presetName, finalPresetData, isDraft: finalDraft, canPropagateMaster, setStage,
+    sequencer, queryClient, onClose,
+    alertMessage: lang === 'pt' ? 'Salvo na nuvem!' : 'Sauvegardé dans le cloud !',
+  });
+  return 'saved';
 }

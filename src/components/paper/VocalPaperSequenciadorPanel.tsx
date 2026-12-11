@@ -5,6 +5,7 @@
 import React, { useState, useRef } from 'react';
 import { Printer, Camera, Plus, Trash2, RefreshCw, Key, CheckCircle2 } from 'lucide-react';
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useUnsavedChangesStore } from '../../stores/useUnsavedChangesStore';
 import {
   scanAndInjectVocalPaperInSequenciador,
   getVocalOpticalApiKey,
@@ -62,6 +63,7 @@ export const VocalPaperSequenciadorPanel: React.FC<VocalPaperSequenciadorPanelPr
     const res = await scanAndInjectVocalPaperInSequenciador(photos.map((p) => p.dataUrl), bpm, title, keyDraft.trim());
     setIsScanning(false);
     if (!res.success) { setErrorMsg(res.error || 'Lecture optique impossible'); setStatusMsg(null); return; }
+    useUnsavedChangesStore.getState().markDirtyNow();
     setStatusMsg(`${res.count} pattern(s) injectés dans 5. Puxador & 6. Coro (BPM Batuque ${bpm} préservé).`);
     setTimeout(() => onClose?.(), 900);
   };

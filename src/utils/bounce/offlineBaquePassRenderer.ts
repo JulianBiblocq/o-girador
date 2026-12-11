@@ -1,26 +1,23 @@
 /**
- * offlineBaquePassRenderer.ts — Passe 1 Offline : Percussions Studio, Stems de Bus compressés & Départs Aux (< 105 lignes).
+ * offlineBaquePassRenderer.ts — Passe 1 Offline PCM directe (O(T), zéro DAG pass1Ctx) :
+ * Percussions Studio, Sous-Bus Spectraux Roda, Stems de Bus compressés & Départs Aux (< 140 lignes utiles).
  */
-import { EngineRoundRobin } from '../../audio/engine/engineRoundRobin';
-import { EngineVirtualStrokes } from '../../audio/engine/engineVirtualStrokes';
-import { computeSectionTemperamentMap } from '../../audio/groove/sectionTemperament';
-import { resolveAudibleSympathySnareTrack } from '../../audio/groove/snareSympathyPlanner';
+import {
+  isSpectralBreathingRole,
+  solveRodaSpectralBreathing,
+  type SpectralBreathingRole,
+} from '../../audio/effects/rodaSpectralBreathingSolver';
 import { instrumentsConfig } from '../../data';
-import { instrumentAudioConfigs } from '../../data/audioConfig';
-import { getEffectiveRodaBreathingAmount, useSequencerStore } from '../../stores/useSequencerStore';
-import { resolveTrackFromPackedData } from '../../workers/compiler/compiledTrackIdResolver';
-import { buildFlatSongSchedule } from '../../workers/compiler/flatScheduleBuilder';
-import { OfflineBarulhoPhraseTracker } from '../baqueBounceBarulhoRenderer';
-import { buildOfflineBounceLookaheadPoints } from '../baqueBounceBarulhoHelpers';
+import { getEffectiveRodaBreathingAmount, getEffectiveVolume, useSequencerStore } from '../../stores/useSequencerStore';
 import { applyBusCompressorInPlace, applyBusInsertEqInPlace, sumBusStemWithPanInto } from '../baqueBounceBusInsertDsp';
-import { planBounceBusStems, resolveBusStemReturn } from '../baqueBounceBusStems';
-import { scheduleOfflineBounceStroke } from '../baqueBounceStrokeScheduler';
-import { scheduleOfflineSnareSympathyIfEligible } from '../baqueBounceSympathyHelper';
-import { resolveBounceNoteTrigger } from '../baqueBounceTiming';
-import { buildOfflineTrackGraph } from '../baqueBounceTrackGraph';
+import { type OfflineTrackRouting, planBounceBusStems, resolveBusStemReturn, resolveOfflineTrackRouting } from '../baqueBounceBusStems';
+import { throwIfBounceAborted } from '../bounceAbortController';
 import type { FullSongUnrolledTimeline } from './fullSongBounceTiming';
-import { accumulateBusAuxSendsIntoBuffers, attachOfflineTrackAuxSends } from './offlineAuxSendsHelper';
-import { maybeYieldTimeSlice, nowPerfMs, renderOfflineContextWithProgress, yieldBrowserFrame } from './offlineProgressHelper';
+import { planOfflineBaquePcmEvents } from './baquePcmEventPlanner';
+import { applyRodaSpectralSubBusInPlace, processPcmTrackStripIntoSubBus } from './baquePcmTrackStripDsp';
+import { renderPcmTrackVoicesAsync } from './baquePcmVoiceSynth';
+import { accumulateBusAuxSendsIntoBuffers } from './offlineAuxSendsHelper';
+import { maybeYieldTimeSlice, nowPerfMs } from './offlineProgressHelper';
 
 export interface OfflineBaquePassBuffers {
   instDryL: Float32Array;
@@ -29,6 +26,12 @@ export interface OfflineBaquePassBuffers {
   revSendR: Float32Array;
   distSendL: Float32Array;
   distSendR: Float32Array;
+}
+
+interface RoutedTrackEntry {
+  track: any;
+  instId: string;
+  route: OfflineTrackRouting;
 }
 
 export async function renderOfflineBaquePass(params: {
@@ -45,86 +48,129 @@ export async function renderOfflineBaquePass(params: {
   disableFx: boolean;
   globalBypass: any;
   onProgress?: (pct: number, fr: string, pt: string) => void;
+  signal?: AbortSignal;
 }): Promise<OfflineBaquePassBuffers> {
-  const { OfflineCtx, rawTracks, unrolledTracks, baqueTracks, timeline, globalSwing, chorusAmount, isEcoMode, disableEq, disableFx, globalBypass, onProgress } = params;
-  const nSamples = timeline.totalSamples, sr = timeline.timing.sampleRate;
+  const {
+    OfflineCtx, rawTracks, unrolledTracks, baqueTracks, timeline, globalSwing,
+    chorusAmount, isEcoMode, disableEq, disableFx, globalBypass, onProgress, signal,
+  } = params;
+
+  throwIfBounceAborted(signal);
+  const nSamples = timeline.totalSamples;
+  const sr = timeline.timing.sampleRate;
   const instDryL = new Float32Array(nSamples), instDryR = new Float32Array(nSamples);
   const revSendL = new Float32Array(nSamples), revSendR = new Float32Array(nSamples);
   const distSendL = new Float32Array(nSamples), distSendR = new Float32Array(nSamples);
   if (baqueTracks.length === 0) return { instDryL, instDryR, revSendL, revSendR, distSendL, distSendR };
 
   onProgress?.(20, 'Synthèse hors-ligne du Batuque Studio...', 'Síntese offline do Batuque Studio...');
-  const temperamentMap = computeSectionTemperamentMap(rawTracks);
-  const schedule = buildFlatSongSchedule(unrolledTracks, timeline.timing.totalMeasures, timeline.unrolledTimeSigs, instrumentsConfig, null, null, false);
-  const baqueIdSet = new Set(baqueTracks.map((t) => t.id));
-  const stemPlan = planBounceBusStems(rawTracks, baqueTracks, disableFx);
-  const hasAuxCh = stemPlan.totalChannels + 4 <= 32 && !disableFx;
-  const pass1Ch = hasAuxCh ? stemPlan.totalChannels + 4 : stemPlan.totalChannels;
-  const pass1Ctx = new OfflineCtx(pass1Ch, nSamples, sr);
-  const graph = buildOfflineTrackGraph(pass1Ctx, rawTracks, baqueTracks, timeline.timing, 0, stemPlan);
-
-  if (hasAuxCh) {
-    const auxMerger = pass1Ctx.createChannelMerger(pass1Ch); auxMerger.connect(pass1Ctx.destination);
-    const makeAuxIn = (chOff: number) => {
-      const g = pass1Ctx.createGain(); g.channelCount = 2; g.channelCountMode = 'explicit';
-      const sp = pass1Ctx.createChannelSplitter(2); g.connect(sp);
-      sp.connect(auxMerger, 0, chOff); sp.connect(auxMerger, 1, chOff + 1); return g;
-    };
-    attachOfflineTrackAuxSends(pass1Ctx, rawTracks, baqueTracks, graph.trackInputs, makeAuxIn(stemPlan.totalChannels), makeAuxIn(stemPlan.totalChannels + 2), timeline.timing, disableFx, globalBypass);
-  }
-
-  const strokesMaps = EngineVirtualStrokes.buildStrokesMaps(instrumentAudioConfigs);
-  const configMap = new Map(instrumentAudioConfigs.map((c) => [c.id, c]));
-  const sampleCache = new Map<string, AudioBuffer>(), offlineRR = new EngineRoundRobin();
-  const lookaheadPts = buildOfflineBounceLookaheadPoints(schedule, unrolledTracks, baqueIdSet, timeline.timing, globalSwing, temperamentMap);
-  const barulhoTracker = new OfflineBarulhoPhraseTracker(lookaheadPts, timeline.totalDurationSec);
   const breathingAmount = params.breathingAmount ?? getEffectiveRodaBreathingAmount(useSequencerStore.getState());
-  const snareCandidate = resolveAudibleSympathySnareTrack(rawTracks, breathingAmount, null);
-  const lastBuzzTimeSecRef = { value: -10 }, sliceRef = { value: nowPerfMs() };
-
-  for (let i = 0; i < schedule.length / 4; i++) {
-    const absTick = schedule[i * 4], packed = schedule[i * 4 + 1], stepVol = schedule[i * 4 + 2], microPct = schedule[i * 4 + 3];
-    const tr = resolveTrackFromPackedData(packed, unrolledTracks, schedule), inst = tr ? instrumentsConfig[tr.instrumentIdx] : null;
-    if (!tr || !inst || !baqueIdSet.has(tr.id)) continue;
-    const strokeSymbol = String.fromCharCode((packed >>> 9) & 0x7F);
-    const { mIdx, circleStepIdx, triggerSec, isBeatHead, partnerRank, measureBpm } = resolveBounceNoteTrigger(absTick, packed, microPct, tr, unrolledTracks, inst.id, timeline.timing, globalSwing, temperamentMap);
-    await scheduleOfflineBounceStroke({
-      offlineCtx: pass1Ctx, graph, track: tr, allTracks: rawTracks, chorusAmount, isEcoMode,
-      globalAutomationBypass: globalBypass, instId: inst.id, instCfg: configMap.get(inst.id)!, strokesMaps,
-      sampleCache, offlineRR, barulhoTracker, packed, strokeSymbol, mIdx, circleStepIdx, triggerSec, stepVol, totalDurationSec: timeline.totalDurationSec,
-      isBeatHead, partnerRank, measureBpm,
-    });
-    await scheduleOfflineSnareSympathyIfEligible({
-      offlineCtx: pass1Ctx, graph, alfaiaTrackId: tr.id, alfaiaInstId: inst.id, strokeSymbol, stepVol,
-      stepSeed: mIdx * 64 + circleStepIdx * 2 + (packed & 1), triggerSec, totalDurationSec: timeline.totalDurationSec,
-      breathingAmount, snareCandidate, lastBuzzTimeSecRef, lookaheadPoints: barulhoTracker.lookahead,
-      allTracks: rawTracks, configMap, strokesMaps, sampleCache, offlineRR,
-    });
-    if ((i & 255) === 0) await maybeYieldTimeSlice(sliceRef, 30);
-  }
-  barulhoTracker.finalizeAll(timeline.totalDurationSec);
-
-  await yieldBrowserFrame();
-  const p1Out = await renderOfflineContextWithProgress({
-    offlineCtx: pass1Ctx, totalDurationSec: timeline.totalDurationSec,
-    pctStart: 25, pctEnd: 58, durationRatioStart: 0, durationRatioEnd: 0.75, onProgress,
+  const sliceRef = { value: nowPerfMs() };
+  const eventsByTrack = await planOfflineBaquePcmEvents({
+    OfflineCtx, rawTracks, unrolledTracks, baqueTracks, timeline, globalSwing,
+    chorusAmount, breathingAmount, isEcoMode, globalBypass, sliceRef, signal,
   });
-  sliceRef.value = nowPerfMs();
-  if (hasAuxCh) {
-    revSendL.set(p1Out.getChannelData(stemPlan.totalChannels)); revSendR.set(p1Out.getChannelData(stemPlan.totalChannels + 1));
-    distSendL.set(p1Out.getChannelData(stemPlan.totalChannels + 2)); distSendR.set(p1Out.getChannelData(stemPlan.totalChannels + 3));
+
+  const stemPlan = planBounceBusStems(rawTracks, baqueTracks, disableFx);
+  const spectralPlan = solveRodaSpectralBreathing(rawTracks, breathingAmount, disableEq);
+  const byStemAndSubBus = new Map<number, Map<string, RoutedTrackEntry[]>>();
+
+  for (const track of baqueTracks) {
+    const instId = instrumentsConfig[track.instrumentIdx]?.id ?? '';
+    const route = resolveOfflineTrackRouting(track, rawTracks, stemPlan);
+    const subKey = isSpectralBreathingRole(instId) ? instId : '__direct';
+    let subMap = byStemAndSubBus.get(route.stemIndex);
+    if (!subMap) { subMap = new Map(); byStemAndSubBus.set(route.stemIndex, subMap); }
+    let list = subMap.get(subKey);
+    if (!list) { list = []; subMap.set(subKey, list); }
+    list.push({ track, instId, route });
   }
-  for (const busId of stemPlan.busOrder) {
-    const s = stemPlan.stemIndexByBus.get(busId), bus = rawTracks.find((t) => String(t.id) === busId);
-    if (s === undefined || !bus || 2 * s + 1 >= p1Out.numberOfChannels) continue;
-    const bL = p1Out.getChannelData(2 * s), bR = p1Out.getChannelData(2 * s + 1);
-    applyBusInsertEqInPlace(bL, bR, sr, bus, disableEq);
-    applyBusCompressorInPlace(bL, bR, sr, bus, disableFx);
-    accumulateBusAuxSendsIntoBuffers(bL, bR, bus, rawTracks, revSendL, revSendR, distSendL, distSendR, disableFx);
-    const ret = resolveBusStemReturn(busId, rawTracks, stemPlan);
-    if (ret.gain * ret.sign !== 0) sumBusStemWithPanInto(bL, bR, p1Out.getChannelData(2 * ret.targetStem), p1Out.getChannelData(2 * ret.targetStem + 1), ret.gain * ret.sign, bus.panVal ?? bus.pan);
-    await maybeYieldTimeSlice(sliceRef, 30);
+
+  const stemL = new Float32Array(nSamples), stemR = new Float32Array(nSamples);
+  const subBusL = new Float32Array(nSamples), subBusR = new Float32Array(nSamples);
+  const trackL = new Float32Array(nSamples), trackR = new Float32Array(nSamples);
+  const nestedParentBuffers = new Map<number, { L: Float32Array; R: Float32Array }>();
+
+  const safeTotalSec = Math.max(1, Math.round(timeline.totalDurationSec));
+  const totalTracks = Math.max(1, baqueTracks.length);
+  let completedTracks = 0;
+  let lastReportedPct = -1;
+  const emitTrackRatio = (trackRatio: number) => {
+    if (!onProgress || signal?.aborted) return;
+    const ratio = Math.min(1, Math.max(0, (completedTracks + trackRatio) / totalTracks));
+    const pct = Math.round(22 + 24 * ratio);
+    if (pct === lastReportedPct) return;
+    lastReportedPct = pct;
+    const renderedSec = Math.min(safeTotalSec, Math.floor(0.75 * ratio * safeTotalSec));
+    onProgress(pct, `Mixage audio du morceau (${renderedSec} s / ${safeTotalSec} s)...`, `Mixagem de áudio da música (${renderedSec} s / ${safeTotalSec} s)...`);
+  };
+
+  emitTrackRatio(0);
+  const stemPassOrder: Array<{ stemIndex: number; busId: string | null }> = stemPlan.busOrder.map((busId) => ({
+    stemIndex: stemPlan.stemIndexByBus.get(busId)!,
+    busId,
+  }));
+  stemPassOrder.push({ stemIndex: 0, busId: null });
+
+  try {
+    for (const { stemIndex, busId } of stemPassOrder) {
+      throwIfBounceAborted(signal);
+      let dstL = stemIndex === 0 ? instDryL : stemL;
+      let dstR = stemIndex === 0 ? instDryR : stemR;
+      if (stemIndex > 0) {
+        const pre = nestedParentBuffers.get(stemIndex);
+        if (pre) { dstL.set(pre.L); dstR.set(pre.R); nestedParentBuffers.delete(stemIndex); }
+        else { dstL.fill(0); dstR.fill(0); }
+      }
+
+      const subMap = byStemAndSubBus.get(stemIndex);
+      if (subMap) {
+        for (const [subKey, entries] of subMap.entries()) {
+          subBusL.fill(0); subBusR.fill(0);
+          for (const { track, route } of entries) {
+            await renderPcmTrackVoicesAsync({
+              events: eventsByTrack.get(track.id) || [], trackL, trackR, nSamples, sampleRate: sr,
+              sliceRef, signal, onChunkProgress: emitTrackRatio,
+            });
+            processPcmTrackStripIntoSubBus({
+              trackL, trackR, subBusL, subBusR, revSendL, revSendR, distSendL, distSendR,
+              track, allTracks: rawTracks, route, timing: timeline.timing, sr, nSamples,
+              disableEq, disableFx, globalBypass, effectiveVolumePos: getEffectiveVolume(rawTracks, track.id),
+            });
+            completedTracks++;
+          }
+          if (subKey !== '__direct') applyRodaSpectralSubBusInPlace(subBusL, subBusR, sr, spectralPlan[subKey as SpectralBreathingRole]);
+          for (let i = 0; i < nSamples; i++) { dstL[i] += subBusL[i]; dstR[i] += subBusR[i]; }
+        }
+      }
+
+      if (busId !== null) {
+        const bus = rawTracks.find((t) => String(t.id) === busId);
+        if (bus) {
+          applyBusInsertEqInPlace(dstL, dstR, sr, bus, disableEq);
+          applyBusCompressorInPlace(dstL, dstR, sr, bus, disableFx);
+          accumulateBusAuxSendsIntoBuffers(dstL, dstR, bus, rawTracks, revSendL, revSendR, distSendL, distSendR, disableFx);
+          const ret = resolveBusStemReturn(busId, rawTracks, stemPlan);
+          if (ret.gain * ret.sign !== 0) {
+            if (ret.targetStem === 0) {
+              sumBusStemWithPanInto(dstL, dstR, instDryL, instDryR, ret.gain * ret.sign, bus.panVal ?? bus.pan);
+            } else {
+              let pBuf = nestedParentBuffers.get(ret.targetStem);
+              if (!pBuf) { pBuf = { L: new Float32Array(nSamples), R: new Float32Array(nSamples) }; nestedParentBuffers.set(ret.targetStem, pBuf); }
+              sumBusStemWithPanInto(dstL, dstR, pBuf.L, pBuf.R, ret.gain * ret.sign, bus.panVal ?? bus.pan);
+            }
+          }
+        }
+      }
+      await maybeYieldTimeSlice(sliceRef, 32, signal);
+    }
+
+    if (!signal?.aborted) {
+      const finalSec = Math.min(safeTotalSec, Math.round(0.75 * safeTotalSec));
+      onProgress?.(46, `Mixage audio du morceau (${finalSec} s / ${safeTotalSec} s)...`, `Mixagem de áudio da música (${finalSec} s / ${safeTotalSec} s)...`);
+    }
+    return { instDryL, instDryR, revSendL, revSendR, distSendL, distSendR };
+  } finally {
+    nestedParentBuffers.clear();
   }
-  instDryL.set(p1Out.getChannelData(0)); instDryR.set(p1Out.getChannelData(1));
-  return { instDryL, instDryR, revSendL, revSendR, distSendL, distSendR };
 }

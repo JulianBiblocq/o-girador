@@ -59,6 +59,7 @@ export const MobileSongPickerModal: React.FC<Props> = ({
             onSetDefaultPreset={project.handleSetDefaultPreset}
             onToggleDraft={project.handleToggleDraft}
             onSelectPreset={(val) => { onPresetChange(val); onClose(); }}
+            onCloseMenu={onClose}
           />
         </div>
       </div>

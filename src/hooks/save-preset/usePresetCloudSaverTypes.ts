@@ -4,6 +4,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { CatalogVisibility, Preset, CloudPreset } from '../../types';
 
+export type ExecuteSaveOutcome = 'saved' | 'skipped-audio' | 'cancelled-bounce' | 'aborted';
+
 export interface ExecuteSaveParams {
   name: string;
   presetData: Preset;
@@ -21,6 +23,7 @@ export interface ExecuteSaveParams {
   cloudPresets: CloudPreset[];
   autoGenerateAudio: boolean;
   genererEtUploaderPresetCloudBounce: any;
+  bounceAbortSignal?: AbortSignal;
   setStage?: (pct: number, labelFr: string, labelPt: string) => void;
   lang: 'fr' | 'pt';
   sequencer: any;

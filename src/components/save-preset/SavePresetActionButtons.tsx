@@ -33,41 +33,48 @@ export const SavePresetActionButtons: React.FC<SavePresetActionButtonsProps> = (
   lang,
 }) => {
   const busy = isSaving || isBouncingCloud;
+  const cancelDisabled = isSaving && !isBouncingCloud;
   const canSave = Boolean(name.trim()) && !busy && hasUser && !hasMestreNameConflict;
   const allowOverwrite = isExistingPreset && canUpdate && !isForeignActivePreset;
 
   const newPresetLabel = isForeignActivePreset
     ? (lang === 'fr' ? 'Créer un nouveau morceau' : 'Criar nova música')
     : (lang === 'fr' ? 'Sauvegarder le morceau' : 'Salvar música');
+  const cancelLabel = isBouncingCloud
+    ? (lang === 'fr' ? 'Interrompre' : 'Interromper')
+    : (lang === 'fr' ? 'Annuler' : 'Cancelar');
 
   return (
-    <div className="flex items-center justify-end gap-2 flex-wrap pt-2 border-t-2 border-[var(--cordel-border)]">
+    <div className="flex items-center justify-end gap-2 flex-nowrap pt-2 border-t-2 border-[var(--cordel-border)]">
       <button
         type="button"
+        data-testid="save-preset-cancel-btn"
         onClick={onClose}
-        className="px-4 py-2 font-bold text-[var(--cordel-text)] hover:bg-[var(--cordel-surface)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-xs cursor-pointer"
-        disabled={busy}
+        className="px-3 py-2 font-bold text-[var(--cordel-text)] hover:bg-[var(--cordel-surface)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-xs cursor-pointer whitespace-nowrap"
+        disabled={cancelDisabled}
       >
-        {lang === 'fr' ? 'Annuler' : 'Cancelar'}
+        {cancelLabel}
       </button>
 
       {allowOverwrite ? (
         <>
-          <button
-            type="button"
-            onClick={() => handleSave({ forceNew: true })}
-            disabled={!canSave}
-            className="px-3 py-2 bg-[var(--cordel-surface)] text-[var(--cordel-text)] font-bold border-2 border-[var(--cordel-border)] hover:bg-[var(--cordel-surface-elevated)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] text-xs disabled:opacity-50 cursor-pointer"
-            title={lang === 'fr' ? 'Sauvegarder comme nouvelle copie' : 'Salvar como nova cópia'}
-          >
-            {lang === 'fr' ? 'Sauvegarder une copie' : 'Salvar como cópia'}
-          </button>
+          {!busy && (
+            <button
+              type="button"
+              onClick={() => handleSave({ forceNew: true })}
+              disabled={!canSave}
+              className="px-3 py-2 bg-[var(--cordel-surface)] text-[var(--cordel-text)] font-bold border-2 border-[var(--cordel-border)] hover:bg-[var(--cordel-surface-elevated)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] text-xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              title={lang === 'fr' ? 'Sauvegarder comme nouvelle copie' : 'Salvar como nova cópia'}
+            >
+              {lang === 'fr' ? 'Sauvegarder une copie' : 'Salvar como cópia'}
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => handleSave({ forceNew: false })}
             disabled={!canSave || (!isMestre && isLocked)}
-            className="px-4 py-2 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-2 border-[var(--cordel-border-strong)] font-bold disabled:opacity-50 hover:bg-[var(--cordel-accent)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center min-w-[140px] text-xs uppercase cursor-pointer"
+            className="px-3 py-2 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-2 border-[var(--cordel-border-strong)] font-bold disabled:opacity-50 hover:bg-[var(--cordel-accent)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center min-w-[116px] text-xs uppercase cursor-pointer whitespace-nowrap"
             title={
               !hasUser
                 ? (lang === 'fr' ? 'Connectez-vous pour sauvegarder' : 'Conecte-se para salvar')
@@ -76,7 +83,7 @@ export const SavePresetActionButtons: React.FC<SavePresetActionButtonsProps> = (
                 : ''
             }
           >
-            {busy ? (lang === 'fr' ? 'En cours...' : 'Salvando...') : (lang === 'fr' ? 'Mettre à jour le morceau' : 'Atualizar música')}
+            {busy ? (lang === 'fr' ? 'En cours...' : 'Salvando...') : (lang === 'fr' ? 'Mettre à jour' : 'Atualizar')}
           </button>
         </>
       ) : (
@@ -84,7 +91,7 @@ export const SavePresetActionButtons: React.FC<SavePresetActionButtonsProps> = (
           type="button"
           onClick={() => handleSave({ forceNew: true })}
           disabled={!canSave}
-          className="px-4 py-2 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-2 border-[var(--cordel-border-strong)] font-bold disabled:opacity-50 hover:bg-[var(--cordel-accent)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center min-w-[140px] text-xs uppercase cursor-pointer"
+          className="px-3 py-2 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-2 border-[var(--cordel-border-strong)] font-bold disabled:opacity-50 hover:bg-[var(--cordel-accent)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center min-w-[116px] text-xs uppercase cursor-pointer whitespace-nowrap"
           title={
             !hasUser
               ? (lang === 'fr' ? 'Connectez-vous pour sauvegarder' : 'Conecte-se para salvar')

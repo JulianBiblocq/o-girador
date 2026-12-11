@@ -5,6 +5,8 @@ import React, { useState } from 'react';
 import { PaperPreset } from '../../types/paperWorkshop.types';
 import { ALL_PAPER_PRESETS } from '../../utils/paper/paperTranscribedPresets';
 import { injectPaperScoreToStore } from '../../utils/paper/injectPaperScoreToStore';
+import { isPaperEnrichmentMode } from '../../utils/paper/paperPreserveModeHelper';
+import { requestProtectedAction } from '../../hooks/useUnsavedChangesTracker';
 import { notifyToast } from '../../utils/toastHelper';
 import { Zap, Upload, Save, Tag } from 'lucide-react';
 
@@ -58,7 +60,15 @@ export const MestreJsonInjectorTab: React.FC<Props> = ({ canImport, lang, onSend
       return;
     }
     try {
-      injectPaperScoreToStore(JSON.parse(jsonText), undefined, undefined, lang);
+      const parsed: PaperPreset = JSON.parse(jsonText);
+      const runInject = () => {
+        injectPaperScoreToStore(parsed, undefined, undefined, lang);
+      };
+      if (isPaperEnrichmentMode(parsed.id, parsed.name)) {
+        runInject();
+        return;
+      }
+      requestProtectedAction(undefined, runInject);
     } catch (err: any) {
       notifyToast((lang === 'fr' ? 'JSON invalide : ' : 'JSON inválido : ') + (err?.message || ''), 'error');
     }

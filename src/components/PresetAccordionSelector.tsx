@@ -3,11 +3,14 @@ import { useAudio } from '../contexts/AudioContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useCatalogPresetDeletion } from '../hooks/useCatalogPresetDeletion';
 import { canMutatePreset, isMestreOrAdminProfile } from '../utils/presetPermissions';
+import { canUserEditSequenciador } from '../utils/editorialDirtySignature';
+import { requestProtectedAction } from '../hooks/useUnsavedChangesTracker';
 import { resolveUserAccessPolicy } from '../utils/userAccessPolicy';
 import { guardFeatureWithModal } from '../utils/cloudWriteGuard';
 import { PresetAccordionCloudSections } from './preset-accordion/PresetAccordionCloudSections';
 import { PresetAccordionLocalSection } from './preset-accordion/PresetAccordionLocalSection';
 import { PresetAccordionDraftsSection } from './preset-accordion/PresetAccordionDraftsSection';
+import { UnsavedBackupRestoreRow } from './preset-accordion/UnsavedBackupRestoreRow';
 import { PresetAccordionSelectFallback } from './preset-accordion/PresetAccordionSelectFallback';
 import { PresetAccordionHeader } from './preset-accordion/PresetAccordionHeader';
 import { resolveCatalogThreeTiers } from './preset-accordion/presetAccordionTiers';
@@ -20,13 +23,14 @@ export const PresetAccordionSelector: React.FC<PresetAccordionSelectorProps> = (
   lang, activePreset, currentSongTitle, publicCloudPresets = [], privateCloudPresets = [],
   localPresets = [], isCloudPresetsLoading = false, showGroupCatalogue = false, groupLabel,
   groupLogo, defaultPresetId = null, canSetDefaultPreset = false, onSetDefaultPreset,
-  canEdit = false, canToggleDraftPreset, onToggleDraft, onToggleShowcase, onSelectPreset, className = '',
+  canEdit = false, canToggleDraftPreset, onToggleDraft, onToggleShowcase, onSelectPreset, onCloseMenu, className = '',
 }) => {
   const audio = useAudio();
   const { userProfile, currentUser, isAdmin } = useAuth();
   const effectiveUid = userProfile?.uid || currentUser?.uid || null;
   const effectiveProfile = userProfile ? { ...userProfile, uid: effectiveUid || '' } : (effectiveUid ? { uid: effectiveUid } : null);
   const policy = resolveUserAccessPolicy(userProfile, { hasAuthUser: Boolean(effectiveUid), isAdminFlag: isAdmin });
+  const canEditEditor = canUserEditSequenciador(effectiveProfile);
   const { isSuperAdmin, handleToggleShowcase } = useShowcaseToggle(lang);
 
   const strictCanSetDefault = Boolean(canSetDefaultPreset && isMestreOrAdminProfile(effectiveProfile) && !policy.isTrialExpired);
@@ -45,15 +49,31 @@ export const PresetAccordionSelector: React.FC<PresetAccordionSelectorProps> = (
   }, [showGroupCatalogue]);
 
   const handleItemClick = (val: string, cloudId?: string) => {
-    if (typeof window !== 'undefined') {
-      try {
-        const url = new URL(window.location.href);
-        if (cloudId) url.searchParams.set('loadPreset', cloudId);
-        else url.searchParams.delete('loadPreset');
-        window.history.replaceState(null, '', url.toString());
-      } catch (_) {}
-    }
-    onSelectPreset(val, cloudId);
+    requestProtectedAction(canEditEditor, () => {
+      if (typeof window !== 'undefined') {
+        try {
+          const url = new URL(window.location.href);
+          if (cloudId) url.searchParams.set('loadPreset', cloudId);
+          else url.searchParams.delete('loadPreset');
+          window.history.replaceState(null, '', url.toString());
+        } catch (_) {}
+      }
+      onSelectPreset(val, cloudId);
+    });
+  };
+
+  const handleDraftSelect = (presetData: any, name: string) => {
+    requestProtectedAction(canEditEditor, async () => {
+      if (typeof window !== 'undefined') {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('loadPreset');
+          window.history.replaceState(null, '', url.toString());
+        } catch (_) {}
+      }
+      onSelectPreset(`draft:${name}`);
+      if (audio?.applyPreset) await audio.applyPreset(presetData);
+    });
   };
 
   const tiers = resolveCatalogThreeTiers({
@@ -71,6 +91,7 @@ export const PresetAccordionSelector: React.FC<PresetAccordionSelectorProps> = (
     <div data-tour-id="header-preset-selector" className={`flex flex-col gap-2 w-full ${className}`}>
       <PresetAccordionHeader lang={lang} currentSongTitle={currentSongTitle} />
       <div className="flex flex-col gap-1.5 w-full">
+        <UnsavedBackupRestoreRow lang={lang} canEdit={canEditEditor} onCloseMenu={onCloseMenu} />
         <PresetAccordionCloudSections
           lang={lang} tiers={tiers} showGroupCatalogue={showGroupCatalogue}
           groupTitle={groupTitle} groupLogo={groupLogo} defaultPresetId={defaultPresetId}
@@ -89,7 +110,7 @@ export const PresetAccordionSelector: React.FC<PresetAccordionSelectorProps> = (
           onDeletePreset={handleDeletePreset} onToggleShowcase={onToggleShowcase || handleToggleShowcase}
         />
         <PresetAccordionLocalSection localPresets={localPresets} lang={lang} isItemActive={isItemActive} onItemClick={(name) => handleItemClick(name)} />
-        <PresetAccordionDraftsSection lang={lang} onSelectDraft={(presetData, name) => { handleItemClick(`draft:${name}`); if (audio?.applyPreset) audio.applyPreset(presetData); }} />
+        <PresetAccordionDraftsSection lang={lang} onSelectDraft={handleDraftSelect} />
       </div>
 
       <PresetAccordionSelectFallback

@@ -5,6 +5,7 @@ import { HeaderBrand } from './HeaderBrand';
 import { HeaderMobileMenu } from './HeaderMobileMenu';
 import { HeaderMobileQuickActions } from './HeaderMobileQuickActions';
 import { HeaderProps } from './headerTypes';
+import { UnsavedIndicatorBadge } from './UnsavedIndicatorBadge';
 
 interface HeaderMobileBarProps {
   props: HeaderProps;
@@ -46,16 +47,17 @@ export const HeaderMobileBar: React.FC<HeaderMobileBarProps> = ({
         onMobileTabToggle={props.onMobileTabToggle}
         activeRightPanel={props.activeRightPanel}
       />
-      <div className="min-w-0 flex-1 overflow-hidden mx-1 sm:mx-2 flex items-center justify-start">
+      <div className="min-w-0 flex-1 overflow-hidden mx-1 sm:mx-2 flex items-center justify-start gap-1">
         <button
           type="button"
           onClick={props.onCloudSave}
-          className="flex items-center gap-1.5 px-2 py-1 bg-[var(--cordel-surface)] border border-[var(--cordel-border)] font-cactus font-bold text-[11px] max-w-full text-[var(--cordel-text)] shadow-xs hover:border-[var(--cordel-accent-readable)] cursor-pointer min-w-0"
+          className="flex items-center gap-1.5 px-2 py-1 bg-[var(--cordel-surface)] border border-[var(--cordel-border)] font-cactus font-bold text-[11px] min-w-0 flex-1 text-[var(--cordel-text)] shadow-xs hover:border-[var(--cordel-accent-readable)] cursor-pointer"
           title={saveTitle}
         >
           <Cloud size={13} className={hasCloudId ? 'text-[var(--cordel-status-success)] shrink-0' : 'text-[var(--cordel-accent-readable)] shrink-0'} />
           <span className="truncate">{metadata?.toada || preset || (lang === 'fr' ? 'Nouveau morceau' : 'Nova música')}</span>
         </button>
+        <UnsavedIndicatorBadge lang={lang} onCloudSave={props.onCloudSave} compact />
       </div>
       <HeaderBrand version={props.version} isMobile />
       <HeaderMobileQuickActions

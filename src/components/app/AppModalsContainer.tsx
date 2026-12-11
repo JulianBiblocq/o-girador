@@ -7,6 +7,7 @@ import { StudioSatelliteWindow } from '../satellite/StudioSatelliteWindow';
 import { useWizardStore } from '../../stores/useWizardStore';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { UnsavedChangesCordelModal } from '../ui/UnsavedChangesCordelModal';
 
 const SavePresetModal = lazyWithRetry(
   () => import('../SavePresetModal').then((m) => ({ default: m.SavePresetModal })),
@@ -71,6 +72,7 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = ({
       </div>
 
       <GlobalModalsLayout {...modalLayoutProps} />
+      <UnsavedChangesCordelModal />
 
       <Suspense fallback={null}>
         {saveModalProps.showSavePresetModal && saveModalProps.presetDataToSave && (

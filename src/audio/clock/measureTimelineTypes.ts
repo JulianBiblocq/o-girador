@@ -81,6 +81,9 @@ export interface VisualTimelineCursor {
   maxTicks: number;
   beatsCount: number;
   beatIdx: number;
+  currBeatAudioSec: number;
+  nextBeatAudioSec: number;
+  beatDurationSec: number;
   iteration: number;
   loopIteration: number;
 }

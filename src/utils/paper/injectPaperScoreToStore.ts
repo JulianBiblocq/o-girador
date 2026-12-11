@@ -2,6 +2,7 @@
  * Injection atomique d'une partition papier transcrite et points de vigilance (< 125 lignes).
  */
 import { useSequencerStore } from '../../stores/useSequencerStore';
+import { useUnsavedChangesStore } from '../../stores/useUnsavedChangesStore';
 import { PaperPreset, PaperSequenceItem } from '../../types/paperWorkshop.types';
 import { usePaperVigilanceStore } from '../../stores/usePaperVigilanceStore';
 import { PresetMetadata } from '../../types';
@@ -115,6 +116,7 @@ export const injectPaperScoreToStore = (
   const reusableNotice = reusableSectionNames && reusableSectionNames.size > 0 ? ` (+ ${reusableSectionNames.size} section(s) réutilisable(s))` : '';
   const msg = lang === 'fr' ? `Partition "${preset.name}" injectée avec succès (${totalMeasures}m)${reusableNotice} !` : `Partitura "${preset.name}" injetada (${totalMeasures}m)${reusableNotice}!`;
   window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'success', message: msg } }));
+  useUnsavedChangesStore.getState().markDirtyNow();
 
   return { success: true, measuresCount: totalMeasures };
 };

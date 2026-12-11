@@ -3,6 +3,7 @@
  * Résout `(seqId, measureIdx, nextMeasureIdx, progressRatio, stepIdx, isPreRoll)` en `O(1)`.
  */
 import { normalizeTimeSig } from '../../utils/rodaTimeSigGeometry';
+import { buildVisualCursorFromSlot, createEmptyVisualCursor } from './measureTimelineCursorMath';
 import {
   computeMeasureGridSteps, fillMeasureSlotTiming, resolveEffectiveMeasureBpm, resolvePredictedNextMeasure,
 } from './measureTimelineMath';
@@ -151,33 +152,13 @@ export function updateTimelineNextMeasure(nowAudibleSec: number, nextMeasureIdx:
 }
 
 export function resolveVisualCursor(audibleSec: number): VisualTimelineCursor {
-  if (spanCount === 0) {
-    return {
-      valid: false, isPreRoll: false, seqId: 0, measureIdx: 0, nextMeasureIdx: 0, hasNextMeasure: false, prevMeasureIdx: null,
-      hasPrevMeasure: false, currTimeSig: '4/4', nextTimeSig: '4/4', prevTimeSig: '4/4', startAudioSec: 0, endAudioSec: 0, durationSec: 0,
-      progressRatio: 0, stepIdx: 0, gridSteps: 16, tickIdx: 0, maxTicks: 96, beatsCount: 4, beatIdx: 0, iteration: 1, loopIteration: 1,
-    };
-  }
+  if (spanCount === 0) return createEmptyVisualCursor();
   let s = spanRing[0];
-  for (let i = spanCount - 1; i >= 0; i--) { if (audibleSec >= spanRing[i].startAudioSec - 1e-5) { s = spanRing[i]; break; } }
-  const elapsed = Math.max(0, Math.max(s.clampFloorAudioSec, audibleSec) - s.startAudioSec);
-  let ratio = 0;
-  if (!s.isPreRoll && s.durationSec > 0) {
-    if (!s.hasRamp) ratio = elapsed / s.durationSec;
-    else if (elapsed >= s.durationSec) ratio = 0.999999;
-    else {
-      let lo = 0, hi = s.maxTicks;
-      while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (s.tickOffsetsSec[mid] <= elapsed) lo = mid; else hi = mid; }
-      ratio = (lo + Math.min(1, (elapsed - s.tickOffsetsSec[lo]) / Math.max(1e-6, s.tickOffsetsSec[lo + 1] - s.tickOffsetsSec[lo]))) / s.maxTicks;
+  for (let i = spanCount - 1; i >= 0; i--) {
+    if (audibleSec >= spanRing[i].startAudioSec - 1e-5) {
+      s = spanRing[i];
+      break;
     }
   }
-  const p = Math.max(0, Math.min(0.999999, ratio));
-  return {
-    valid: true, isPreRoll: s.isPreRoll, hasRamp: s.hasRamp, seqId: s.seqId, measureIdx: s.measureIdx, nextMeasureIdx: s.nextMeasureIdx,
-    hasNextMeasure: s.hasNextMeasure, prevMeasureIdx: s.prevMeasureIdx, hasPrevMeasure: s.prevMeasureIdx !== null,
-    currTimeSig: s.currTimeSig, nextTimeSig: s.nextTimeSig, prevTimeSig: s.prevTimeSig, startAudioSec: s.startAudioSec, clampFloorAudioSec: s.clampFloorAudioSec, endAudioSec: s.endAudioSec,
-    durationSec: s.durationSec, progressRatio: p, stepIdx: Math.min(s.gridSteps - 1, Math.floor(p * s.gridSteps)),
-    gridSteps: s.gridSteps, tickIdx: Math.min(s.maxTicks - 1, Math.floor(p * s.maxTicks)), maxTicks: s.maxTicks,
-    beatsCount: s.beatsCount, beatIdx: Math.min(s.beatsCount - 1, Math.floor(p * s.beatsCount)), iteration: s.iteration, loopIteration: s.loopIteration,
-  };
+  return buildVisualCursorFromSlot(s, audibleSec);
 }

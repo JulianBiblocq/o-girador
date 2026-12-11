@@ -9,6 +9,8 @@ import { getActiveSongPaperPreset } from '../../../utils/paper/paperActiveSongEx
 import { factorizeSequence } from '../../paper/SequenceTagBuilder';
 import { usePaperVigilanceStore } from '../../../stores/usePaperVigilanceStore';
 import { injectPaperScoreToStore } from '../../../utils/paper/injectPaperScoreToStore';
+import { isPaperEnrichmentMode } from '../../../utils/paper/paperPreserveModeHelper';
+import { requestProtectedAction } from '../../../hooks/useUnsavedChangesTracker';
 import { PaperInjectOptions } from '../../../utils/paper/paperTrackBuilder';
 import { PaperInjectOptionsBar } from '../../paper/PaperInjectOptionsBar';
 import { scanAndRegisterDoubtPoints } from '../../../utils/paper/paperScanDoubtDetector';
@@ -72,9 +74,16 @@ export const MobilePaperScanTab: React.FC<Props> = ({ onOpenBlankSheets, onOpenP
   };
 
   const handleInject = () => {
-    const flattened = sequenceItems.flatMap((it) => Array(it.repeatCount).fill(it.sectionName));
-    const res = injectPaperScoreToStore({ ...selectedPreset, patterns: editablePatterns }, flattened, new Set(), lang, false, injectOpts, undefined, sequenceItems);
-    if (res.success) { autoSaveDraftOnInject(selectedPreset.name, useSequencerStore.getState()); useSequencerStore.getState().setMobileViewMode('percussion'); }
+    const runInject = () => {
+      const flattened = sequenceItems.flatMap((it) => Array(it.repeatCount).fill(it.sectionName));
+      const res = injectPaperScoreToStore({ ...selectedPreset, patterns: editablePatterns }, flattened, new Set(), lang, false, injectOpts, undefined, sequenceItems);
+      if (res.success) { autoSaveDraftOnInject(selectedPreset.name, useSequencerStore.getState()); useSequencerStore.getState().setMobileViewMode('percussion'); }
+    };
+    if (isPaperEnrichmentMode(selectedPreset.id, selectedPreset.name)) {
+      runInject();
+      return;
+    }
+    requestProtectedAction(undefined, runInject);
   };
 
   const handleOpenWorkshop = () => (onOpenPaperWorkshop ? onOpenPaperWorkshop('scanner') : onOpenBlankSheets?.());

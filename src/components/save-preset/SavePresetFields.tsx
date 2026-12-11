@@ -1,4 +1,5 @@
 import React from 'react';
+import { Clock } from 'lucide-react';
 
 interface SavePresetFieldsProps {
   name: string;
@@ -18,13 +19,15 @@ interface SavePresetFieldsProps {
   setKeepInGroup: (v: boolean) => void;
   ownedPrivateCount: number;
   maxPrivateCloudPresets: number | null;
+  isBouncingCloud?: boolean;
   lang: 'fr' | 'pt';
 }
 
 export const SavePresetFields: React.FC<SavePresetFieldsProps> = ({
   name, setName, disabled, groupDisplayName, canPublishToGroup, canUploadAudio,
   autoGenerateAudio, setAutoGenerateAudio, isDraft, setIsDraft, isSuperAdmin,
-  isShowcase, setIsShowcase, keepInGroup, setKeepInGroup, ownedPrivateCount, maxPrivateCloudPresets, lang,
+  isShowcase, setIsShowcase, keepInGroup, setKeepInGroup, ownedPrivateCount, maxPrivateCloudPresets,
+  isBouncingCloud = false, lang,
 }) => {
   const isFr = lang === 'fr';
   const hasGroupTarget = canPublishToGroup && groupDisplayName && groupDisplayName !== 'Cloud';
@@ -90,16 +93,31 @@ export const SavePresetFields: React.FC<SavePresetFieldsProps> = ({
       )}
 
       {canUploadAudio && (
-        <label className="flex items-center gap-2 p-2.5 bg-[var(--cordel-surface)] border-2 border-[var(--cordel-border)] cursor-pointer text-sm font-bold">
-          <input
-            type="checkbox"
-            checked={autoGenerateAudio}
-            onChange={(e) => setAutoGenerateAudio(e.target.checked)}
-            disabled={disabled}
-            className="w-4 h-4 accent-[var(--cordel-wood)]"
-          />
-          <span>{isFr ? "Générer l'audio" : 'Gerar áudio'}</span>
-        </label>
+        <div className="flex flex-col gap-1.5 p-2.5 bg-[var(--cordel-surface)] border-2 border-[var(--cordel-border)]">
+          <label className="flex items-center gap-2 cursor-pointer text-sm font-bold">
+            <input
+              type="checkbox"
+              checked={autoGenerateAudio}
+              onChange={(e) => setAutoGenerateAudio(e.target.checked)}
+              disabled={disabled}
+              className="w-4 h-4 accent-[var(--cordel-wood)]"
+            />
+            <span>{isFr ? "Générer l'audio" : 'Gerar áudio'}</span>
+          </label>
+          {autoGenerateAudio && !isBouncingCloud && (
+            <p
+              data-testid="save-preset-audio-warning"
+              className="flex items-start gap-1.5 text-[11px] font-semibold leading-snug text-[var(--cordel-text-muted)]"
+            >
+              <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--cordel-accent-readable)]" />
+              <span>
+                {isFr
+                  ? 'Cette opération calcule le mixage complet du morceau et peut prendre un peu de temps.'
+                  : 'Esta operação calcula a mixagem completa da música e pode levar algum tempo.'}
+              </span>
+            </p>
+          )}
+        </div>
       )}
 
       {canPublishToGroup && !isShowcase && (

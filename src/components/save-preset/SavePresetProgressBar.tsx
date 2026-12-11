@@ -1,15 +1,30 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { SkipForward } from 'lucide-react';
 
 interface SavePresetProgressBarProps {
   progress: number;
   stepLabel?: string;
   lang: 'fr' | 'pt';
+  sampleRateHz?: number;
+  isBouncingCloud?: boolean;
+  isSkippingAudio?: boolean;
+  onSkipAudioAndFinish?: () => void;
 }
 
+export function formatSampleRateKhzLabel(hz = 44100): string {
+  const khz = hz / 1000;
+  return Number.isInteger(khz) ? `${khz} kHz` : `${khz.toFixed(1).replace('.', ',')} kHz`;
+}
+
+/** Barre de progression Cordel du rendu Cloud avec action « Passer l'audio (sauver la partition) ». */
 export const SavePresetProgressBar: React.FC<SavePresetProgressBarProps> = ({
   progress,
   stepLabel,
   lang,
+  sampleRateHz = 44100,
+  isBouncingCloud = false,
+  isSkippingAudio = false,
+  onSkipAudioAndFinish,
 }) => {
   const patternId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const stripeTrackRef = useRef<HTMLDivElement | null>(null);
@@ -43,6 +58,7 @@ export const SavePresetProgressBar: React.FC<SavePresetProgressBarProps> = ({
   const displaySec = Math.max(1, rawElapsedSec);
   const showLongTaskNote = rawElapsedSec >= 4;
   const isFr = lang === 'fr';
+  const rateLabel = formatSampleRateKhzLabel(sampleRateHz);
 
   return (
     <div
@@ -114,12 +130,12 @@ export const SavePresetProgressBar: React.FC<SavePresetProgressBarProps> = ({
 
       {showLongTaskNote && (
         <p
-          data-testid="save-preset-48khz-note"
+          data-testid="save-preset-sample-rate-note"
           className="text-[11px] font-semibold text-[var(--cordel-accent-readable)] leading-tight mt-0.5"
         >
           {isFr
-            ? 'Calcul audio 48 kHz en cours, veuillez patienter...'
-            : 'Processamento de áudio 48 kHz em andamento, aguarde...'}
+            ? `Calcul audio ${rateLabel} en cours, veuillez patienter...`
+            : `Processamento de áudio ${rateLabel} em andamento, aguarde...`}
         </p>
       )}
 
@@ -128,6 +144,21 @@ export const SavePresetProgressBar: React.FC<SavePresetProgressBarProps> = ({
           ? "Veuillez laisser l'onglet ouvert au premier plan pendant l'enregistrement."
           : 'Por favor, mantenha esta aba aberta em primeiro plano durante a gravação.'}
       </p>
+
+      {isBouncingCloud && onSkipAudioAndFinish && (
+        <button
+          type="button"
+          data-testid="save-preset-skip-audio-btn"
+          onClick={onSkipAudioAndFinish}
+          disabled={Boolean(isSkippingAudio)}
+          className="mt-1 self-start px-2.5 py-1.5 bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border)] hover:bg-[var(--cordel-surface-elevated)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+        >
+          <SkipForward size={13} className="shrink-0 text-[var(--cordel-accent-readable)]" />
+          <span>
+            {isFr ? "Passer l'audio (sauver la partition)" : 'Pular áudio (salvar partitura)'}
+          </span>
+        </button>
+      )}
     </div>
   );
 };

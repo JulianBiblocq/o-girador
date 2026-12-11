@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { usePaperVigilanceStore } from '../../../stores/usePaperVigilanceStore';
+import { markEditorialBaselineClean } from '../../../utils/editorialDirtySignature';
 import { saveDraftLocally, syncOfflineDraftsIfOnline } from '../../../utils/offlineDraftStorage';
 import { guardFeatureWithModal } from '../../../utils/cloudWriteGuard';
 import { tMobile } from '../../../i18n/mobileTranslations';
@@ -30,7 +31,8 @@ export const MobileEditorFooter: React.FC<Props> = ({ isPlaying, onTogglePlay, o
     setFeedback(tMobile(lang, 'savedOffline'));
     setTimeout(() => setFeedback(null), 3000);
     try {
-      await syncOfflineDraftsIfOnline();
+      const synced = await syncOfflineDraftsIfOnline();
+      if (synced > 0) markEditorialBaselineClean();
     } catch (_) {}
   };
 

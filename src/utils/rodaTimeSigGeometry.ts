@@ -1,7 +1,7 @@
 import { FULL_CIRCLE, START_ANGLE_12H, getRodaMeasureGeometry } from './rodaTimeSigCore';
 
 export type { RodaMeasureGeometry } from './rodaTimeSigCore';
-export { getRodaMeasureGeometry, normalizeTimeSig, resolveActiveBeatResolutions } from './rodaTimeSigCore';
+export { getRodaMeasureGeometry, isCompoundTimeSig, normalizeTimeSig, resolveActiveBeatResolutions } from './rodaTimeSigCore';
 export {
   computeMeasurePatternStepOffset,
   getNominalPatternBarSteps,

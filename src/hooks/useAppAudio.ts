@@ -8,6 +8,7 @@ import { instrumentsConfig } from '../data';
 import { loadInitialPresetPipeline } from './app-audio/initialPresetLoader';
 import { setupPwaLaunchHandler } from './app-audio/pwaLaunchHandler';
 import { useAutosaveSubscription } from './app-audio/useAutosaveSubscription';
+import { useUnsavedChangesTracker } from './useUnsavedChangesTracker';
 
 export function useAppAudio() {
   const audio = useAudio();
@@ -23,6 +24,7 @@ export function useAppAudio() {
   useEffect(() => { audioRef.current = audio; }, [audio]);
 
   const { isSavedIndicatorVisible } = useAutosaveSubscription(audio, audioRef);
+  useUnsavedChangesTracker(audio);
 
   useEffect(() => {
     if (hasLoadedInitialPreset.current) return;

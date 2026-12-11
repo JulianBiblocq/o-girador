@@ -2,6 +2,7 @@ import { TrackGroup } from '../../types';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { toggleTrackMuteStudioPro, toggleTrackSoloStudioPro } from '../../stores/helpers/trackSoloProHelpers';
 import { resetActiveCloudPresetId } from '../../utils/cloudPresetState';
+import { markEditorialBaselineClean } from '../../utils/editorialDirtySignature';
 import type { TrackManagementContext } from './trackManagementTypes';
 
 export type { TrackManagementContext };
@@ -107,6 +108,8 @@ export function createTrackManagementHandlers(ctx: TrackManagementContext) {
     ctx.setActiveAoVivoTrackId(null);
     ctx.setMetadata({ toada: '', nacao: '', compositor: '', ritmo: '', youtubeUrl: '', partitionImage: undefined, rhythmSignals: [], morceauId: undefined });
     useSequencerStore.setState({
+      bpm: 83,
+      timeSig: '4/4',
       songMarkers: [],
       mestreSignals: [],
       measureSignals: Array(8).fill(null),
@@ -115,6 +118,7 @@ export function createTrackManagementHandlers(ctx: TrackManagementContext) {
     });
     window.dispatchEvent(new CustomEvent('o-girador-timeline-nav', { detail: { mIdx: 0, sIdx: 0 } }));
     resetActiveCloudPresetId();
+    markEditorialBaselineClean();
   };
 
   return {

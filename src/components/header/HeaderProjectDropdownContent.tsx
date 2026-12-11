@@ -9,6 +9,8 @@ import { useWizardStore } from '../../stores/useWizardStore';
 import { i18n } from '../../data';
 import { getActiveCloudPresetId } from '../../utils/cloudPresetState';
 import { canMutatePreset, isMestreOrAdminProfile } from '../../utils/presetPermissions';
+import { canUserEditSequenciador } from '../../utils/editorialDirtySignature';
+import { requestProtectedAction } from '../../hooks/useUnsavedChangesTracker';
 import type { HeaderProjectDropdownContentProps } from './headerProjectDropdownTypes';
 
 export const HeaderProjectDropdownContent: React.FC<HeaderProjectDropdownContentProps> = ({
@@ -46,6 +48,7 @@ export const HeaderProjectDropdownContent: React.FC<HeaderProjectDropdownContent
     : undefined;
   const canUpdateActivePreset = Boolean(activeCloudId && activeCloudPreset && canMutatePreset(activeCloudPreset, userProfile));
   const isMestreOrAdmin = isMestreOrAdminProfile(userProfile);
+  const canEditEditor = canUserEditSequenciador(userProfile);
 
   return (
     <div className="flex flex-col gap-2 border-b border-[var(--cordel-border)]/30 pb-2.5">
@@ -75,6 +78,7 @@ export const HeaderProjectDropdownContent: React.FC<HeaderProjectDropdownContent
         onSetDefaultPreset={onSetDefaultPreset} canEdit={canEdit}
         canToggleDraftPreset={canToggleDraftPreset} onToggleDraft={onToggleDraft}
         onSelectPreset={(val) => { onPresetChange(val); onCloseMenu(); }}
+        onCloseMenu={onCloseMenu}
         className="mt-0.5"
       />
 
@@ -82,7 +86,12 @@ export const HeaderProjectDropdownContent: React.FC<HeaderProjectDropdownContent
         {showStudioActions && (
           <button
             type="button"
-            onClick={() => { useWizardStore.getState().setIntroModalOpen(true); onCloseMenu(); }}
+            onClick={() => {
+              requestProtectedAction(canEditEditor, () => {
+                useWizardStore.getState().setIntroModalOpen(true);
+                onCloseMenu();
+              });
+            }}
             className="flex items-center gap-1.5 px-2 py-1.5 bg-[var(--cordel-surface)] text-[var(--cordel-text)] border border-[var(--cordel-border)] text-[11px] font-bold font-cactus hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] cursor-pointer text-left w-full"
           >
             <Trash2 className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{t('clear')}</span>

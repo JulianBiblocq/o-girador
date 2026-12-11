@@ -8,6 +8,8 @@ import { useAudio } from '../../contexts/AudioContext';
 import { useSequencer } from '../../contexts/SequencerContext';
 import { WorkspaceTemplate } from '../../types';
 import { SettingsTemplateCard } from './SettingsTemplateCard';
+import { canUserEditSequenciador } from '../../utils/editorialDirtySignature';
+import { requestProtectedAction } from '../../hooks/useUnsavedChangesTracker';
 
 interface SettingsTemplatesTabProps {
   lang: string;
@@ -33,19 +35,27 @@ export const SettingsTemplatesTab: React.FC<SettingsTemplatesTabProps> = ({
   const [editingTemplateName, setEditingTemplateName] = useState<string>('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const handleLoadTemplate = async (tpl: WorkspaceTemplate) => {
-    const confirmMsg = lang === 'pt'
-      ? `Carregar o modelo "${tpl.name}" irá substituir o batuque atual por este modelo vazio. Deseja continuar?`
-      : `Charger le gabarit "${tpl.name}" va remplacer le batuque actuel par ce gabarit vierge. Voulez-vous continuer ?`;
+  const handleLoadTemplate = (tpl: WorkspaceTemplate) => {
+    const canEdit = canUserEditSequenciador(userProfile);
+    requestProtectedAction(canEdit, async () => {
+      if (canEdit) {
+        useSequencerStore.getState().handleCreateFromTemplate(tpl, audio);
+        onClose();
+        return;
+      }
+      const confirmMsg = lang === 'pt'
+        ? `Carregar o modelo "${tpl.name}" irá substituir o batuque atual por este modelo vazio. Deseja continuar?`
+        : `Charger le gabarit "${tpl.name}" va remplacer le batuque actuel par ce gabarit vierge. Voulez-vous continuer ?`;
 
-    const ok = sequencer.confirmAsync
-      ? await sequencer.confirmAsync(confirmMsg)
-      : (confirmAsync ? await confirmAsync(confirmMsg) : true);
+      const ok = sequencer.confirmAsync
+        ? await sequencer.confirmAsync(confirmMsg)
+        : (confirmAsync ? await confirmAsync(confirmMsg) : true);
 
-    if (ok) {
-      useSequencerStore.getState().handleCreateFromTemplate(tpl, audio);
-      onClose();
-    }
+      if (ok) {
+        useSequencerStore.getState().handleCreateFromTemplate(tpl, audio);
+        onClose();
+      }
+    });
   };
 
   const handleSaveRename = (id: string) => {

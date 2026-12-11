@@ -12,6 +12,7 @@ import { restoreMasterFxFromPreset } from './audioMasterFxRestorer';
 import { restorePresetLoopState } from './audioPresetLoopRestorer';
 import { resolvePresetVocalTransposeSteps, restorePresetAutomationsAndVocal, restorePresetVigilancePoints } from './presetSerializationHelpers';
 import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayloadBuilder';
+import { markEditorialBaselineClean } from '../../utils/editorialDirtySignature';
 
 export async function executeApplyPreset(
   rawPreset: any, sequencer: any, audioSync: any,
@@ -148,6 +149,6 @@ export async function executeApplyPreset(
   restorePresetVigilancePoints(p);
 
   sequencer.measureCountRef.current = 0; sequencer.tracksRef.current = loadedTracks;
-  invalidateAudioParamsCache(); markAutosaveBaselineClean();
+  invalidateAudioParamsCache(); markAutosaveBaselineClean(); markEditorialBaselineClean();
   audioSync.setCurrentMeasure(0); audioSync.setIsLoading(false);
 }

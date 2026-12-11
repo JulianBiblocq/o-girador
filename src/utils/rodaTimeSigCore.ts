@@ -19,9 +19,15 @@ export function normalizeTimeSig(raw?: string | null): TimeSignature {
   return '4/4';
 }
 
+/** Indique sans allocation si une signature rythmique est ternaire composée (`6/8`, `9/8`, `12/8`). */
+export function isCompoundTimeSig(raw?: string | null): boolean {
+  const sig = normalizeTimeSig(raw);
+  return sig === '6/8' || sig === '9/8' || sig === '12/8';
+}
+
 export function getRodaMeasureGeometry(rawSig?: string | null): RodaMeasureGeometry {
   const timeSig = normalizeTimeSig(rawSig);
-  const isCompound = timeSig === '6/8' || timeSig === '9/8' || timeSig === '12/8';
+  const isCompound = isCompoundTimeSig(timeSig);
   let beatsCount = 4;
   if (timeSig === '2/4' || timeSig === '6/8') beatsCount = 2;
   else if (timeSig === '3/4' || timeSig === '9/8') beatsCount = 3;

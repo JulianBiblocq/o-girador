@@ -10,6 +10,8 @@ import { PaperScannerGlobalSettingsBanner } from './PaperScannerGlobalSettingsBa
 import { PaperScannerBottomBar } from './PaperScannerBottomBar';
 import { PaperResumeDraftBanner } from './PaperResumeDraftBanner';
 import { injectPaperScoreToStore } from '../../utils/paper/injectPaperScoreToStore';
+import { isPaperEnrichmentMode } from '../../utils/paper/paperPreserveModeHelper';
+import { requestProtectedAction } from '../../hooks/useUnsavedChangesTracker';
 import { PaperInjectOptions } from '../../utils/paper/paperTrackBuilder';
 import { PaperInjectOptionsBar } from './PaperInjectOptionsBar';
 import { getAllAvailablePaperPresets } from '../../utils/paper/paperActiveSongExtractor';
@@ -106,14 +108,22 @@ export const PaperScannerTab: React.FC<Props> = ({ canImport, lang, onClose, ini
 
   const handleInject = (openOnFirst = false) => {
     if (!canImport) { window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'error', message: lang === 'fr' ? 'Accès réservé au Mestre.' : 'Acesso reservado.' } })); return; }
-    const uniqueNames = resolveUniqueExportNames(sections);
-    const flattened = sequenceItems.flatMap((item) => Array(item.repeatCount).fill(((item as any).sectionId && uniqueNames[(item as any).sectionId]) || item.sectionName));
-    const fullPreset = { ...selectedPreset, name: metaOverrides.toada || selectedPreset.name, bpm: globalBpm, timeSig: globalTimeSig, patterns: exportedPatterns, metricOverrides };
-    const res = injectPaperScoreToStore(fullPreset, flattened, reusableSections, lang, openOnFirst, injectOpts, metaOverrides, sequenceItems);
-    if (res.success) {
-      setPaperImportProcessed(activeItemKey, true); autoSaveDraftOnInject(metaOverrides.toada || selectedPreset.name, useSequencerStore.getState());
-      if (onClose) onClose();
+    const targetTitle = metaOverrides.toada || selectedPreset.name;
+    const runInject = () => {
+      const uniqueNames = resolveUniqueExportNames(sections);
+      const flattened = sequenceItems.flatMap((item) => Array(item.repeatCount).fill(((item as any).sectionId && uniqueNames[(item as any).sectionId]) || item.sectionName));
+      const fullPreset = { ...selectedPreset, name: targetTitle, bpm: globalBpm, timeSig: globalTimeSig, patterns: exportedPatterns, metricOverrides };
+      const res = injectPaperScoreToStore(fullPreset, flattened, reusableSections, lang, openOnFirst, injectOpts, metaOverrides, sequenceItems);
+      if (res.success) {
+        setPaperImportProcessed(activeItemKey, true); autoSaveDraftOnInject(targetTitle, useSequencerStore.getState());
+        if (onClose) onClose();
+      }
+    };
+    if (isPaperEnrichmentMode(selectedPreset.id, targetTitle)) {
+      runInject();
+      return;
     }
+    requestProtectedAction(undefined, runInject);
   };
 
   const resumeBannerDraft = latestResumeableDraft && latestResumeableDraft.id !== dismissedDraftId ? latestResumeableDraft : null;

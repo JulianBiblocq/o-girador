@@ -199,7 +199,8 @@ describe('Lot 3A — Letra Synchronisée, Reconstruction Mots v2 & Multi-Mesures
       valid: true, isPreRoll: false, seqId: 1, measureIdx: 1, nextMeasureIdx: 0, hasNextMeasure: true,
       prevMeasureIdx: 0, hasPrevMeasure: true, currTimeSig: '4/4', nextTimeSig: '4/4', prevTimeSig: '4/4',
       startAudioSec: 0, endAudioSec: 2, durationSec: 2, progressRatio: 0.01, stepIdx: 0, gridSteps: 16,
-      tickIdx: 0, maxTicks: 96, beatsCount: 4, beatIdx: 0, iteration: 1, loopIteration: 1,
+      tickIdx: 0, maxTicks: 96, beatsCount: 4, beatIdx: 0, currBeatAudioSec: 0, nextBeatAudioSec: 0.5,
+      beatDurationSec: 0.5, iteration: 1, loopIteration: 1,
     });
     expect(snap.voiceState.activeRole).toBe('both');
   });
