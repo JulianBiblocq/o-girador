@@ -1,5 +1,6 @@
 /**
- * Résolution sécurisée de la cible de sauvegarde Cloud et blocage des doublons homonymes (< 85 lignes).
+ * Résolution sécurisée de la cible de sauvegarde Cloud, blocage des doublons homonymes
+ * et bouclier anti-écrasement croisé actif même pour le Mestre.
  */
 import { CloudPreset } from '../../types';
 import { fetchCloudPresets } from '../../cloudLibrary';
@@ -11,9 +12,19 @@ import {
   canMutatePreset,
   findMestrePresetNameConflict,
 } from '../../utils/presetPermissions';
+import {
+  type CloudSaveSource,
+  type LoadedCloudPresetAnchor,
+  evaluateSaveTargetIntegrity,
+  isPresetLockedOrSanctuarized,
+} from '../../utils/presetTargetIntegrity';
 
 interface ResolveTargetParams {
   presetName: string;
+  metadataToada?: string | null;
+  loadedAnchor?: LoadedCloudPresetAnchor | null;
+  saveSource?: CloudSaveSource;
+  explicitUnlockConfirmed?: boolean;
   userProfile: PresetPermissionProfile & { uid: string; role: string };
   effectiveMestreId?: string | null;
   effectiveGroupId?: string;
@@ -31,8 +42,38 @@ export interface ResolvedSaveTargetResult {
   targetPreset?: CloudPreset;
 }
 
+function findCatalogTargetByNormalizedName(
+  catalog: CloudPreset[],
+  presetName: string,
+  isMestre: boolean,
+  userProfile: PresetPermissionProfile & { uid: string },
+  effectiveMestreId?: string | null
+): CloudPreset | undefined {
+  const norm = normalizePresetName(presetName);
+  if (!norm) return undefined;
+  if (isMestre) {
+    return (
+      catalog.find((p) => isPresetLockedOrSanctuarized(p) && normalizePresetName(p.name) === norm) ||
+      catalog.find((p) => normalizePresetName(p.name) === norm && p.ownerId === userProfile.uid) ||
+      (effectiveMestreId
+        ? catalog.find(
+            (p) =>
+              normalizePresetName(p.name) === norm &&
+              (p.mestreId === effectiveMestreId || p.ownerId === effectiveMestreId)
+          )
+        : undefined) ||
+      catalog.find((p) => normalizePresetName(p.name) === norm)
+    );
+  }
+  return catalog.find((p) => normalizePresetName(p.name) === norm && canMutatePreset(p, userProfile));
+}
+
 export async function resolveSavePresetTarget({
   presetName,
+  metadataToada,
+  loadedAnchor,
+  saveSource = 'modal',
+  explicitUnlockConfirmed = false,
   userProfile,
   effectiveMestreId,
   effectiveGroupId,
@@ -77,27 +118,56 @@ export async function resolveSavePresetTarget({
     return { aborted: false, targetDocId: undefined, targetPreset: undefined };
   }
 
-  let targetPreset = matchedPreset ?? undefined;
-  if (!targetPreset) {
-    const norm = normalizePresetName(presetName);
-    if (activeLoaded && canMutatePreset(activeLoaded, userProfile)) {
-      targetPreset = activeLoaded;
-    } else if (isMestre) {
-      targetPreset =
-        catalog.find((p) => SANCTUARIZED_PRESET_IDS.has(p.id) && normalizePresetName(p.name) === norm) ||
-        catalog.find((p) => p.name.trim().toLowerCase() === presetName.toLowerCase() && p.ownerId === userProfile.uid) ||
-        (effectiveMestreId
-          ? catalog.find((p) => p.name.trim().toLowerCase() === presetName.toLowerCase() && (p.mestreId === effectiveMestreId || p.ownerId === effectiveMestreId))
-          : undefined) ||
-        catalog.find((p) => p.name.trim().toLowerCase() === presetName.toLowerCase());
-    } else {
-      targetPreset = catalog.find((p) => normalizePresetName(p.name) === norm && canMutatePreset(p, userProfile));
+  let candidate: CloudPreset | undefined = matchedPreset ?? undefined;
+  if (!candidate && activeLoaded && canMutatePreset(activeLoaded, userProfile)) {
+    candidate = activeLoaded;
+  }
+
+  if (candidate) {
+    const initialVerdict = evaluateSaveTargetIntegrity({
+      requestedName: presetName,
+      metadataToada,
+      targetPreset: candidate,
+      catalog,
+      loadedAnchor,
+      saveSource,
+      explicitUnlockConfirmed,
+    });
+    if (initialVerdict.action === 'detach_to_name_lookup') {
+      candidate = undefined;
     }
   }
 
-  if (targetPreset && !canMutatePreset(targetPreset, userProfile)) {
+  if (!candidate) {
+    candidate = findCatalogTargetByNormalizedName(catalog, presetName, isMestre, userProfile, effectiveMestreId);
+  }
+
+  if (candidate && !canMutatePreset(candidate, userProfile)) {
     return { aborted: false, targetDocId: undefined, targetPreset: undefined };
   }
 
-  return { aborted: false, targetDocId: targetPreset?.id, targetPreset };
+  if (candidate) {
+    const finalVerdict = evaluateSaveTargetIntegrity({
+      requestedName: presetName,
+      metadataToada,
+      targetPreset: candidate,
+      catalog,
+      loadedAnchor,
+      saveSource,
+      explicitUnlockConfirmed,
+    });
+    if (finalVerdict.action === 'block_locked') {
+      await alertAsync(
+        lang === 'fr'
+          ? `Le morceau officiel « ${candidate.name} » est verrouillé. Déverrouillez le cadenas dans la fenêtre de sauvegarde complète pour autoriser sa mise à jour.`
+          : `A música oficial « ${candidate.name} » está bloqueada. Desbloqueie o cadeado na janela de salvamento completo para autorizar a atualização.`
+      );
+      return { aborted: true };
+    }
+    if (finalVerdict.action === 'detach_to_name_lookup') {
+      return { aborted: false, targetDocId: undefined, targetPreset: undefined };
+    }
+  }
+
+  return { aborted: false, targetDocId: candidate?.id, targetPreset: candidate };
 }

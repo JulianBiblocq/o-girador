@@ -4,6 +4,7 @@ import { useSequencerStore } from '../stores/useSequencerStore';
 import { notifyToast, cleanUrlParams } from './deep-link/deepLinkHelpers';
 import { applyPatternDeepLink } from './deep-link/deepLinkPatternLoader';
 import { getCloudPreset } from '../cloudLibrary';
+import { presetDocMetaCache } from '../services/cloud-presets/presetCache';
 import { getCloudSectionData } from '../cloudSections';
 import { getCloudPattern } from '../cloudPatterns';
 import { fetchCloudToadaById } from '../services/cloudToadas';
@@ -14,7 +15,7 @@ import { wasUnsavedSessionRestored } from './app-audio/autosavePayloadBuilder';
 
 interface UseDeepLinkLoaderOptions {
   audio: {
-    applyPreset: (preset: any) => Promise<void>;
+    applyPreset: (preset: any, options?: any) => Promise<boolean | void>;
     setActivePresetName?: (name: string) => void;
   };
   sequencer: {
@@ -83,11 +84,17 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
             presetData = await getCloudPreset(loadPresetId);
           }
           if (presetData) {
-            if (audio.setActivePresetName) audio.setActivePresetName(`cloud:${loadPresetId}`);
-            await audio.applyPreset(presetData);
+            const applied = await audio.applyPreset(presetData, {
+              cloudPresetId: loadPresetId,
+              cloudPresetName: presetDocMetaCache.get(loadPresetId)?.name ?? null,
+              syncCloudPointer: true,
+            });
             cleanUrlParams(['loadPreset', 'presetId']);
-            const name = presetData.metadata?.toada || (presetData as any).name || 'Morceau';
-            notifyToast('success', `Morceau ${name} chargé depuis le catalogue`);
+            if (applied !== false) {
+              if (audio.setActivePresetName) audio.setActivePresetName(`cloud:${loadPresetId}`);
+              const name = presetDocMetaCache.get(loadPresetId)?.name || presetData.metadata?.toada || (presetData as any).name || 'Morceau';
+              notifyToast('success', `Morceau ${name} chargé depuis le catalogue`);
+            }
           } else {
             cleanUrlParams(['loadPreset', 'presetId']);
             notifyToast('error', 'Ressource introuvable ou accès non autorisé');

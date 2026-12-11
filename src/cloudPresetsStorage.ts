@@ -3,9 +3,9 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from './firebase/config';
 import { Preset } from './types';
 import LZString from 'lz-string';
-import { CLOUD_PRESETS_COLLECTION, presetCache } from './services/cloud-presets/presetCache';
+import { CLOUD_PRESETS_COLLECTION, presetCache, presetDocMetaCache } from './services/cloud-presets/presetCache';
 
-export { CLOUD_PRESETS_COLLECTION, presetCache };
+export { CLOUD_PRESETS_COLLECTION, presetCache, presetDocMetaCache };
 export {
   SANCTUARIZED_PRESET_IDS,
   isTestPresetName,
@@ -25,7 +25,15 @@ export async function getCloudPreset(presetId: string): Promise<Preset | null> {
   }
   const docSnap = await getDoc(doc(db, CLOUD_PRESETS_COLLECTION, presetId));
   if (docSnap.exists()) {
-    const dataString = docSnap.data().data;
+    const rawDoc = docSnap.data();
+    presetDocMetaCache.set(presetId, {
+      id: presetId,
+      name: typeof rawDoc.name === 'string' ? rawDoc.name : undefined,
+      ownerId: typeof rawDoc.ownerId === 'string' ? rawDoc.ownerId : null,
+      isLocked: rawDoc.isLocked === true,
+      audioUrl: typeof rawDoc.audioUrl === 'string' ? rawDoc.audioUrl : null,
+    });
+    const dataString = rawDoc.data;
     try {
       if (typeof dataString === 'object' && dataString !== null) {
         const parsed = dataString as Preset;

@@ -45,7 +45,7 @@ export async function finalizeCloudPresetSave({
   });
 
   setStage?.(100, 'Terminé !', 'Concluído!');
-  setActiveCloudPresetId(presetId);
+  setActiveCloudPresetId(presetId, { catalogName: presetName, baselineToada: presetName });
   const newMeta = {
     nacao: '',
     compositor: '',

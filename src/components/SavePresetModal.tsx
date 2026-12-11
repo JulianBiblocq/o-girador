@@ -5,7 +5,8 @@ import { useSavePresetToCloud } from '../hooks/useSavePresetToCloud';
 import { SavePresetFields } from './save-preset/SavePresetFields';
 import { SavePresetProgressBar } from './save-preset/SavePresetProgressBar';
 import { SavePresetActionButtons } from './save-preset/SavePresetActionButtons';
-import { XiloInfo, XiloLock, XiloMestre } from './XiloIcons';
+import { SavePresetLockedUnlockBanner } from './save-preset/SavePresetLockedUnlockBanner';
+import { XiloInfo, XiloLock } from './XiloIcons';
 
 interface SavePresetModalProps {
   presetData: Preset;
@@ -19,8 +20,9 @@ export const SavePresetModal: React.FC<SavePresetModalProps> = (props) => {
   const {
     name, setName, isSaving, autoGenerateAudio, setAutoGenerateAudio, isBouncingCloud,
     isSkippingAudio, bounceAbortNotice, handleSave, handleSkipAudioAndFinish, handleCancelBounceOrClose,
-    userProfile, groupDisplayName, progress, stepLabel, isExistingPreset,
+    userProfile, groupDisplayName, progress, stepLabel, isExistingPreset, matchedPreset,
     isLocked, isMestre, canUpdate, isForeignActivePreset, hasMestreNameConflict,
+    isLockedUpdateUnlocked, setIsLockedUpdateUnlocked,
     isDraft, setIsDraft, isSavedOnCloud, isSuperAdmin, isShowcase, setIsShowcase,
     keepInGroup, setKeepInGroup, canPublishToGroup, canUploadAudio, ownedPrivateCount, maxPrivateCloudPresets,
   } = useSavePresetToCloud(props);
@@ -100,14 +102,13 @@ export const SavePresetModal: React.FC<SavePresetModalProps> = (props) => {
         )}
 
         {isExistingPreset && isLocked && isMestre && (
-          <div className="p-2.5 bg-[var(--cordel-surface)] text-[var(--cordel-text)] border-2 border-[var(--cordel-gold)] text-xs font-bold flex items-center gap-2">
-            <XiloMestre size={16} className="shrink-0 text-[var(--cordel-gold)]" />
-            <span>
-              {lang === 'fr'
-                ? 'Morceau officiel sanctuarisé : En tant que Mestre, la mise à jour directe est autorisée.'
-                : 'Música oficial santuarizada: Como Mestre, a atualização direta é permitida.'}
-            </span>
-          </div>
+          <SavePresetLockedUnlockBanner
+            presetName={matchedPreset?.name || name.trim()}
+            isUnlocked={isLockedUpdateUnlocked}
+            onToggleUnlock={() => setIsLockedUpdateUnlocked((prev) => !prev)}
+            disabled={busy}
+            lang={lang}
+          />
         )}
 
         {bounceAbortNotice && !busy && (
@@ -144,6 +145,7 @@ export const SavePresetModal: React.FC<SavePresetModalProps> = (props) => {
           hasUser={Boolean(userProfile)}
           isMestre={isMestre}
           isLocked={isLocked}
+          isLockedUpdateUnlocked={isLockedUpdateUnlocked}
           isSavedOnCloud={isSavedOnCloud}
           lang={lang}
         />

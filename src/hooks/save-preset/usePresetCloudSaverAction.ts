@@ -7,7 +7,8 @@ import { Preset } from '../../types';
 import { savePresetToCloud } from '../../cloudLibrary';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useAudioStore } from '../../stores/useAudioStore';
-import { setActiveCloudPresetId } from '../../utils/cloudPresetState';
+import { setActiveCloudPresetId, getLoadedCloudPresetAnchor } from '../../utils/cloudPresetState';
+import { presetDocMetaCache } from '../../services/cloud-presets/presetCache';
 import { sanitizeMasterVolumeDb } from '../../utils/audioMath';
 import { buildCurrentPresetData } from '../../contexts/audio/audioPresetDataBuilder';
 import { savePresetToLibrary } from '../../db';
@@ -26,14 +27,17 @@ export async function executeSavePresetToCloud({
   name, presetData, userProfile, isAdmin, visibility, isDraft, isShowcase, keepInGroup,
   effectiveMestreId, effectiveGroupId, matchedPreset, loadedMorceauId,
   cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce, bounceAbortSignal, setStage,
-  lang, sequencer, queryClient, onClose, options,
+  lang, sequencer, queryClient, onClose, explicitUnlockConfirmed = false, options,
 }: ExecuteSaveParams): Promise<ExecuteSaveOutcome> {
   const presetName = name.trim();
   const policy = resolveUserAccessPolicy(userProfile, { hasAuthUser: Boolean(userProfile?.uid), isAdminFlag: isAdmin });
   const isMestreOrAdmin = isMestreOrAdminProfile(userProfile, isAdmin) || policy.isTrialActive;
+  const loadedAnchor = getLoadedCloudPresetAnchor();
+  const storeMetadataToada = useSequencerStore.getState().metadata?.toada || presetData?.metadata?.toada || '';
 
   const resolved = await resolveSavePresetTarget({
-    presetName, userProfile, effectiveMestreId, effectiveGroupId,
+    presetName, metadataToada: storeMetadataToada, loadedAnchor, saveSource: 'modal',
+    explicitUnlockConfirmed, userProfile, effectiveMestreId, effectiveGroupId,
     matchedPreset, loadedMorceauId, cloudPresets,
     forceNew: options?.forceNew, lang, alertAsync: sequencer.alertAsync,
   });
@@ -67,14 +71,19 @@ export async function executeSavePresetToCloud({
     effectiveMasterVol, (sequencer as any)?.audioSync || {}
   );
 
-  const existingAudioUrl = targetDocId ? ((targetPreset as any)?.audioUrl || (presetData as any)?.audioUrl) : undefined;
+  const rawExistingAudio = targetDocId
+    ? ((targetPreset as any)?.audioUrl || presetDocMetaCache.get(targetDocId)?.audioUrl || (presetData as any)?.audioUrl)
+    : undefined;
+  const existingAudioUrl = typeof rawExistingAudio === 'string' && rawExistingAudio.trim().length > 0
+    ? rawExistingAudio
+    : undefined;
   const finalDraft = effectiveShowcase ? false : (isDraft !== undefined ? isDraft : Boolean((presetData as any)?.isDraft));
   const finalPresetData: Preset = {
     ...freshData, vocalPreset: currentVocalPreset, vocalTransposeSteps: freshData.vocalTransposeSteps,
     defaultDisplayMeasure: presetData?.defaultDisplayMeasure ?? freshData.defaultDisplayMeasure,
     isDraft: finalDraft, isShowcase: effectiveShowcase,
     metadata: {
-      ...freshData.metadata, ...presetData?.metadata, toada: presetName, morceauId: targetDocId,
+      ...presetData?.metadata, ...freshData.metadata, toada: presetName, morceauId: targetDocId,
       vocalPreset: currentVocalPreset, vocalTransposeSteps: freshData.vocalTransposeSteps, transpositionSemitones: freshData.vocalTransposeSteps,
     } as any,
   };
@@ -84,7 +93,14 @@ export async function executeSavePresetToCloud({
   const canWrite = policy.canPublishToGroup && Boolean(userProfile.canWriteSequenciador);
   const mestreForSave = targetGroupIdForSave ? (effectiveMestreId || undefined) : undefined;
   const shouldBounce = Boolean(autoGenerateAudio && policy.canUploadVocalCloud);
-  const baseSaveOpts = { isShowcase: policy.isSuperAdmin ? effectiveShowcase : undefined, keepInGroup };
+  const baseSaveOpts = {
+    isShowcase: policy.isSuperAdmin ? effectiveShowcase : undefined,
+    keepInGroup,
+    saveSource: 'modal' as const,
+    explicitUnlockConfirmed,
+    catalogSnapshot: cloudPresets,
+    loadedAnchor,
+  };
 
   const presetId = await savePresetToCloud(
     presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, existingAudioUrl,
@@ -101,9 +117,12 @@ export async function executeSavePresetToCloud({
   if (shouldBounce) {
     const pendingVocals = await collectPendingVocalUploads(finalPresetData);
     const hasVocals = pendingVocals.length > 0;
-    const finalizeWithVocals = async (audioUrlValue: string | undefined) => {
+    const finalizeWithVocals = async (audioUrlValue: string | null | undefined) => {
+      const safeAudioUrl = typeof audioUrlValue === 'string' && audioUrlValue.trim().length > 0
+        ? audioUrlValue
+        : existingAudioUrl;
       await savePresetToCloud(
-        presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, audioUrlValue,
+        presetName, finalPresetData, userProfile.uid, requestedVisibility, undefined, safeAudioUrl,
         presetId, mestreForSave, targetGroupIdForSave, canWrite, finalDraft, effectiveRoleForSave,
         { ...baseSaveOpts, skipVocalUpload: false, onUploadProgress: setStage, vocalPctRange: { start: 90, end: 96 } }
       );
@@ -131,7 +150,7 @@ export async function executeSavePresetToCloud({
         return 'skipped-audio';
       }
       if (abortReason === 'cancel-bounce') {
-        setActiveCloudPresetId(presetId);
+        setActiveCloudPresetId(presetId, { catalogName: presetName, baselineToada: presetName });
         if (!hasVocals) markEditorialBaselineClean();
         queryClient.invalidateQueries({ queryKey: ['cloudPresets'] });
         window.dispatchEvent(new Event('refresh-cloud-presets'));

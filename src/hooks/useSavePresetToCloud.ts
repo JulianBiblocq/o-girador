@@ -8,11 +8,10 @@ import { useSequencerStore } from '../stores/useSequencerStore';
 import { useCloudPresets } from './queries/useCloudPresets';
 import { useMatchedPresetFinder } from './save-preset/useMatchedPresetFinder';
 import { executeSavePresetToCloud } from './save-preset/usePresetCloudSaverAction';
-import { getActiveCloudPresetId } from '../utils/cloudPresetState';
+import { getActiveCloudPresetId, getLoadedCloudPresetAnchor } from '../utils/cloudPresetState';
 import { isBounceAbortError } from '../utils/bounceAbortController';
-import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../utils/presetPermissions';
-import { isLegacySamambaiaGroup } from '../utils/tenantGroupHelpers';
-import { resolveUserAccessPolicy } from '../utils/userAccessPolicy';
+import { resolveInitialSaveName } from '../utils/presetTargetIntegrity';
+import { resolveSaveModalContext } from './save-preset/resolveSaveModalContext';
 
 interface UseSavePresetOptions {
   presetData: Preset;
@@ -27,15 +26,12 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
   const sequencer = useSequencer();
   const queryClient = useQueryClient();
 
-  const policy = resolveUserAccessPolicy(userProfile, {
-    hasAuthUser: Boolean(currentUser || userProfile?.uid),
-    isAdminFlag: isAdmin,
-  });
-  const isMestre = (isMestreOrAdminProfile(userProfile, isAdmin) || policy.isTrialActive) && !policy.isTrialExpired;
-  const canPublishToGroup = policy.canPublishToGroup;
-  const isSuperAdmin = policy.isSuperAdmin;
+  const {
+    effectiveUid, policy, isMestre, canPublishToGroup, isSuperAdmin,
+    groupDisplayName, effectiveMestreId, effectiveGroupId, cloudPresetsQueryParams,
+  } = resolveSaveModalContext(userProfile, currentUser, isAdmin);
 
-  const [name, setName] = useState(defaultName || '');
+  const [name, setNameState] = useState(() => (presetData?.metadata?.toada || defaultName || '').trim());
   const [visibility, setVisibility] = useState<CatalogVisibility>(canPublishToGroup ? 'mestre_group' : 'private');
   const [isSaving, setIsSaving] = useState(false);
   const [isSkippingAudio, setIsSkippingAudio] = useState(false);
@@ -44,41 +40,39 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
   const [isDraft, setIsDraft] = useState<boolean>(() => Boolean((presetData as any)?.isDraft ?? false));
   const [isShowcase, setIsShowcase] = useState<boolean>(() => Boolean((presetData as any)?.isShowcase ?? false));
   const [keepInGroup, setKeepInGroup] = useState<boolean>(false);
+  const [isLockedUpdateUnlocked, setIsLockedUpdateUnlocked] = useState<boolean>(false);
+  const hasUserEditedNameRef = useRef(false);
   const bounceAbortRef = useRef<AbortController | null>(null);
+  const setName = useCallback((v: string) => {
+    hasUserEditedNameRef.current = true;
+    setNameState(v);
+  }, []);
 
   useEffect(() => {
     setVisibility(canPublishToGroup ? 'mestre_group' : 'private');
   }, [canPublishToGroup]);
 
   const { genererEtUploaderPresetCloudBounce, isBouncingCloud, progress, stepLabel, setStage, setProgress } = useCloudAudioBounce();
-
-  const rawGroupId = (userProfile?.groupId || '').trim();
-  const isSamambaiaMember = isLegacySamambaiaGroup(rawGroupId);
-  const groupDisplayName = userProfile?.groupName || (isSamambaiaMember ? 'Samambaia' : rawGroupId) || 'Cloud';
-
-  const effectiveMestreId = canPublishToGroup
-    ? ((userProfile?.role === 'mestre' || (userProfile?.dbRole as any) === 'mestre')
-        ? userProfile?.uid
-        : (userProfile?.mestreId || (isSamambaiaMember ? OFFICIAL_MESTRE_UID : null)))
-    : null;
-  const effectiveGroupId = canPublishToGroup && rawGroupId
-    ? (isSamambaiaMember ? 'samambaia' : rawGroupId.toLowerCase())
-    : undefined;
-
-  const effectiveUid = userProfile?.uid || currentUser?.uid || null;
-  const { data: cloudPresets = [] } = useCloudPresets({
-    userUid: effectiveUid,
-    userRole: isSuperAdmin ? 'admin' : (userProfile?.role || 'visiteur'),
-    mestreId: effectiveMestreId || null,
-    groupId: rawGroupId || null,
-    groupName: userProfile?.groupName || null,
-    canWriteSequenciador: userProfile?.canWriteSequenciador,
-  });
+  const { data: cloudPresets = [] } = useCloudPresets(cloudPresetsQueryParams);
 
   const loadedMorceauId = getActiveCloudPresetId(presetData);
+  const loadedAnchor = getLoadedCloudPresetAnchor();
+  const metadataToada = presetData?.metadata?.toada || '';
   const finder = useMatchedPresetFinder({
-    cloudPresets, name, loadedMorceauId, userProfile, effectiveMestreId, effectiveGroupId, isAdmin,
+    cloudPresets, name, loadedMorceauId, metadataToada, loadedAnchor, userProfile, effectiveMestreId, effectiveGroupId, isAdmin,
   });
+
+  useEffect(() => {
+    if (hasUserEditedNameRef.current) return;
+    const { initialName } = resolveInitialSaveName({
+      metadataToada, defaultName, activePreset: finder.activePreset, loadedAnchor, catalog: cloudPresets,
+    });
+    if (initialName && initialName !== name) setNameState(initialName);
+  }, [finder.activePreset, cloudPresets, metadataToada, defaultName, loadedAnchor, name]);
+
+  useEffect(() => {
+    setIsLockedUpdateUnlocked(false);
+  }, [finder.matchedPreset?.id]);
 
   useEffect(() => {
     if (finder.matchedPreset) {
@@ -118,7 +112,7 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
         effectiveMestreId, effectiveGroupId, matchedPreset: finder.matchedPreset, loadedMorceauId,
         cloudPresets, autoGenerateAudio, genererEtUploaderPresetCloudBounce,
         bounceAbortSignal: controller.signal, setStage,
-        lang, sequencer, queryClient, onClose, options: effectiveOptions,
+        lang, sequencer, queryClient, onClose, explicitUnlockConfirmed: isLockedUpdateUnlocked, options: effectiveOptions,
       });
       if (outcome === 'cancelled-bounce') {
         setProgress(0);
@@ -162,6 +156,7 @@ export function useSavePresetToCloud({ presetData, defaultName, onClose, lang }:
     name, setName, visibility, setVisibility, isSaving, autoGenerateAudio, setAutoGenerateAudio,
     isBouncingCloud, isSkippingAudio, bounceAbortNotice, handleSave, handleSkipAudioAndFinish, handleCancelBounceOrClose,
     userProfile, groupDisplayName, progress, stepLabel, ...finder, isMestre, isDraft, setIsDraft,
+    isLockedUpdateUnlocked, setIsLockedUpdateUnlocked,
     isSuperAdmin, isShowcase, setIsShowcase, keepInGroup, setKeepInGroup, canPublishToGroup,
     canUploadAudio: policy.canUploadVocalCloud, ownedPrivateCount, maxPrivateCloudPresets: policy.maxPrivateCloudPresets,
   };

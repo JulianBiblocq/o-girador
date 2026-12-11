@@ -27,6 +27,7 @@ export async function findExistingPresetId(
     const matched = snap.docs.find((d) => {
       if (SANCTUARIZED_PRESET_IDS.has(d.id)) return false;
       const dData = d.data();
+      if (dData.isLocked === true) return false;
       const dNorm = normalizePresetName(dData.name || '');
       const dGrp = (dData.groupId || '').trim().toLowerCase();
       const isGrpMatch =

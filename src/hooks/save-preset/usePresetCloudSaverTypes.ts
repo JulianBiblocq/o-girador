@@ -29,5 +29,6 @@ export interface ExecuteSaveParams {
   sequencer: any;
   queryClient: QueryClient;
   onClose: () => void;
+  explicitUnlockConfirmed?: boolean;
   options?: { forceNew?: boolean };
 }

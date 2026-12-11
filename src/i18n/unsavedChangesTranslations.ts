@@ -15,6 +15,12 @@ export const unsavedChangesTranslationsFr = {
     'Ce morceau n’est pas encore enregistré sur le Cloud. Saisissez un titre pour créer un nouveau Chantier.',
   renameCopyNotice:
     'Titre modifié : la sauvegarde créera une nouvelle copie en Chantier sans écraser l’original.',
+  lockedPresetNoticePrefix: 'Le morceau officiel « ',
+  lockedPresetNoticeSuffix:
+    ' » est verrouillé. Passez par la sauvegarde complète pour le déverrouiller volontairement, ou saisissez un titre distinct pour créer une copie en Chantier.',
+  titleDivergenceNotice:
+    'Le titre de la partition diffère du morceau lié précédemment : le lien Cloud a été détaché pour éviter tout écrasement croisé.',
+  openFullSaveModal: 'Ouvrir la sauvegarde complète',
   titleLabel: 'Titre du morceau',
   titlePlaceholder: 'Donnez un titre à votre nouveau chantier…',
   homonymConflict:
@@ -46,6 +52,12 @@ export const unsavedChangesTranslationsPt: Record<keyof typeof unsavedChangesTra
     'Esta música ainda não foi salva na Nuvem. Digite um título para criar um novo rascunho.',
   renameCopyNotice:
     'Título alterado: salvar criará uma nova cópia em Obras sem sobrescrever o original.',
+  lockedPresetNoticePrefix: 'A música oficial « ',
+  lockedPresetNoticeSuffix:
+    ' » está bloqueada. Abra o salvamento completo para desbloqueá-la voluntariamente ou digite um título distinto para criar uma cópia em Obras.',
+  titleDivergenceNotice:
+    'O título da partitura difere da música vinculada anteriormente: o vínculo na Nuvem foi desacoplado para evitar sobrescrita cruzada.',
+  openFullSaveModal: 'Abrir salvamento completo',
   titleLabel: 'Título da música',
   titlePlaceholder: 'Dê um título ao seu novo rascunho…',
   homonymConflict:

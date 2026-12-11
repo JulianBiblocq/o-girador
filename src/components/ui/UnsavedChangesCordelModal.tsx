@@ -6,7 +6,7 @@
 
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Lock, Save, Trash2, X } from 'lucide-react';
 import { useQuickInterceptSave } from '../../hooks/save-preset/useQuickInterceptSave';
 import { tUnsaved } from '../../i18n/unsavedChangesTranslations';
 import { UnsavedChangesModalNotice } from './UnsavedChangesModalNotice';
@@ -24,7 +24,11 @@ export const UnsavedChangesCordelModal: React.FC = () => {
     canMutateActive,
     isUpdateInPlace,
     hasMestreNameConflict,
+    isTitleDivergentFromActive,
+    matchedLockedPreset,
+    requiresFullSaveModal,
     handleQuickSave,
+    handleOpenFullSaveModal,
     handleDiscardAndContinue,
     handleCancel,
   } = useQuickInterceptSave();
@@ -45,9 +49,13 @@ export const UnsavedChangesCordelModal: React.FC = () => {
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const canSubmit = Boolean(title.trim()) && !hasMestreNameConflict && !isBusy;
+  const canSubmit = requiresFullSaveModal
+    ? !isBusy
+    : (Boolean(title.trim()) && !hasMestreNameConflict && !isBusy);
   const primaryLabel = isSaving
     ? tUnsaved(lang, 'saving')
+    : requiresFullSaveModal
+    ? tUnsaved(lang, 'openFullSaveModal')
     : isUpdateInPlace
     ? tUnsaved(lang, 'saveAndContinue')
     : tUnsaved(lang, 'saveDraftAndContinue');
@@ -108,6 +116,8 @@ export const UnsavedChangesCordelModal: React.FC = () => {
           activePreset={activePreset}
           canMutateActive={canMutateActive}
           isUpdateInPlace={isUpdateInPlace}
+          isTitleDivergentFromActive={isTitleDivergentFromActive}
+          matchedLockedPreset={matchedLockedPreset}
           hasTitle={Boolean(title.trim())}
           hasMestreNameConflict={hasMestreNameConflict}
           saveError={saveError}
@@ -136,10 +146,16 @@ export const UnsavedChangesCordelModal: React.FC = () => {
           <button
             type="button"
             disabled={!canSubmit}
-            onClick={() => { void handleQuickSave(); }}
+            onClick={() => {
+              if (requiresFullSaveModal) {
+                handleOpenFullSaveModal();
+              } else {
+                void handleQuickSave();
+              }
+            }}
             className="px-4 py-2 border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-wood)] hover:bg-[var(--cordel-accent)] text-[var(--cordel-on-accent)] font-cactus font-bold text-xs uppercase rounded-none shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
           >
-            <Save size={14} className="shrink-0" />
+            {requiresFullSaveModal ? <Lock size={14} className="shrink-0" /> : <Save size={14} className="shrink-0" />}
             <span>{primaryLabel}</span>
           </button>
         </div>

@@ -13,6 +13,7 @@ interface SavePresetActionButtonsProps {
   hasUser: boolean;
   isMestre: boolean;
   isLocked: boolean;
+  isLockedUpdateUnlocked?: boolean;
   isSavedOnCloud?: boolean;
   lang: 'fr' | 'pt';
 }
@@ -30,12 +31,14 @@ export const SavePresetActionButtons: React.FC<SavePresetActionButtonsProps> = (
   hasUser,
   isMestre,
   isLocked,
+  isLockedUpdateUnlocked = false,
   lang,
 }) => {
   const busy = isSaving || isBouncingCloud;
   const cancelDisabled = isSaving && !isBouncingCloud;
   const canSave = Boolean(name.trim()) && !busy && hasUser && !hasMestreNameConflict;
   const allowOverwrite = isExistingPreset && canUpdate && !isForeignActivePreset;
+  const isUpdateBlockedByLock = isLocked && (!isMestre || !isLockedUpdateUnlocked);
 
   const newPresetLabel = isForeignActivePreset
     ? (lang === 'fr' ? 'Créer un nouveau morceau' : 'Criar nova música')
@@ -72,14 +75,17 @@ export const SavePresetActionButtons: React.FC<SavePresetActionButtonsProps> = (
 
           <button
             type="button"
+            data-testid="save-preset-update-btn"
             onClick={() => handleSave({ forceNew: false })}
-            disabled={!canSave || (!isMestre && isLocked)}
+            disabled={!canSave || isUpdateBlockedByLock}
             className="px-3 py-2 bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] border-2 border-[var(--cordel-border-strong)] font-bold disabled:opacity-50 hover:bg-[var(--cordel-accent)] transition-colors shadow-[2px_2px_0px_var(--cordel-shadow-color)] flex items-center justify-center min-w-[116px] text-xs uppercase cursor-pointer whitespace-nowrap"
             title={
               !hasUser
                 ? (lang === 'fr' ? 'Connectez-vous pour sauvegarder' : 'Conecte-se para salvar')
                 : (!isMestre && isLocked)
                 ? (lang === 'fr' ? 'Morceau verrouillé par le Mestre' : 'Música bloqueada pelo Mestre')
+                : isUpdateBlockedByLock
+                ? (lang === 'fr' ? 'Déverrouillez le cadenas ci-dessus pour autoriser la mise à jour' : 'Desbloqueie o cadeado acima para autorizar a atualização')
                 : ''
             }
           >

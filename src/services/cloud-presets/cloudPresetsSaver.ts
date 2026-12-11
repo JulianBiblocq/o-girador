@@ -2,7 +2,7 @@ import { auth, db } from '../../firebase/config';
 import { collection, addDoc, doc, setDoc } from 'firebase/firestore';
 import { Preset, CatalogVisibility } from '../../types';
 import LZString from 'lz-string';
-import { CLOUD_PRESETS_COLLECTION, presetCache } from './presetCache';
+import { CLOUD_PRESETS_COLLECTION, presetCache, presetDocMetaCache } from './presetCache';
 import { isTestEnvironment } from './sanctuarization';
 import { resolveDefensiveTargetPresetId } from './defensiveTargetGuard';
 import { useSequencerStore } from '../../stores/useSequencerStore';
@@ -13,6 +13,11 @@ import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayload
 import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../../utils/presetPermissions';
 import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
 import { buildPresetTopLevelFields, preparePresetForCloudSave } from './presetTopLevelFieldsBuilder';
+import type {
+  CatalogPresetRef,
+  CloudSaveSource,
+  LoadedCloudPresetAnchor,
+} from '../../utils/presetTargetIntegrity';
 
 export interface SavePresetCloudOptions {
   isShowcase?: boolean;
@@ -20,6 +25,11 @@ export interface SavePresetCloudOptions {
   skipVocalUpload?: boolean;
   onUploadProgress?: (pct: number, labelFr: string, labelPt: string) => void;
   vocalPctRange?: { start: number; end: number };
+  saveSource?: CloudSaveSource;
+  explicitUnlockConfirmed?: boolean;
+  allowExplicitRename?: boolean;
+  catalogSnapshot?: CatalogPresetRef[];
+  loadedAnchor?: LoadedCloudPresetAnchor | null;
 }
 
 export async function savePresetToCloud(
@@ -31,12 +41,28 @@ export async function savePresetToCloud(
   const isPlaywrightTest = isTestEnvironment();
   const currentAuthUid = auth.currentUser?.uid || ownerId;
   const isMestre = isMestreOrAdminProfile({ uid: currentAuthUid, role: userRole });
-  const { resolvedTargetId, wasForeignTargetReset } = await resolveDefensiveTargetPresetId(
-    targetPresetId, currentAuthUid, userRole, isRestoration, isPlaywrightTest
+  const { resolvedTargetId, wasForeignTargetReset, wasTitleDivergenceDetached } = await resolveDefensiveTargetPresetId(
+    targetPresetId,
+    currentAuthUid,
+    userRole,
+    isRestoration,
+    isPlaywrightTest,
+    {
+      requestedName: name,
+      metadataToada: presetData?.metadata?.toada,
+      catalog: options?.catalogSnapshot,
+      loadedAnchor: options?.loadedAnchor,
+      saveSource: options?.saveSource,
+      explicitUnlockConfirmed: options?.explicitUnlockConfirmed,
+      allowExplicitRename: options?.allowExplicitRename,
+    }
   );
   const effectiveOwnerId = (!isMestre && currentAuthUid) ? currentAuthUid : (ownerId || currentAuthUid || '');
 
-  const { presetToSave, alfaiaEquipment } = preparePresetForCloudSave(presetData, wasForeignTargetReset);
+  const { presetToSave, alfaiaEquipment } = preparePresetForCloudSave(
+    presetData,
+    wasForeignTargetReset || Boolean(wasTitleDivergenceDetached)
+  );
   markAutosaveBaselineClean();
   const updatedMap = options?.skipVocalUpload
     ? new Map()
@@ -94,7 +120,12 @@ export async function savePresetToCloud(
     updatedAt: Date.now(),
     ...buildPresetTopLevelFields(presetToSave, { isMergeUpdate: Boolean(finalPresetId) }),
   };
-  if (audioUrl !== undefined) docData.audioUrl = audioUrl;
+  // Protection stricte de existingAudioUrl : ne jamais écraser un audioUrl existant avec null/undefined.
+  if (typeof audioUrl === 'string' && audioUrl.trim().length > 0) {
+    docData.audioUrl = audioUrl;
+  } else if (audioUrl === null && !finalPresetId) {
+    docData.audioUrl = null;
+  }
   if (isShowcase) {
     docData.isShowcase = true;
     docData.isDraft = false;
@@ -103,10 +134,25 @@ export async function savePresetToCloud(
     if (isDraft !== undefined) docData.isDraft = isDraft;
   }
 
+  const persistCacheAndAnchor = (savedId: string) => {
+    const prevMeta = presetDocMetaCache.get(savedId);
+    presetCache.set(savedId, presetToSave);
+    presetDocMetaCache.set(savedId, {
+      id: savedId,
+      name: docData.name,
+      ownerId: effectiveOwnerId,
+      isLocked: prevMeta?.isLocked === true,
+      audioUrl: typeof docData.audioUrl === 'string' ? docData.audioUrl : (prevMeta?.audioUrl ?? null),
+    });
+    setActiveCloudPresetId(savedId, {
+      catalogName: docData.name,
+      baselineToada: presetToSave.metadata?.toada || docData.name,
+    });
+  };
+
   if (finalPresetId) {
     await setDoc(doc(db, CLOUD_PRESETS_COLLECTION, finalPresetId), docData, { merge: true });
-    presetCache.set(finalPresetId, presetToSave);
-    setActiveCloudPresetId(finalPresetId);
+    persistCacheAndAnchor(finalPresetId);
     return finalPresetId;
   }
 
@@ -114,12 +160,10 @@ export async function savePresetToCloud(
   if (isTestEnvironment()) {
     const testId = `test_e2e_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     await setDoc(doc(db, CLOUD_PRESETS_COLLECTION, testId), docData);
-    presetCache.set(testId, presetToSave);
-    setActiveCloudPresetId(testId);
+    persistCacheAndAnchor(testId);
     return testId;
   }
   const docRef = await addDoc(collection(db, CLOUD_PRESETS_COLLECTION), docData);
-  presetCache.set(docRef.id, presetToSave);
-  setActiveCloudPresetId(docRef.id);
+  persistCacheAndAnchor(docRef.id);
   return docRef.id;
 }

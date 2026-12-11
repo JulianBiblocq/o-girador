@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSequencerStore } from '../stores/useSequencerStore';
 import { useAudioSync } from '../hooks/useAudioSync';
 import { useSequencer } from './SequencerContext';
@@ -7,7 +7,7 @@ import { getLocalLibrary, savePresetToLibrary } from '../library';
 import { i18n } from '../data';
 import { AudioContextType } from './audio/audioContextTypes';
 import { useAudioEffectsState } from './audio/useAudioEffectsState';
-import { executeApplyPreset } from './audio/audioPresetApplier';
+import { executeApplyPreset, type ApplyPresetOptions } from './audio/audioPresetApplier';
 import { fetchFallbackPresetData } from './audio/audioPresetLoader';
 import { buildCurrentPresetData } from './audio/audioPresetDataBuilder';
 import { handleTimeSigChange as resizeTimeSig } from './audio/audioTimeSigService';
@@ -26,11 +26,16 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const fxState = useAudioEffectsState();
   const [activePresetName, setActivePresetName] = useState<string>('');
   const [isPresetLoading, setIsPresetLoading] = useState<boolean>(false);
+  const presetLoadingCountRef = useRef<number>(0);
+  const presetLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const handleReset = () => setActivePresetName('');
     window.addEventListener('girador-reset-active-preset', handleReset);
-    return () => window.removeEventListener('girador-reset-active-preset', handleReset);
+    return () => {
+      window.removeEventListener('girador-reset-active-preset', handleReset);
+      if (presetLoadingTimerRef.current) clearTimeout(presetLoadingTimerRef.current);
+    };
   }, []);
 
   const audioSync = useAudioSync({
@@ -52,41 +57,68 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     masterReverbVol: fxState.masterReverbVol, reverbDecay: fxState.reverbDecay
   });
 
-  const applyPreset = useCallback(async (p: any) => {
-    setIsPresetLoading(true);
-    try {
-      await executeApplyPreset(p, sequencer, audioSync, fxState);
-      const rec = reconcileAllLinkedTracks(useSequencerStore.getState().tracks);
-      if (rec.changed) useSequencerStore.getState().setTracks(rec.tracks);
-    } finally {
-      setTimeout(() => setIsPresetLoading(false), 300);
+  const beginPresetLoading = useCallback(() => {
+    if (presetLoadingTimerRef.current) {
+      clearTimeout(presetLoadingTimerRef.current);
+      presetLoadingTimerRef.current = null;
     }
-  }, [audioSync, sequencer, fxState]);
+    presetLoadingCountRef.current += 1;
+    setIsPresetLoading(true);
+  }, []);
+
+  const endPresetLoading = useCallback((delayMs: number) => {
+    presetLoadingCountRef.current = Math.max(0, presetLoadingCountRef.current - 1);
+    if (presetLoadingCountRef.current > 0) return;
+    if (delayMs > 0) {
+      presetLoadingTimerRef.current = setTimeout(() => {
+        presetLoadingTimerRef.current = null;
+        if (presetLoadingCountRef.current === 0) setIsPresetLoading(false);
+      }, delayMs);
+    } else {
+      setIsPresetLoading(false);
+    }
+  }, []);
+
+  const applyPreset = useCallback(async (p: any, options?: ApplyPresetOptions): Promise<boolean> => {
+    beginPresetLoading();
+    try {
+      const applied = await executeApplyPreset(p, sequencer, audioSync, fxState, options);
+      if (applied) {
+        const rec = reconcileAllLinkedTracks(useSequencerStore.getState().tracks);
+        if (rec.changed) useSequencerStore.getState().setTracks(rec.tracks);
+      }
+      return applied;
+    } finally {
+      endPresetLoading(300);
+    }
+  }, [audioSync, sequencer, fxState, beginPresetLoading, endPresetLoading]);
 
   const t = useCallback((k: string) => (i18n[sequencer.lang as keyof typeof i18n] as any)?.[k] || k, [sequencer.lang]);
 
-  const loadFallbackPreset = useCallback(async (name: string) => {
-    setIsPresetLoading(true);
+  const loadFallbackPreset = useCallback(async (name: string): Promise<boolean> => {
+    beginPresetLoading();
     try {
-      const p = await fetchFallbackPresetData(name, sequencer.lang, t);
-      if (p) await applyPreset(p);
+      const fetched = await fetchFallbackPresetData(name, sequencer.lang, t);
+      if (!fetched?.preset) return false;
+      return await applyPreset(fetched.preset, {
+        cloudPresetId: fetched.cloudPresetId,
+        cloudPresetName: fetched.cloudPresetName,
+        syncCloudPointer: true,
+      });
     } finally {
-      setIsPresetLoading(false);
+      endPresetLoading(0);
     }
-  }, [applyPreset, sequencer.lang, t]);
+  }, [applyPreset, sequencer.lang, t, beginPresetLoading, endPresetLoading]);
 
   const handlePresetSelect = useCallback(async (value: string) => {
-    setActivePresetName(value);
-    if (typeof window !== 'undefined') {
-      try {
-        const url = new URL(window.location.href);
-        if (value.startsWith('cloud:')) url.searchParams.set('loadPreset', value.replace('cloud:', ''));
-        else url.searchParams.delete('loadPreset');
-        window.history.replaceState(null, '', url.toString());
-      } catch (_) {}
+    if (value.startsWith('draft:')) {
+      setActivePresetName(value);
+      return;
     }
-    if (value.startsWith('draft:')) return;
-    await loadFallbackPreset(value);
+    const applied = await loadFallbackPreset(value);
+    if (applied) {
+      setActivePresetName(value);
+    }
   }, [loadFallbackPreset]);
 
   const getCurrentPresetData = useCallback(() => {
@@ -108,7 +140,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const handleLoadLocalPreset = useCallback(async (name: string) => {
     const lib = await getLocalLibrary();
-    if (lib[name]) await applyPreset(lib[name]);
+    if (lib[name]) await applyPreset(lib[name], { cloudPresetId: null, syncCloudPointer: true });
   }, [applyPreset]);
 
   const value: AudioContextType = useMemo(() => ({

@@ -1,6 +1,6 @@
 import { requestProtectedAction } from '../useUnsavedChangesTracker';
 
-export function setupPwaLaunchHandler(applyPreset: (data: any) => Promise<void>): () => void {
+export function setupPwaLaunchHandler(applyPreset: (data: any, options?: any) => Promise<boolean | void>): () => void {
   if (typeof window === 'undefined') return () => {};
 
   if ('launchQueue' in window) {
@@ -15,7 +15,9 @@ export function setupPwaLaunchHandler(applyPreset: (data: any) => Promise<void>)
         if (!file.name.endsWith('.json')) return;
         const text = await file.text();
         const parsed = JSON.parse(text);
-        requestProtectedAction(undefined, () => applyPreset(parsed));
+        requestProtectedAction(undefined, async () => {
+          await applyPreset(parsed, { cloudPresetId: null, syncCloudPointer: true });
+        });
       } catch (err) {
         console.error('Failed to load file from launchQueue:', err);
       }
@@ -31,7 +33,7 @@ export function setupPwaLaunchHandler(applyPreset: (data: any) => Promise<void>)
       const file: File = await fileHandle.getFile();
       if (!file.name.endsWith('.json')) return;
       const text = await file.text();
-      await applyPreset(JSON.parse(text));
+      await applyPreset(JSON.parse(text), { cloudPresetId: null, syncCloudPointer: true });
     } catch (err) {
       console.error('Failed to load file from pwa-launch-files:', err);
     }

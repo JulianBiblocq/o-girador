@@ -8,7 +8,7 @@ import {
 } from '../../utils/instrumentCompatibility';
 import { normalizePatternStepsForTarget } from '../../utils/patternPasteNormalizer';
 
-export async function applyPatternDeepLink(cloudPattern: CloudPattern, applyPreset: (preset: any) => Promise<void>) {
+export async function applyPatternDeepLink(cloudPattern: CloudPattern, applyPreset: (preset: any, options?: any) => Promise<boolean | void>) {
   const currentTracks = useSequencerStore.getState().tracks;
   const cloudInstId = normalizeInstrumentId(cloudPattern.instrumentId);
 
@@ -60,7 +60,7 @@ export async function applyPatternDeepLink(cloudPattern: CloudPattern, applyPres
         isHidden: false,
       }],
     };
-    await applyPreset(singleTrackPreset);
+    await applyPreset(singleTrackPreset, { cloudPresetId: null, syncCloudPointer: true });
     useSequencerStore.getState().setEditingTrackId(1);
   }
 }

@@ -21,7 +21,7 @@ export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: 
     try {
       const response = await fetch(fileUrl);
       if (response.ok) {
-        await audio.applyPreset(await response.json());
+        await audio.applyPreset(await response.json(), { cloudPresetId: null, syncCloudPointer: true });
         stripConsumedUrlSource('file');
         return true;
       }
@@ -34,7 +34,7 @@ export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: 
   if (baqueParam) {
     const decompressed = LZString.decompressFromEncodedURIComponent(baqueParam);
     if (decompressed) {
-      await audio.applyPreset(JSON.parse(decompressed));
+      await audio.applyPreset(JSON.parse(decompressed), { cloudPresetId: null, syncCloudPointer: true });
       stripConsumedUrlSource('baque');
       return true;
     }
@@ -52,7 +52,7 @@ export async function tryLoadInitialPresetFromUrlOrHash(audio: any, _sequencer: 
   if (hash && hash.length > 1 && hash !== '#legal') {
     try {
       const decodedStr = decodeURIComponent(escape(window.atob(hash.substring(1))));
-      await audio.applyPreset(JSON.parse(decodedStr));
+      await audio.applyPreset(JSON.parse(decodedStr), { cloudPresetId: null, syncCloudPointer: true });
       stripConsumedUrlSource(undefined, true);
       return true;
     } catch (_) {}

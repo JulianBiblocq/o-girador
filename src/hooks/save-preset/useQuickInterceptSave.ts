@@ -11,17 +11,19 @@ import { useSequencer } from '../../contexts/SequencerContext';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { useUnsavedChangesStore } from '../../stores/useUnsavedChangesStore';
 import { useCloudPresets, normalizePresetName } from '../queries/useCloudPresets';
-import { getActiveCloudPresetId } from '../../utils/cloudPresetState';
+import { getActiveCloudPresetId, getLoadedCloudPresetAnchor } from '../../utils/cloudPresetState';
 import {
   canMutatePreset,
   findMestrePresetNameConflict,
-  isMestreOrAdminProfile,
-  OFFICIAL_MESTRE_UID,
 } from '../../utils/presetPermissions';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
-import { resolveUserAccessPolicy } from '../../utils/userAccessPolicy';
+import {
+  hasEditedToadaDivergedFromActivePreset,
+  isPresetLockedOrSanctuarized,
+  resolveInitialSaveName,
+} from '../../utils/presetTargetIntegrity';
 import { tUnsaved } from '../../i18n/unsavedChangesTranslations';
 import { executeQuickInterceptCloudSave } from './quickInterceptSaveAction';
+import { resolveSaveModalContext } from './resolveSaveModalContext';
 import { saveLastUnsavedBackupFromCurrentState } from '../../utils/unsavedBackupIdb';
 
 export function useQuickInterceptSave() {
@@ -35,33 +37,30 @@ export function useQuickInterceptSave() {
   const cancelPending = useUnsavedChangesStore((s) => s.cancelPending);
 
   const lang = (sequencer.lang || 'fr') as 'fr' | 'pt';
-  const effectiveUid = userProfile?.uid || currentUser?.uid || null;
-  const policy = resolveUserAccessPolicy(userProfile, { hasAuthUser: Boolean(effectiveUid), isAdminFlag: isAdmin });
-  const isMestre = isMestreOrAdminProfile(userProfile);
+  const {
+    effectiveUid,
+    policy,
+    isMestreRole: isMestre,
+    effectiveMestreId,
+    effectiveGroupId,
+    cloudPresetsQueryParams,
+  } = resolveSaveModalContext(userProfile, currentUser, isAdmin);
 
-  const rawGroupId = (userProfile?.groupId || '').trim();
-  const isSamambaia = isLegacySamambaiaGroup(rawGroupId);
-  const effectiveMestreId = policy.canPublishToGroup
-    ? (isMestre ? userProfile?.uid : (userProfile?.mestreId || (isSamambaia ? OFFICIAL_MESTRE_UID : null)))
-    : null;
-  const effectiveGroupId = policy.canPublishToGroup && rawGroupId
-    ? (isSamambaia ? 'samambaia' : rawGroupId.toLowerCase())
-    : undefined;
-
-  const { data: cloudPresets = [] } = useCloudPresets({
-    userUid: effectiveUid,
-    userRole: policy.isSuperAdmin ? 'admin' : (userProfile?.role || 'visiteur'),
-    mestreId: effectiveMestreId || null,
-    groupId: rawGroupId || null,
-    groupName: userProfile?.groupName || null,
-    canWriteSequenciador: userProfile?.canWriteSequenciador,
-  });
+  const { data: cloudPresets = [] } = useCloudPresets(cloudPresetsQueryParams);
 
   const loadedMorceauId = pendingAction ? getActiveCloudPresetId() : null;
-  const activePreset = useMemo(
+  const loadedAnchor = pendingAction ? getLoadedCloudPresetAnchor() : null;
+  const rawActivePreset = useMemo(
     () => (loadedMorceauId ? cloudPresets.find((p) => p.id === loadedMorceauId) ?? null : null),
     [cloudPresets, loadedMorceauId]
   );
+  const storeToadaTitle = pendingAction ? (useSequencerStore.getState().metadata?.toada || '').trim() : '';
+  const isTitleDivergentFromActive = useMemo(
+    () => hasEditedToadaDivergedFromActivePreset(storeToadaTitle, rawActivePreset, loadedAnchor, cloudPresets),
+    [storeToadaTitle, rawActivePreset, loadedAnchor, cloudPresets]
+  );
+  const activePreset = isTitleDivergentFromActive ? null : rawActivePreset;
+  const effectiveLoadedMorceauId = isTitleDivergentFromActive ? null : loadedMorceauId;
   const canMutateActive = Boolean(activePreset && canMutatePreset(activePreset, userProfile));
 
   const [title, setTitle] = useState('');
@@ -74,23 +73,38 @@ export function useQuickInterceptSave() {
     setSaveError(null);
     setIsSaving(false);
     setIsDiscarding(false);
-    if (canMutateActive && activePreset) {
-      setTitle(activePreset.name || '');
-      return;
-    }
-    if (activePreset && !canMutateActive) {
+    const currentToada = (useSequencerStore.getState().metadata?.toada || '').trim();
+    if (rawActivePreset && !canMutatePreset(rawActivePreset, userProfile) && !isTitleDivergentFromActive) {
       setTitle('');
       return;
     }
-    const draftTitle = (useSequencerStore.getState().metadata?.toada || '').trim();
-    const conflict = draftTitle
-      ? findMestrePresetNameConflict(cloudPresets, draftTitle, userProfile, effectiveMestreId, effectiveGroupId)
+    const { initialName } = resolveInitialSaveName({
+      metadataToada: currentToada,
+      activePreset: rawActivePreset,
+      loadedAnchor,
+      catalog: cloudPresets,
+    });
+    const conflict = !isMestre && initialName
+      ? findMestrePresetNameConflict(cloudPresets, initialName, userProfile, effectiveMestreId, effectiveGroupId)
       : null;
-    setTitle(conflict ? '' : draftTitle);
-  }, [pendingAction, canMutateActive, activePreset, cloudPresets, userProfile, effectiveMestreId, effectiveGroupId]);
+    setTitle(conflict ? '' : initialName);
+  }, [pendingAction, rawActivePreset, isTitleDivergentFromActive, loadedAnchor, cloudPresets, userProfile, isMestre, effectiveMestreId, effectiveGroupId]);
 
+  const matchedLockedPreset = useMemo(() => {
+    const normTitle = normalizePresetName(title);
+    if (activePreset && isPresetLockedOrSanctuarized(activePreset) && normTitle === normalizePresetName(activePreset.name)) {
+      return activePreset;
+    }
+    if (!normTitle) return null;
+    return cloudPresets.find((p) => isPresetLockedOrSanctuarized(p) && normalizePresetName(p.name) === normTitle) ?? null;
+  }, [activePreset, cloudPresets, title]);
+
+  const requiresFullSaveModal = Boolean(matchedLockedPreset);
   const isUpdateInPlace = Boolean(
-    canMutateActive && activePreset && normalizePresetName(title) === normalizePresetName(activePreset.name)
+    !requiresFullSaveModal &&
+    canMutateActive &&
+    activePreset &&
+    normalizePresetName(title) === normalizePresetName(activePreset.name)
   );
   const hasMestreNameConflict = Boolean(
     !isMestre &&
@@ -98,7 +112,18 @@ export function useQuickInterceptSave() {
     findMestrePresetNameConflict(cloudPresets, title, userProfile, effectiveMestreId, effectiveGroupId)
   );
 
+  const handleOpenFullSaveModal = () => {
+    cancelPending();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('open-save-modal'));
+    }
+  };
+
   const handleQuickSave = async () => {
+    if (requiresFullSaveModal) {
+      handleOpenFullSaveModal();
+      return;
+    }
     const presetName = title.trim();
     if (!presetName || hasMestreNameConflict || isSaving) return;
     if (!effectiveUid || !userProfile) {
@@ -115,7 +140,7 @@ export function useQuickInterceptSave() {
     try {
       const outcome = await executeQuickInterceptCloudSave({
         presetName, lang, userProfile, policy, isMestre,
-        effectiveMestreId, effectiveGroupId, activePreset, loadedMorceauId,
+        effectiveMestreId, effectiveGroupId, activePreset, loadedMorceauId: effectiveLoadedMorceauId,
         isUpdateInPlace, cloudPresets, audio, sequencer, queryClient,
       });
       if (!outcome.ok) {
@@ -148,6 +173,7 @@ export function useQuickInterceptSave() {
   return {
     lang, isOpen: Boolean(pendingAction), title, setTitle, isSaving, isDiscarding, saveError,
     activePreset, canMutateActive, isUpdateInPlace, hasMestreNameConflict,
-    handleQuickSave, handleDiscardAndContinue, handleCancel: cancelPending,
+    isTitleDivergentFromActive, matchedLockedPreset, requiresFullSaveModal,
+    handleQuickSave, handleOpenFullSaveModal, handleDiscardAndContinue, handleCancel: cancelPending,
   };
 }

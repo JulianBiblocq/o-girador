@@ -8,11 +8,19 @@ import {
   canMutatePreset,
   findMestrePresetNameConflict,
 } from '../../utils/presetPermissions';
+import {
+  type LoadedCloudPresetAnchor,
+  hasEditedToadaDivergedFromActivePreset,
+  hasPresetTitleDivergence,
+  isPresetLockedOrSanctuarized,
+} from '../../utils/presetTargetIntegrity';
 
 interface MatchedPresetFinderParams {
   cloudPresets: CloudPreset[];
   name: string;
   loadedMorceauId: string | null;
+  metadataToada?: string | null;
+  loadedAnchor?: LoadedCloudPresetAnchor | null;
   userProfile?: PresetPermissionProfile | null;
   effectiveMestreId?: string | null;
   effectiveGroupId?: string | null;
@@ -23,6 +31,8 @@ export function useMatchedPresetFinder({
   cloudPresets,
   name,
   loadedMorceauId,
+  metadataToada,
+  loadedAnchor,
   userProfile,
   effectiveMestreId,
   effectiveGroupId,
@@ -43,6 +53,18 @@ export function useMatchedPresetFinder({
     )
   );
 
+  const isDetachedFromActivePreset = useMemo(() => {
+    if (!activePreset) return false;
+    const trimmedName = name.trim();
+    if (trimmedName && hasPresetTitleDivergence(trimmedName, activePreset.name)) {
+      return true;
+    }
+    if (!trimmedName) {
+      return hasEditedToadaDivergedFromActivePreset(metadataToada, activePreset, loadedAnchor, cloudPresets);
+    }
+    return false;
+  }, [activePreset, name, metadataToada, loadedAnchor, cloudPresets]);
+
   const conflictingMestrePreset = useMemo(
     () => findMestrePresetNameConflict(cloudPresets, name, userProfile, effectiveMestreId, effectiveGroupId),
     [cloudPresets, name, userProfile, effectiveMestreId, effectiveGroupId]
@@ -53,7 +75,7 @@ export function useMatchedPresetFinder({
     const trimmedName = name.trim();
     if (!trimmedName && !loadedMorceauId) return null;
 
-    if (activePreset && canMutatePreset(activePreset, userProfile)) {
+    if (activePreset && !isDetachedFromActivePreset && canMutatePreset(activePreset, userProfile)) {
       return activePreset;
     }
 
@@ -61,29 +83,49 @@ export function useMatchedPresetFinder({
     const normTarget = normalizePresetName(trimmedName);
 
     if (isMestre) {
-      const sanctuarized = cloudPresets.find((p) => SANCTUARIZED_PRESET_IDS.has(p.id) && normalizePresetName(p.name) === normTarget);
+      const sanctuarized = cloudPresets.find(
+        (p) => isPresetLockedOrSanctuarized(p) && normalizePresetName(p.name) === normTarget
+      );
       if (sanctuarized) return sanctuarized;
-      const own = cloudPresets.find((p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase() && p.ownerId === userUid);
+      const own = cloudPresets.find(
+        (p) => normalizePresetName(p.name) === normTarget && p.ownerId === userUid
+      );
       if (own) return own;
       if (effectiveMestreId) {
-        const grp = cloudPresets.find((p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase() && (p.mestreId === effectiveMestreId || p.ownerId === effectiveMestreId));
+        const grp = cloudPresets.find(
+          (p) =>
+            normalizePresetName(p.name) === normTarget &&
+            (p.mestreId === effectiveMestreId || p.ownerId === effectiveMestreId)
+        );
         if (grp) return grp;
       }
-      return cloudPresets.find((p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase()) ?? null;
+      return cloudPresets.find((p) => normalizePresetName(p.name) === normTarget) ?? null;
     }
 
     return cloudPresets.find((p) => normalizePresetName(p.name) === normTarget && canMutatePreset(p, userProfile)) ?? null;
-  }, [cloudPresets, name, loadedMorceauId, activePreset, isForeignActivePreset, isMestre, userProfile, userUid, effectiveMestreId]);
+  }, [
+    cloudPresets,
+    name,
+    loadedMorceauId,
+    activePreset,
+    isDetachedFromActivePreset,
+    isForeignActivePreset,
+    isMestre,
+    userProfile,
+    userUid,
+    effectiveMestreId,
+  ]);
 
   const isExistingPreset = Boolean(matchedPreset && !isForeignActivePreset);
-  const isLocked = matchedPreset ? ((matchedPreset as any).isLocked === true || SANCTUARIZED_PRESET_IDS.has(matchedPreset.id)) : false;
+  const isLocked = isPresetLockedOrSanctuarized(matchedPreset);
   const canUpdate = Boolean(matchedPreset && !isForeignActivePreset && canMutatePreset(matchedPreset, userProfile));
-  const isSavedOnCloud = Boolean(activePreset && canMutatePreset(activePreset, userProfile));
+  const isSavedOnCloud = Boolean(activePreset && !isDetachedFromActivePreset && canMutatePreset(activePreset, userProfile));
   const hasMestreNameConflict = Boolean(conflictingMestrePreset);
 
   return {
     activePreset,
     isForeignActivePreset,
+    isDetachedFromActivePreset,
     conflictingMestrePreset,
     hasMestreNameConflict,
     matchedPreset,

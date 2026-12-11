@@ -5,13 +5,11 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { useSequencerStore } from '../../stores/useSequencerStore';
-import { useAudioStore } from '../../stores/useAudioStore';
 import { markEditorialBaselineClean } from '../../utils/editorialDirtySignature';
 import { savePresetToCloud } from '../../cloudLibrary';
 import { savePresetToLibrary } from '../../db';
-import { buildCurrentPresetData } from '../../contexts/audio/audioPresetDataBuilder';
-import { sanitizeMasterVolumeDb } from '../../utils/audioMath';
-import { setActiveCloudPresetId } from '../../utils/cloudPresetState';
+import { getLoadedCloudPresetAnchor, setActiveCloudPresetId } from '../../utils/cloudPresetState';
+import { isPresetLockedOrSanctuarized } from '../../utils/presetTargetIntegrity';
 import { evaluateCloudPresetSave, UserAccessPolicy } from '../../utils/userAccessPolicy';
 import { applyGateDecisionToModals } from '../../utils/cloudWriteGuard';
 import { syncPresetMasterToToadaCloud } from '../../services/cloud-presets/presetToadaMasterSync';
@@ -19,7 +17,8 @@ import { resolveOfficialPresetBpm } from '../../utils/resolveOfficialPresetBpm';
 import { notifyToast } from '../../utils/toastHelper';
 import { tUnsaved } from '../../i18n/unsavedChangesTranslations';
 import { resolveSavePresetTarget } from './resolveSavePresetTarget';
-import type { CatalogVisibility, CloudPreset, Preset } from '../../types';
+import { buildQuickInterceptPresetPayload } from './buildQuickInterceptPayload';
+import type { CatalogVisibility, CloudPreset } from '../../types';
 
 export interface QuickInterceptSaveParams {
   presetName: string;
@@ -52,9 +51,22 @@ export async function executeQuickInterceptCloudSave(
     isUpdateInPlace, cloudPresets, audio, sequencer, queryClient,
   } = params;
 
+  const loadedAnchor = getLoadedCloudPresetAnchor();
+  const storeMetadataToada = useSequencerStore.getState().metadata?.toada || '';
+  if (isUpdateInPlace && isPresetLockedOrSanctuarized(activePreset)) {
+    return {
+      ok: false,
+      errorMessage: `${tUnsaved(lang, 'lockedPresetNoticePrefix')}${activePreset?.name || presetName}${tUnsaved(lang, 'lockedPresetNoticeSuffix')}`,
+    };
+  }
+
   let targetError: string | null = null;
   const resolved = await resolveSavePresetTarget({
     presetName,
+    metadataToada: storeMetadataToada,
+    loadedAnchor,
+    saveSource: 'quick_intercept',
+    explicitUnlockConfirmed: false,
     userProfile,
     effectiveMestreId,
     effectiveGroupId,
@@ -70,6 +82,12 @@ export async function executeQuickInterceptCloudSave(
   }
 
   const { targetDocId, targetPreset } = resolved;
+  if (targetDocId && isPresetLockedOrSanctuarized(targetPreset || targetDocId)) {
+    return {
+      ok: false,
+      errorMessage: `${tUnsaved(lang, 'lockedPresetNoticePrefix')}${targetPreset?.name || presetName}${tUnsaved(lang, 'lockedPresetNoticeSuffix')}`,
+    };
+  }
   const requestedVisibility: CatalogVisibility = isUpdateInPlace && activePreset?.visibility
     ? activePreset.visibility
     : (policy.canPublishToGroup ? 'mestre_group' : 'private');
@@ -88,35 +106,17 @@ export async function executeQuickInterceptCloudSave(
     return { ok: false, errorMessage: tUnsaved(lang, 'saveGenericError') };
   }
 
-  const currentData = audio.getCurrentPresetData();
-  const freshData = buildCurrentPresetData(
-    sequencer,
-    currentData?.masterEQ || { low: 0, mid: 0, high: 0 },
-    currentData?.masterCompressor || { threshold: -24, ratio: 4 },
-    sanitizeMasterVolumeDb(currentData?.masterVol, true),
-    audio
-  );
-  const currentVocalPreset = useAudioStore.getState().vocalPreset || currentData?.vocalPreset || 'guide';
-  const existingAudioUrl = isUpdateInPlace && targetDocId ? ((targetPreset as any)?.audioUrl ?? undefined) : undefined;
-  const effectiveShowcase = isUpdateInPlace ? Boolean(activePreset?.isShowcase) : false;
-  const keepInGroup = isUpdateInPlace ? Boolean(activePreset?.isShowcase && activePreset?.groupId) : false;
-
-  const finalPresetData: Preset = {
-    ...freshData,
-    vocalPreset: currentVocalPreset,
-    vocalTransposeSteps: freshData.vocalTransposeSteps,
-    defaultDisplayMeasure: currentData?.defaultDisplayMeasure,
-    isDraft: finalDraft,
-    isShowcase: effectiveShowcase,
-    metadata: {
-      ...freshData.metadata,
-      toada: presetName,
-      morceauId: targetDocId,
-      vocalPreset: currentVocalPreset,
-      vocalTransposeSteps: freshData.vocalTransposeSteps,
-      transpositionSemitones: freshData.vocalTransposeSteps,
-    } as any,
-  };
+  const { finalPresetData, existingAudioUrl, effectiveShowcase, keepInGroup } =
+    buildQuickInterceptPresetPayload({
+      presetName,
+      targetDocId,
+      targetPreset,
+      activePreset,
+      isUpdateInPlace,
+      finalDraft,
+      audio,
+      sequencer,
+    });
 
   const targetGroupId = requestedVisibility === 'private' || (effectiveShowcase && !keepInGroup)
     ? undefined
@@ -134,6 +134,10 @@ export async function executeQuickInterceptCloudSave(
       isShowcase: policy.isSuperAdmin ? effectiveShowcase : undefined,
       keepInGroup,
       skipVocalUpload: !policy.canUploadVocalCloud,
+      saveSource: 'quick_intercept',
+      explicitUnlockConfirmed: false,
+      catalogSnapshot: cloudPresets,
+      loadedAnchor,
     }
   );
 
@@ -145,7 +149,7 @@ export async function executeQuickInterceptCloudSave(
     canPropagateMaster: Boolean(requestedVisibility !== 'private' && (policy.isSuperAdmin || isMestre || canWrite)),
   });
 
-  setActiveCloudPresetId(presetId);
+  setActiveCloudPresetId(presetId, { catalogName: presetName, baselineToada: presetName });
   const newMeta = {
     nacao: '', compositor: '', ritmo: '', rhythmSignals: [],
     ...finalPresetData.metadata,

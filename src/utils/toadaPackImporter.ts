@@ -11,9 +11,12 @@ import { convertToadaPattern, isStepActive } from './toadaPatternConverter';
 import { extractPackReferenceLyrics } from './vocalLexicalWordReconciler';
 import {
   ensureToadaBusAndVocalTracks,
+  hasWrittenMusicalContent,
   resolveToadaPackHeaderMeta,
   buildImportedToadaMetadata,
 } from './vocal/toadaImportHelpers';
+import { reconcileToadaImportCloudPointer } from './cloudPresetState';
+import { notifyToadaPackImportToast } from './vocal/toadaImportToastHelper';
 import {
   matchIncomingToadaPatternsToExisting,
   mergeReimportedTrackPatterns,
@@ -42,6 +45,8 @@ export async function importToadaPackIntoSequencer(
   if (!pack?.patterns || !Array.isArray(pack.patterns)) throw new Error('Fichier Toada invalide');
 
   const store = useSequencerStore.getState();
+  const hadExistingContent = hasWrittenMusicalContent(store.tracks);
+  const previousToadaTitle = store.metadata?.toada || '';
   const ensured = ensureToadaBusAndVocalTracks(store.tracks, { createMissing: true });
   const tracks = ensured.tracks;
   const puxTrack = ensured.puxTrack!;
@@ -158,7 +163,14 @@ export async function importToadaPackIntoSequencer(
     store.setGlobalBpm(packBpm);
     store.setBpm(packBpm);
   }
-  store.setMetadata(buildImportedToadaMetadata(store.metadata, pack, header));
+  const nextMeta = buildImportedToadaMetadata(store.metadata, pack, header);
+  store.setMetadata(nextMeta);
+  reconcileToadaImportCloudPointer({
+    previousToadaTitle,
+    incomingToadaTitle: nextMeta.toada,
+    hasExistingMusicalContent: hadExistingContent,
+    isNonDestructiveReimport,
+  });
   const packRefLyrics = extractPackReferenceLyrics(pack);
   if (packRefLyrics && !(store.letras || '').trim()) {
     store.setLetras(packRefLyrics);
@@ -170,28 +182,15 @@ export async function importToadaPackIntoSequencer(
 
   const deployed = options.deployStartMeasureIdx !== null && options.deployStartMeasureIdx !== undefined;
   const deployRes = deployed ? (store.deployToadaCycleAtMeasure(options.deployStartMeasureIdx!) as any) : null;
-  if (!options.suppressToast && typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
-    const lang = store.lang || 'fr';
-    const mNum = (options.deployStartMeasureIdx ?? 0) + 1;
-    let toastMsg = isNonDestructiveReimport
-      ? (lang === 'fr'
-        ? `Toada mise à jour en conservant les placements (${pack.patterns.length} phrases)`
-        : `Toada atualizada preservando os posicionamentos (${pack.patterns.length} frases)`)
-      : (lang === 'fr'
-        ? `Toada importée dans la banque Toada (${pack.patterns.length} phrases)`
-        : `Toada importada no banco Toada (${pack.patterns.length} frases)`);
-    if (deployed) {
-      if (deployRes?.stoppedAtTempoBoundary && deployRes.stoppedMeasureIdx !== null) {
-        toastMsg = lang === 'fr'
-          ? `Toada déroulée dès M${mNum} — arrêt avant M${deployRes.stoppedMeasureIdx + 1} (tempo incompatible > 30 %)`
-          : `Toada posicionada a partir de M${mNum} — parada antes de M${deployRes.stoppedMeasureIdx + 1} (andamento incompatível > 30 %)`;
-      } else {
-        toastMsg = lang === 'fr'
-          ? `Toada déroulée dès M${mNum} (${pack.patterns.length} phrases)`
-          : `Toada posicionada a partir de M${mNum} (${pack.patterns.length} frases)`;
-      }
-    }
-    window.dispatchEvent(new CustomEvent('app-toast', { detail: { type: 'success', message: toastMsg } }));
+  if (!options.suppressToast) {
+    notifyToadaPackImportToast({
+      lang: store.lang || 'fr',
+      patternsCount: pack.patterns.length,
+      isNonDestructiveReimport,
+      deployed,
+      deployStartMeasureIdx: options.deployStartMeasureIdx,
+      deployRes,
+    });
   }
 
   return { success: true, count: pack.patterns.length };

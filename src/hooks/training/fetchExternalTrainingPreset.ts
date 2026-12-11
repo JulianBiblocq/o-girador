@@ -2,6 +2,7 @@
 import { getTrainingById } from '../../services/cloudTrainings';
 import { TrainingProgram } from '../../types/trainings';
 import { getCloudPreset } from '../../cloudLibrary';
+import { presetDocMetaCache } from '../../services/cloud-presets/presetCache';
 
 interface FetchPresetParams {
   trainingId: string | null;
@@ -33,8 +34,14 @@ export async function fetchExternalTrainingPreset({
       presetData = await getCloudPreset(cleanPresetId);
     }
     if (presetData) {
-      audio.setActivePresetName(`cloud:${cleanPresetId}`);
-      await audio.applyPreset(presetData);
+      const applied = await audio.applyPreset(presetData, {
+        cloudPresetId: cleanPresetId,
+        cloudPresetName: presetDocMetaCache.get(cleanPresetId)?.name ?? null,
+        syncCloudPointer: true,
+      });
+      if (applied !== false) {
+        audio.setActivePresetName(`cloud:${cleanPresetId}`);
+      }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }

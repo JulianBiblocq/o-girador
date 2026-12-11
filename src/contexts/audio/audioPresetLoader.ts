@@ -1,8 +1,14 @@
 import { vouVadiarPreset, baqueDeImalePreset, ASSETS_BASE_URL, instrumentsConfig } from '../../data';
 import { getLocalLibrary } from '../../library';
 import { notifyToast } from '../../utils/toastHelper';
-import { setActiveCloudPresetId, resetActiveCloudPresetId } from '../../utils/cloudPresetState';
+import { presetDocMetaCache } from '../../services/cloud-presets/presetCache';
 import { getDefaultSignatureTuning } from '../../utils/audio/lutherieFactoryPresets';
+
+export interface FetchedFallbackPresetResult {
+  preset: any;
+  cloudPresetId: string | null;
+  cloudPresetName?: string | null;
+}
 
 function stampSignatureTuningOnStaticFallback(rawPreset: any): any {
   if (!rawPreset || typeof rawPreset !== 'object') return rawPreset;
@@ -23,23 +29,32 @@ function stampSignatureTuningOnStaticFallback(rawPreset: any): any {
   return cloned;
 }
 
-export async function fetchFallbackPresetData(name: string, lang: string, t: (key: string) => string): Promise<any | null> {
+export async function fetchFallbackPresetData(
+  name: string,
+  lang: string,
+  t: (key: string) => string
+): Promise<FetchedFallbackPresetResult | null> {
   if (name.startsWith('cloud:')) {
     const id = name.replace('cloud:', '');
     const { getCloudPreset } = await import('../../cloudLibrary');
     const p = await getCloudPreset(id);
     if (!p || !Array.isArray(p.tracks) || p.tracks.length === 0) {
       console.warn('[loadFallbackPreset] Invalid cloud preset or empty tracks, falling back to default preset:', id);
-      resetActiveCloudPresetId();
-      return stampSignatureTuningOnStaticFallback(vouVadiarPreset);
+      return {
+        preset: stampSignatureTuningOnStaticFallback(vouVadiarPreset),
+        cloudPresetId: null,
+        cloudPresetName: null,
+      };
     }
-    p.metadata = { ...(p.metadata || ({} as any)), morceauId: id };
-    setActiveCloudPresetId(id);
-    return p;
+    const cachedMeta = presetDocMetaCache.get(id);
+    return {
+      preset: { ...p, metadata: { ...(p.metadata || ({} as any)), morceauId: id } },
+      cloudPresetId: id,
+      cloudPresetName: cachedMeta?.name ?? null,
+    };
   }
 
   if (name.startsWith('local:')) {
-    resetActiveCloudPresetId();
     const id = name.replace('local:', '');
     const localLib = await getLocalLibrary();
     const p = localLib[id];
@@ -47,7 +62,7 @@ export async function fetchFallbackPresetData(name: string, lang: string, t: (ke
       notifyToast(t('invalidFile') || (lang === 'fr' ? 'Fichier invalide' : 'Arquivo inválido'), 'error');
       return null;
     }
-    return p;
+    return { preset: p, cloudPresetId: null, cloudPresetName: null };
   }
 
   if (name.endsWith('.json')) {
@@ -55,12 +70,24 @@ export async function fetchFallbackPresetData(name: string, lang: string, t: (ke
       const response = await fetch(`${ASSETS_BASE_URL}presets/${encodeURI(name)}`);
       const ct = response.headers?.get?.('content-type') || '';
       if (!response.ok || ct.toLowerCase().includes('text/html')) throw new Error('Network response was not valid JSON');
-      return stampSignatureTuningOnStaticFallback(await response.json());
+      return {
+        preset: stampSignatureTuningOnStaticFallback(await response.json()),
+        cloudPresetId: null,
+        cloudPresetName: null,
+      };
     } catch (error) {
       console.warn('[audioPresetLoader] Fallback to embedded static preset after fetch failure:', name, error);
-      return stampSignatureTuningOnStaticFallback(name.toLowerCase().includes('imale') ? baqueDeImalePreset : vouVadiarPreset);
+      return {
+        preset: stampSignatureTuningOnStaticFallback(name.toLowerCase().includes('imale') ? baqueDeImalePreset : vouVadiarPreset),
+        cloudPresetId: null,
+        cloudPresetName: null,
+      };
     }
   }
 
-  return stampSignatureTuningOnStaticFallback(name === 'baque-de-imale' ? baqueDeImalePreset : vouVadiarPreset);
+  return {
+    preset: stampSignatureTuningOnStaticFallback(name === 'baque-de-imale' ? baqueDeImalePreset : vouVadiarPreset),
+    cloudPresetId: null,
+    cloudPresetName: null,
+  };
 }

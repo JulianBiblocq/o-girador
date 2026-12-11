@@ -9,7 +9,6 @@ import { useAudio } from '../../contexts/AudioContext';
 import { useUnsavedChangesStore } from '../../stores/useUnsavedChangesStore';
 import { usePaperVigilanceStore } from '../../stores/usePaperVigilanceStore';
 import { requestProtectedAction } from '../../hooks/useUnsavedChangesTracker';
-import { resetActiveCloudPresetId, setActiveCloudPresetId } from '../../utils/cloudPresetState';
 import { clearLastUnsavedBackup, getLastUnsavedBackup } from '../../utils/unsavedBackupIdb';
 import { tUnsaved } from '../../i18n/unsavedChangesTranslations';
 
@@ -54,13 +53,12 @@ export const UnsavedBackupRestoreRow: React.FC<UnsavedBackupRestoreRowProps> = (
       }
 
       requestProtectedAction(canEdit, async () => {
-        await audio.applyPreset(record.data);
-
-        if (record.activeCloudPresetId) {
-          setActiveCloudPresetId(record.activeCloudPresetId);
-        } else {
-          resetActiveCloudPresetId();
-        }
+        const applied = await audio.applyPreset(record.data, {
+          cloudPresetId: record.activeCloudPresetId || null,
+          syncCloudPointer: true,
+          fromAutosave: true,
+        });
+        if (applied === false) return;
 
         if (Array.isArray(record.vigilancePoints)) {
           const restoredPoints = record.vigilancePoints.map((pt) => ({ ...pt }));

@@ -4,6 +4,7 @@ import { usePaperVigilanceStore } from '../usePaperVigilanceStore';
 import { useAudioStore } from '../useAudioStore';
 import { useTransportStore } from '../useTransportStore';
 import { markEditorialBaselineCleanFromSnapshot } from '../../utils/editorialDirtySnapshot';
+import { clearBrowserCloudPresetPointer } from '../../utils/cloudPresetAnchorStore';
 import { TrackPatternEditSlice } from './trackPatternEditSliceTypes';
 import { notifyToast } from '../../utils/toastHelper';
 import { handleTimelinePatternAssignState } from '../helpers/timelinePatternAssignHelper';
@@ -69,6 +70,7 @@ export const createTrackPatternEditSlice: StateCreator<SequencerStore, [], [], T
     applyWorkspaceTemplateAudioSettings(template, audio);
     usePaperVigilanceStore.getState().setActiveSequencerScoreId(null);
     set(state => createTracksFromTemplateState(state, template));
+    clearBrowserCloudPresetPointer();
     markEditorialBaselineCleanFromSnapshot(get(), useAudioStore.getState(), useTransportStore.getState());
   },
 

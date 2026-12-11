@@ -50,29 +50,16 @@ export const PresetAccordionSelector: React.FC<PresetAccordionSelectorProps> = (
 
   const handleItemClick = (val: string, cloudId?: string) => {
     requestProtectedAction(canEditEditor, () => {
-      if (typeof window !== 'undefined') {
-        try {
-          const url = new URL(window.location.href);
-          if (cloudId) url.searchParams.set('loadPreset', cloudId);
-          else url.searchParams.delete('loadPreset');
-          window.history.replaceState(null, '', url.toString());
-        } catch (_) {}
-      }
       onSelectPreset(val, cloudId);
     });
   };
 
   const handleDraftSelect = (presetData: any, name: string) => {
     requestProtectedAction(canEditEditor, async () => {
-      if (typeof window !== 'undefined') {
-        try {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('loadPreset');
-          window.history.replaceState(null, '', url.toString());
-        } catch (_) {}
-      }
       onSelectPreset(`draft:${name}`);
-      if (audio?.applyPreset) await audio.applyPreset(presetData);
+      if (audio?.applyPreset) {
+        await audio.applyPreset(presetData, { cloudPresetId: null, syncCloudPointer: true });
+      }
     });
   };
 

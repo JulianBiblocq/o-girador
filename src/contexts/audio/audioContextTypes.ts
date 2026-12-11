@@ -2,6 +2,8 @@ import React from 'react';
 import { useAudioSync } from '../../hooks/useAudioSync';
 import { Preset, TimeSignature } from '../../types';
 
+import type { ApplyPresetOptions } from './audioPresetApplier';
+
 export type AudioContextType = ReturnType<typeof useAudioSync> & {
   masterVol: number;
   setMasterVol: React.Dispatch<React.SetStateAction<number>>;
@@ -17,8 +19,8 @@ export type AudioContextType = ReturnType<typeof useAudioSync> & {
   setActiveKeyboardInstrumentId: React.Dispatch<React.SetStateAction<string | null>>;
 
   // Presets
-  applyPreset: (p: any) => Promise<void>;
-  loadFallbackPreset: (name: string) => Promise<void>;
+  applyPreset: (p: any, options?: ApplyPresetOptions) => Promise<boolean>;
+  loadFallbackPreset: (name: string) => Promise<boolean>;
   handlePresetSelect: (value: string) => Promise<void>;
   handleSaveState: () => Promise<void>;
   handleLoadState: (file: File) => void;

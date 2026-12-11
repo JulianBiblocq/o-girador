@@ -7,8 +7,9 @@ import {
   isMestreOrAdminProfile,
   canMutatePreset,
 } from '../../utils/presetPermissions';
+import { isPresetLockedOrSanctuarized } from '../../utils/presetTargetIntegrity';
 
-export { SANCTUARIZED_PRESET_IDS };
+export { SANCTUARIZED_PRESET_IDS, isPresetLockedOrSanctuarized };
 
 export function isTestPresetName(name?: string, metadata?: any): boolean {
   const combined = `${name || ''} ${metadata?.toada || ''}`.toLowerCase();
