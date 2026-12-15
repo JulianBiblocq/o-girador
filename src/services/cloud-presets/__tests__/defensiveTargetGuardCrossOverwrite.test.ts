@@ -4,8 +4,9 @@
  */
 // @ts-ignore — vitest est exécuté via npx vitest hors devDependencies locales
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OFFICIAL_MESTRE_UID } from '../../../utils/presetPermissions';
 import { presetDocMetaCache } from '../presetCache';
+
+const OFFICIAL_MESTRE_UID = 'uid-mestre-guard-test';
 import {
   getActiveCloudPresetId,
   resetActiveCloudPresetId,

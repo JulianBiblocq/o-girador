@@ -14,7 +14,11 @@ vi.mock('tone', () => ({
   getContext: () => ({ rawContext: null }),
   context: null,
 }));
-vi.mock('../../../firebase/config', () => ({ storage: {}, db: {} }));
+vi.mock('../../../firebase/config', () => ({
+  auth: { currentUser: { uid: 'uid-bounce-test' } },
+  storage: {},
+  db: {},
+}));
 vi.mock('firebase/storage', () => ({
   ref: vi.fn(() => ({})),
   uploadBytesResumable: (...args: any[]) => mockUploadBytesResumable(...args),
@@ -44,7 +48,7 @@ import {
 
 function makeFakeTiming() {
   return {
-    safeTenantId: 'samambaia',
+    safeTenantId: 'batucada-sol',
     numLoops: 1,
     loopStart: null,
     loopEnd: null,

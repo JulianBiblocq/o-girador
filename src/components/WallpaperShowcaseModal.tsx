@@ -41,13 +41,13 @@ export const WallpaperShowcaseModal: React.FC<WallpaperShowcaseModalProps> = ({
         <div className="p-4 border-b-2 border-[var(--cordel-border)] flex items-center justify-between">
           <div>
             <h2 className="font-cactus text-xl font-bold tracking-wide">
-              {isPt ? "Papel de Parede Trompe-l'Œil Maracatu" : "Papier Peint Trompe-l'Œil Maracatu"}
+              {isPt ? "Papel de Parede Trompe-l'Œil" : "Papier Peint Trompe-l'Œil"}
             </h2>
             <p className="text-xs opacity-75 font-sans mt-0.5">
               {isPt ? 'Textura sutil à distância, instrumentos revelados no olhar aproximado.' : 'Trame discrète à distance normale, instruments révélés au regard attentif.'}
             </p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center border-2 border-[var(--cordel-border)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] transition-colors cursor-pointer">
+          <button type="button" onClick={onClose} aria-label={isPt ? 'Fechar' : 'Fermer'} className="w-8 h-8 flex items-center justify-center border-2 border-[var(--cordel-border)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] transition-colors cursor-pointer">
             <X size={18} />
           </button>
         </div>
@@ -62,7 +62,7 @@ export const WallpaperShowcaseModal: React.FC<WallpaperShowcaseModalProps> = ({
               <span>{isZoomed ? (isPt ? 'Zoom ×1 (Normal)' : 'Zoom ×1 (Distance)') : (isPt ? 'Loupe ×2.5 (Detalhe)' : 'Loupe ×2.5 (Détails)')}</span>
             </button>
             <span className="text-[11px] opacity-60 font-mono hidden sm:inline">
-              {isZoomed ? '14px 35px' : 'Trame 14px-20px'}
+              {isZoomed ? '14px 35px' : (isPt ? 'Trama 14px-20px' : 'Trame 14px-20px')}
             </span>
           </div>
 
@@ -85,6 +85,7 @@ export const WallpaperShowcaseModal: React.FC<WallpaperShowcaseModalProps> = ({
               badge={item.badge}
               isSelected={selected === item.id}
               isZoomed={isZoomed}
+              lang={lang}
               onSelect={() => setSelected(item.id)}
             />
           ))}

@@ -1,5 +1,6 @@
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../../firebase/config';
+import { buildStorageUploadMetadata } from '../storageUploadMetadata';
 import { getVocalRecording } from '../../db';
 import { Preset } from '../../types';
 import { useAudioStore } from '../../stores/useAudioStore';
@@ -38,7 +39,8 @@ export async function collectPendingVocalUploads(preset: Preset): Promise<Pendin
 export async function uploadPendingVocalRecordings(
   preset: Preset,
   onProgress?: (pct: number, labelFr: string, labelPt: string) => void,
-  pctRange: { start: number; end: number } = { start: 78, end: 96 }
+  pctRange: { start: number; end: number } = { start: 78, end: 96 },
+  groupId?: string | null
 ): Promise<Map<string | number, string>> {
   const updatedMap = new Map<string | number, string>();
   let pending: PendingVocalUploadItem[] = [];
@@ -59,7 +61,10 @@ export async function uploadPendingVocalRecordings(
     try {
       const timestamp = Date.now();
       const storageRef = ref(storage, `vocalRecordings/${item.pattern.id}_${timestamp}.wav`);
-      const uploadTask = uploadBytesResumable(storageRef, item.blob, { contentType: 'audio/wav' });
+      const uploadMetadata = buildStorageUploadMetadata('audio/wav', {
+        groupId: groupId ?? (preset as { groupId?: string })?.groupId,
+      });
+      const uploadTask = uploadBytesResumable(storageRef, item.blob, uploadMetadata);
       uploadTask.on('state_changed', (snap) => {
         const curTotal = Math.max(1, snap.totalBytes || itemSize);
         const curDone = Math.min(curTotal, snap.bytesTransferred || 0);

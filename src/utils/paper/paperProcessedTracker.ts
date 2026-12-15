@@ -3,6 +3,7 @@
  */
 import { auth, db } from '../../firebase/config';
 import { doc, setDoc } from 'firebase/firestore';
+import { resolveActiveUploadGroupId } from '../../services/storageUploadMetadata';
 
 const STORAGE_KEY = 'girador_processed_paper_imports';
 const EVENT_NAME = 'girador-processed-imports-changed';
@@ -63,15 +64,32 @@ export function togglePaperImportProcessed(id: string | undefined | null): boole
   return next;
 }
 
+export function buildPaperProcessedSyncPayload(
+  uid: string,
+  isProcessed: boolean,
+  explicitGroupId?: string | null
+): Record<string, unknown> {
+  const resolvedGroupId = resolveActiveUploadGroupId(explicitGroupId);
+  return {
+    isProcessed,
+    ownerId: uid,
+    authorUid: uid,
+    uid,
+    ...(resolvedGroupId ? { groupId: resolvedGroupId } : {}),
+    updatedAt: Date.now(),
+  };
+}
+
 async function syncCloudDraftProcessedStatus(draftId: string, isProcessed: boolean): Promise<void> {
-  const uid = auth.currentUser?.uid;
+  const uid = auth?.currentUser?.uid;
   if (!uid || !draftId) return;
+  const payload = buildPaperProcessedSyncPayload(uid, isProcessed);
 
   try {
-    await setDoc(doc(db, 'paperScanDrafts', draftId), { isProcessed, updatedAt: Date.now() }, { merge: true });
+    await setDoc(doc(db, 'paperScanDrafts', draftId), payload, { merge: true });
   } catch (_) {
     try {
-      await setDoc(doc(db, 'sections', draftId), { isProcessed, updatedAt: Date.now() }, { merge: true });
+      await setDoc(doc(db, 'sections', draftId), payload, { merge: true });
     } catch (_) {}
   }
 }

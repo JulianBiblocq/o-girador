@@ -3,6 +3,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { doc, updateDoc } from 'firebase/firestore';
 import { storage, db } from '../../firebase/config';
 import { telemetryService } from '../../services/telemetryService';
+import { buildStorageUploadMetadata } from '../../services/storageUploadMetadata';
 import { SavedPattern, TimeSignature } from '../../types';
 import { instrumentAudioConfigs } from '../../data/audioConfig';
 import { encoderWav } from '../../utils/encodeurWav';
@@ -14,7 +15,8 @@ export async function renderAndUploadPatternBounce(
   patternId: string,
   patternData: SavedPattern,
   bpm: number,
-  timeSig: TimeSignature
+  timeSig: TimeSignature,
+  groupId?: string | null
 ): Promise<string | null> {
   const beats = parseInt(timeSig.split('/')[0], 10);
   const beatUnit = parseInt(timeSig.split('/')[1], 10);
@@ -111,7 +113,10 @@ export async function renderAndUploadPatternBounce(
   let audioUrl: string | null = null;
   try {
     const storageRef = ref(storage, `bounces/${patternId}.webm`);
-    await uploadBytes(storageRef, webmBlob, { contentType: 'audio/webm' });
+    const uploadMetadata = buildStorageUploadMetadata('audio/webm', {
+      groupId: groupId ?? (patternData as { groupId?: string })?.groupId,
+    });
+    await uploadBytes(storageRef, webmBlob, uploadMetadata);
     audioUrl = await getDownloadURL(storageRef);
   } catch (uploadErr: any) {
     telemetryService.logError(uploadErr, 'useCloudAudioBounce_Pattern_StorageUpload');

@@ -1,10 +1,8 @@
 /**
  * Droits centralisés du Catalogue Cloud : séparation stricte Mestre/Admin vs co-auteur (< 125 lignes).
+ * Zéro UID ni groupe codé en dur : droits dérivés exclusivement du profil Firestore (/users/{uid}).
  */
-import { isLegacySamambaiaGroup } from './tenantGroupHelpers';
-
-export const OFFICIAL_MESTRE_UID = 'iA0SweEHyOPzAPGIDVZdeKAV2mk1';
-const LEGACY_MESTRE_ALT_UID = 'pFAmvjJWGtaWV0a6i9JcReuiyTJ2';
+import { areGroupIdsEquivalent, normalizeGroupId } from './tenantGroupHelpers';
 
 export const SANCTUARIZED_PRESET_IDS = new Set<string>([
   '29dIDjgc2vPuDnwjiy9V', // Opanijé
@@ -21,6 +19,7 @@ export interface PresetPermissionProfile {
   uid?: string | null;
   role?: string | null;
   dbRole?: string | null;
+  isSystemAdmin?: boolean;
   canWriteSequenciador?: boolean;
   mestreId?: string | null;
   groupId?: string | null;
@@ -45,6 +44,8 @@ const normalizeKey = (name?: string): string =>
     .replace(/[^a-z0-9]/g, '')
     .trim();
 
+const PRIVILEGED_ROLES = new Set(['mestre', 'mestri', 'admin', 'super-admin', 'superadmin']);
+
 export function isMestreOrAdminProfile(
   userProfile?: PresetPermissionProfile | null,
   _isAdminFlag?: boolean
@@ -53,13 +54,9 @@ export function isMestreOrAdminProfile(
   const role = String(userProfile.role || '').trim().toLowerCase();
   const dbRole = String(userProfile.dbRole || '').trim().toLowerCase();
   return (
-    role === 'mestre' ||
-    role === 'mestri' ||
-    role === 'admin' ||
-    dbRole === 'mestre' ||
-    dbRole === 'mestri' ||
-    dbRole === 'admin' ||
-    userProfile.uid === OFFICIAL_MESTRE_UID
+    userProfile.isSystemAdmin === true ||
+    PRIVILEGED_ROLES.has(role) ||
+    PRIVILEGED_ROLES.has(dbRole)
   );
 }
 
@@ -99,30 +96,27 @@ export function findMestrePresetNameConflict<T extends PresetPermissionTarget>(
   if (!normCandidate) return null;
 
   const userUid = userProfile?.uid || null;
-  const effGrp = String(effectiveGroupId || userProfile?.groupId || '').trim().toLowerCase();
+  const effGrp = normalizeGroupId(effectiveGroupId || userProfile?.groupId);
   const effMestre = effectiveMestreId || userProfile?.mestreId || null;
-  const isSamambaiaGrp = isLegacySamambaiaGroup(effGrp) || effMestre === OFFICIAL_MESTRE_UID;
 
   return (
     cloudPresets.find((p) => {
       if (normalizeKey(p.name) !== normCandidate) return false;
       if (userUid && p.ownerId === userUid && !SANCTUARIZED_PRESET_IDS.has(p.id)) return false;
 
-      const pGrp = String(p.groupId || (p as any).groupName || '').trim().toLowerCase();
+      const pGrp = normalizeGroupId(p.groupId || (p as { groupName?: string }).groupName);
       const sameGroup = Boolean(
-        (effGrp && pGrp && pGrp === effGrp) ||
-        (isSamambaiaGrp && (
-          isLegacySamambaiaGroup(pGrp) || SANCTUARIZED_PRESET_IDS.has(p.id) ||
-          p.mestreId === OFFICIAL_MESTRE_UID || p.ownerId === OFFICIAL_MESTRE_UID || p.ownerId === LEGACY_MESTRE_ALT_UID
-        )) ||
-        (!pGrp && effMestre && (p.mestreId === effMestre || p.ownerId === effMestre))
+        areGroupIdsEquivalent(effGrp, pGrp) ||
+          (!pGrp && effMestre && (p.mestreId === effMestre || p.ownerId === effMestre))
       );
       if (!sameGroup) return false;
 
       return Boolean(
-        SANCTUARIZED_PRESET_IDS.has(p.id) || p.isLocked === true || (effMestre && p.ownerId === effMestre) ||
-        (p.ownerId && p.mestreId && p.ownerId === p.mestreId) || p.ownerId === OFFICIAL_MESTRE_UID ||
-        p.ownerId === LEGACY_MESTRE_ALT_UID || !p.ownerId
+        SANCTUARIZED_PRESET_IDS.has(p.id) ||
+          p.isLocked === true ||
+          (effMestre && p.ownerId === effMestre) ||
+          (p.ownerId && p.mestreId && p.ownerId === p.mestreId) ||
+          !p.ownerId
       );
     }) ?? null
   );

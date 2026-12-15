@@ -30,10 +30,7 @@ export async function findExistingPresetId(
       if (dData.isLocked === true) return false;
       const dNorm = normalizePresetName(dData.name || '');
       const dGrp = (dData.groupId || '').trim().toLowerCase();
-      const isGrpMatch =
-        (!effGrp && !dGrp) ||
-        (effGrp === 'samambaia' && (!dGrp || dGrp === 'samambaia')) ||
-        dGrp === effGrp;
+      const isGrpMatch = (!effGrp && !dGrp) || dGrp === effGrp;
       return dNorm === normTarget && isGrpMatch;
     });
 

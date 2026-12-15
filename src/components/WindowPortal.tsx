@@ -9,6 +9,7 @@ import { detachedWindowManager } from '../utils/detachedWindowManager';
 import { attachSatelliteWindowWatcher } from '../utils/satelliteWindowWatcher';
 import { syncPopupStylesAndTheme } from '../utils/syncPopupStylesAndTheme';
 import { WindowContext } from '../contexts/WindowContext';
+import { useSequencerStore } from '../stores/useSequencerStore';
 
 export interface WindowPortalProps {
   title: string;
@@ -33,6 +34,7 @@ export const WindowPortal: React.FC<WindowPortalProps> = ({
   children,
 }) => {
   const [mountState, setMountState] = useState<SatelliteMountState | null>(null);
+  const lang = useSequencerStore((s) => s.lang);
   const callbacksRef = useRef({ onBoundsCaptured, onBlocked, onClosedByOS });
   callbacksRef.current = { onBoundsCaptured, onBlocked, onClosedByOS };
 
@@ -75,8 +77,9 @@ export const WindowPortal: React.FC<WindowPortalProps> = ({
   useEffect(() => {
     if (mountState && !mountState.popupWin.closed) {
       mountState.popupWin.document.title = title;
+      mountState.popupWin.document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'fr';
     }
-  }, [title, mountState]);
+  }, [title, lang, mountState]);
 
   if (!mountState || mountState.popupWin.closed) return null;
 

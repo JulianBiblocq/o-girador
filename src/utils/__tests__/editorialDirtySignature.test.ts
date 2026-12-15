@@ -5,7 +5,6 @@ import {
   computeEditorialDirtySignatureFromSnapshot,
   type EditorialDirtySnapshot,
 } from '../editorialDirtySignature';
-import { OFFICIAL_MESTRE_UID } from '../presetPermissions';
 
 function buildBaseSnapshot(): EditorialDirtySnapshot {
   return {
@@ -130,7 +129,7 @@ describe('editorialDirtySignature — détection pure sans faux positifs', () =>
   });
 
   it('restreint canUserEditSequenciador aux Mestre, Admin et membres canWriteSequenciador', () => {
-    expect(canUserEditSequenciador({ uid: OFFICIAL_MESTRE_UID, role: 'mestre' })).toBe(true);
+    expect(canUserEditSequenciador({ uid: 'mestre-1', role: 'mestre' })).toBe(true);
     expect(canUserEditSequenciador({ uid: 'adm1', role: 'admin' })).toBe(true);
     expect(canUserEditSequenciador({ uid: 'co1', role: 'membre', canWriteSequenciador: true })).toBe(true);
 

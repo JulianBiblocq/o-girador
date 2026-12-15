@@ -14,6 +14,7 @@ interface RodaSectionRibbonProps {
 const EMPTY_SECTIONS: SongSection[] = [];
 
 export const RodaSectionRibbon: React.FC<RodaSectionRibbonProps> = ({ compact = false, isActive = true }) => {
+  const lang = useSequencerStore((s) => s.lang);
   const songSections = useSequencerStore((s) => s.songSections ?? EMPTY_SECTIONS);
   const isPlaying = useSequencerStore((s) => s.isPlaying);
   const loopStartMeasure = useSequencerStore((s) => s.loopStartMeasure), loopEndMeasure = useSequencerStore((s) => s.loopEndMeasure);
@@ -114,7 +115,7 @@ export const RodaSectionRibbon: React.FC<RodaSectionRibbonProps> = ({ compact = 
               type="button"
               ref={(el) => { pillRefs.current[idx] = el; }}
               onClick={(e) => handleSectionClick(s, idx, e)}
-              title={`Section "${s.name}" (${s.startMeasure + 1}-${s.endMeasure + 1})`}
+              title={`${lang === 'pt' ? 'Seção' : 'Section'} "${s.name}" (${s.startMeasure + 1}-${s.endMeasure + 1})`}
               className={`${btnHeight} rounded-none flex items-center gap-1.5 shrink-0 cursor-pointer box-border font-cactus transition-opacity ${stateCls}`}
               style={{ backgroundColor: bgColor, color: textColor }}
             >

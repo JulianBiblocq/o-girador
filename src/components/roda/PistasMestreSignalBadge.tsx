@@ -14,6 +14,7 @@ interface Props {
 
 export const PistasMestreSignalBadge: React.FC<Props> = ({ isPistasOpen, isActive = true }) => {
   const currentMeasure = useLiveMeasure(isActive && isPistasOpen);
+  const lang = useSequencerStore((s) => s.lang);
   const measureSignals = useSequencerStore(s => s.measureSignals);
   const mestreSignals = useSequencerStore(s => s.mestreSignals);
   const songMarkers = useSequencerStore(s => s.songMarkers);
@@ -68,6 +69,7 @@ export const PistasMestreSignalBadge: React.FC<Props> = ({ isPistasOpen, isActiv
         hasContent ? 'opacity-100' : 'opacity-0 pointer-events-none'
       }`}
       title={activeSig?.name || activeMarker?.name || ''}
+      aria-label={activeSig?.name || activeMarker?.name || (lang === 'pt' ? 'Sinal do Mestre' : 'Signal du Mestre')}
     >
       {initialSrc ? (
         <div className="w-6 h-6 shrink-0 rounded-none overflow-hidden bg-black/10 border border-[var(--cordel-paper-ink)]/40 flex items-center justify-center">

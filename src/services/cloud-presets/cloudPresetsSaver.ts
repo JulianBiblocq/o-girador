@@ -10,8 +10,8 @@ import { uploadPendingVocalRecordings } from './vocalRecordingsUploader';
 import { findExistingPresetId } from './existingPresetMatcher';
 import { setActiveCloudPresetId } from '../../utils/cloudPresetState';
 import { markAutosaveBaselineClean } from '../../hooks/app-audio/autosavePayloadBuilder';
-import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../../utils/presetPermissions';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { isMestreOrAdminProfile } from '../../utils/presetPermissions';
+import { normalizeGroupId } from '../../utils/tenantGroupHelpers';
 import { buildPresetTopLevelFields, preparePresetForCloudSave } from './presetTopLevelFieldsBuilder';
 import type {
   CatalogPresetRef,
@@ -66,7 +66,12 @@ export async function savePresetToCloud(
   markAutosaveBaselineClean();
   const updatedMap = options?.skipVocalUpload
     ? new Map()
-    : await uploadPendingVocalRecordings(presetToSave, options?.onUploadProgress, options?.vocalPctRange);
+    : await uploadPendingVocalRecordings(
+        presetToSave,
+        options?.onUploadProgress,
+        options?.vocalPctRange,
+        groupId
+      );
 
   if (updatedMap.size > 0) {
     try {
@@ -85,18 +90,15 @@ export async function savePresetToCloud(
 
   const dataString = LZString.compressToBase64(JSON.stringify(presetToSave));
   const isShowcase = options?.isShowcase === true;
-  const rawGroup = groupId ? groupId.trim() : '';
+  const normalizedGroup = normalizeGroupId(groupId);
   const isPrivatePersonal = visibility === 'private' && !isShowcase;
   const detachGroupForShowcase = isShowcase && !options?.keepInGroup;
 
   let effectiveGroupId = '';
   let effectiveMestreId: string | null = null;
   if (!isPrivatePersonal && !detachGroupForShowcase) {
-    if (isLegacySamambaiaGroup(rawGroup)) {
-      effectiveGroupId = 'samambaia';
-      effectiveMestreId = mestreId || OFFICIAL_MESTRE_UID;
-    } else if (rawGroup) {
-      effectiveGroupId = rawGroup.toLowerCase();
+    if (normalizedGroup) {
+      effectiveGroupId = normalizedGroup;
       effectiveMestreId = mestreId || null;
     } else if (mestreId) {
       effectiveMestreId = mestreId;

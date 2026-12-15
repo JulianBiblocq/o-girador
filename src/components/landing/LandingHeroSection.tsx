@@ -36,14 +36,14 @@ export const LandingHeroSection: React.FC<LandingHeroSectionProps> = ({
 
       <h1 className="font-cactus font-bold text-lg sm:text-xl md:text-2xl text-[var(--cordel-text)] max-w-3xl mx-auto mt-5 sm:mt-6 leading-snug">
         {isFr
-          ? "L'atelier circulaire du Maracatu de Baque Virado — Rythme, Chant & Partition"
-          : 'A oficina circular do Maracatu de Baque Virado — Ritmo, Canto e Partitura'}
+          ? "Séquenceur circulaire & studio d'entraînement des percussions brésiliennes"
+          : 'Sequenciador circular e estúdio de treino para percussões brasileiras'}
       </h1>
 
       <p className="font-serif text-xs sm:text-sm md:text-base text-[var(--cordel-text-muted)] max-w-3xl mx-auto mt-3 px-2 leading-relaxed">
         {isFr
-          ? "Le Maracatu vit dans la rue, par le chant, l'écoute et la transmission directe des mestres. Pensé comme un carnet de mémoire — sans jamais remplacer les répétitions — Sequenciador réunit sur un même établi la tourne à 360° du batuque, l'écriture multipiste, les toadas et le cahier papier."
-          : 'O Maracatu vive na rua, no canto, na escuta e na transmissão direta dos mestres. Pensado como um caderno de memória — sem jamais substituir os ensaios — o Sequenciador reúne na mesma bancada o giro em 360° do batuque, a escrita multipista, as toadas e o caderno de papel.'}
+          ? "Pensé pour les collectifs rythmiques — Maracatu, Batucada, Samba, Samba-Reggae, Capoeira… — comme un carnet de mémoire vivant qui accompagne la transmission des mestres sans jamais remplacer les répétitions : Sequenciador réunit sur un même établi la tourne à 360°, l'écriture multipiste, les chants et le cahier papier."
+          : 'Pensado para coletivos rítmicos — Maracatu, Batucada, Samba, Samba-Reggae, Capoeira… — como um caderno de memória vivo que acompanha a transmissão dos mestres sem jamais substituir os ensaios: o Sequenciador reúne na mesma bancada o giro em 360°, a escrita multipista, os cantos e o caderno de papel.'}
       </p>
 
       <div className="mt-5 sm:mt-6 flex flex-col items-center w-full max-w-2xl">
@@ -60,7 +60,7 @@ export const LandingHeroSection: React.FC<LandingHeroSectionProps> = ({
         <p className="font-serif italic text-[11px] sm:text-xs text-[var(--cordel-text-muted)] mt-2.5 px-2">
           {isFr
             ? "Accès libre sans inscription • Morceaux vitrine en écoute intégrale & création jusqu'à 30 mesures"
-            : 'Acesso livre sem cadastro • Baques de demonstração completos e criação de até 30 compassos'}
+            : 'Acesso livre sem cadastro • Músicas de demonstração completas e criação de até 30 compassos'}
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mt-4 w-full">

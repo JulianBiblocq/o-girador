@@ -24,6 +24,7 @@ import { SettingsEcoTab } from './settings/SettingsEcoTab';
 import { SettingsAudioTab } from './settings/SettingsAudioTab';
 import { SettingsHelpTab } from './settings/SettingsHelpTab';
 import { openAoVivoLabWithActiveTrack } from './AoVivo/aoVivoStrokeTester';
+import { isSuperAdminProfile } from '../utils/userPreferencesStorage';
 
 interface SettingsPageProps {
   mestreSignals?: CloudRhythmSignal[];
@@ -49,10 +50,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ mestreSignals = [], 
     !/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.screen.width >= 768
   ));
 
-  const userUid = currentUser?.uid || userProfile?.uid || '';
-  const userEmail = (currentUser?.email || (userProfile as { email?: string })?.email || '').toLowerCase();
   const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-  const canSeeAoVivoLab = isLocalhost || userUid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' || userEmail === 'julian.biblocq@gmail.com';
+  const canSeeAoVivoLab = isLocalhost || isSuperAdminProfile(userProfile);
   const handleClose = () => { if (!embedded) setIsSettingsOpen(false); };
 
   useEffect(() => {

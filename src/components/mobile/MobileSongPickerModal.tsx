@@ -36,7 +36,7 @@ export const MobileSongPickerModal: React.FC<Props> = ({
           <span className="font-cactus font-bold text-xs uppercase tracking-wider text-[var(--cordel-text)]">
             {lang === 'pt' ? 'Escolher uma música' : 'Choisir un morceau'}
           </span>
-          <button onClick={onClose} className="p-1 text-[var(--cordel-text)] hover:text-[var(--cordel-accent-readable)]" aria-label="Fermer">
+          <button type="button" onClick={onClose} className="p-1 text-[var(--cordel-text)] hover:text-[var(--cordel-accent-readable)]" aria-label={lang === 'pt' ? 'Fechar' : 'Fermer'}>
             <X size={16} />
           </button>
         </div>

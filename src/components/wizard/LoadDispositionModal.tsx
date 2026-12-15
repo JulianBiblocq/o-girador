@@ -6,7 +6,7 @@ import { useSequencer } from '../../contexts/SequencerContext';
 import { useWizardStore, PlacedInstrument } from '../../stores/useWizardStore';
 import { useDispositionStore } from '../../stores/useDispositionStore';
 import { DispositionPreset } from '../../types/disposition.types';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { normalizeGroupId } from '../../utils/tenantGroupHelpers';
 import { playWizardFormationArpeggio } from './audio/wizardSpatialPreview';
 import { LoadDispositionItem } from './load-disposition/LoadDispositionItem';
 import { useFilteredDispositions, TabType } from './load-disposition/useLoadDispositionFilter';
@@ -48,12 +48,14 @@ export const LoadDispositionModal: React.FC<LoadDispositionModalProps> = ({
   if (!isOpen) return null;
 
   const userUid = userProfile?.uid || currentUser?.uid || 'local';
-  const groupId = userProfile?.groupId ? String(userProfile.groupId).trim().toLowerCase() : null;
+  const groupId = normalizeGroupId(userProfile?.groupId);
   const isMestreOrAdmin = isAdmin || userProfile?.role === 'mestre' || (userProfile as any)?.dbRole === 'mestre';
-  const isSamambaiaMember = isLegacySamambaiaGroup(groupId) || (!groupId && userUid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1');
 
   const filteredDispositions = useFilteredDispositions({
-    dispositions, activeTab, userUid, groupId, isSamambaiaMember,
+    dispositions,
+    activeTab,
+    userUid,
+    groupId,
   });
 
   const handleLoad = (preset: DispositionPreset) => {

@@ -2,15 +2,25 @@
 import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { faderPositionToDbString, UNITY_GAIN_FADER_POSITION } from '../../utils/audioMath';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 interface Props {
   label: string;
   volume: number;
   onChangeVolume: (vol: number) => void;
   onClose: () => void;
+  lang?: 'fr' | 'pt';
 }
 
-export const MobileSingleFaderPopover: React.FC<Props> = ({ label, volume, onChangeVolume, onClose }) => {
+export const MobileSingleFaderPopover: React.FC<Props> = ({
+  label,
+  volume,
+  onChangeVolume,
+  onClose,
+  lang: propLang,
+}) => {
+  const storeLang = useSequencerStore((s) => s.lang);
+  const isPt = (propLang || storeLang) === 'pt';
   const trackRef = useRef<HTMLDivElement>(null);
   const lastTapRef = useRef<number>(0);
   const isDraggingRef = useRef<boolean>(false);
@@ -63,7 +73,12 @@ export const MobileSingleFaderPopover: React.FC<Props> = ({ label, volume, onCha
       <div className="w-full max-w-[260px] bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border)] shadow-[4px_4px_0_var(--cordel-border)] p-4 flex flex-col items-center gap-3">
         <div className="w-full flex items-center justify-between border-b border-[var(--cordel-border)]/40 pb-2">
           <span className="font-cactus font-bold text-base uppercase tracking-wider text-[#b94a2c]">{label}</span>
-          <button onClick={onClose} className="p-1 hover:text-[#b94a2c] active:scale-95 cursor-pointer" aria-label="Fermer">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 hover:text-[#b94a2c] active:scale-95 cursor-pointer"
+            aria-label={isPt ? 'Fechar' : 'Fermer'}
+          >
             <X size={18} />
           </button>
         </div>
@@ -92,9 +107,10 @@ export const MobileSingleFaderPopover: React.FC<Props> = ({ label, volume, onCha
         </div>
 
         <button
+          type="button"
           onClick={handleCartoucheClick}
           className="w-full py-1.5 px-3 bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-2 border-[var(--cordel-border)] font-mono font-bold text-sm text-center tabular-nums shadow-[2px_2px_0_var(--cordel-border)] active:scale-95 cursor-pointer"
-          title="Double-clic pour remettre à 0.0 dB"
+          title={isPt ? 'Toque duplo para redefinir em 0.0 dB' : 'Double-clic pour remettre à 0.0 dB'}
         >
           {faderPositionToDbString(volume)}
         </button>

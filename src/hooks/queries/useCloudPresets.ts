@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { CloudPreset } from '../../types';
 import { normalizePresetName } from '../../services/cloud-presets/presetCache';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
 
 export { normalizePresetName };
 
@@ -14,21 +13,39 @@ interface UseCloudPresetsProps {
   canWriteSequenciador?: boolean;
 }
 
-export function useCloudPresets({ userUid, userRole, mestreId, groupId, canWriteSequenciador }: UseCloudPresetsProps) {
+export function useCloudPresets({
+  userUid,
+  userRole,
+  mestreId,
+  groupId,
+  canWriteSequenciador,
+}: UseCloudPresetsProps) {
   const safeGroupId = userUid ? groupId : null;
-  const isSamambaia = Boolean(userUid && (isLegacySamambaiaGroup(safeGroupId) || userUid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1'));
-
-  const normalizedGroupId = isSamambaia ? 'Samambaia' : (safeGroupId?.trim() || null);
-  const effectiveMestreId = userUid ? (isSamambaia ? 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' : (mestreId || null)) : null;
-  const effectiveRole = userUid ? (isSamambaia && (userRole === 'visiteur' || !userRole) ? 'membre' : userRole) : 'visiteur';
+  const normalizedGroupId = safeGroupId?.trim() || null;
+  const effectiveMestreId = userUid ? mestreId || null : null;
+  const effectiveRole = userUid ? userRole || 'visiteur' : 'visiteur';
 
   return useQuery<CloudPreset[]>({
-    queryKey: ['cloudPresets', 'v4', userUid, normalizedGroupId, effectiveMestreId, effectiveRole, canWriteSequenciador],
+    queryKey: [
+      'cloudPresets',
+      'v5',
+      userUid,
+      normalizedGroupId,
+      effectiveMestreId,
+      effectiveRole,
+      canWriteSequenciador,
+    ],
     queryFn: async () => {
       const { fetchCloudPresets } = await import('../../cloudLibrary');
       let firestorePresets: CloudPreset[] = [];
       try {
-        firestorePresets = await fetchCloudPresets(userUid, effectiveRole, effectiveMestreId, normalizedGroupId, canWriteSequenciador);
+        firestorePresets = await fetchCloudPresets(
+          userUid,
+          effectiveRole,
+          effectiveMestreId,
+          normalizedGroupId,
+          canWriteSequenciador
+        );
       } catch (reason) {
         console.warn('[useCloudPresets] Firestore presets query failed:', reason);
       }
@@ -50,9 +67,9 @@ export function useCloudPresets({ userUid, userRole, mestreId, groupId, canWrite
 
       return merged;
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes : évite les requêtes intempestives
-    gcTime: 30 * 60 * 1000,   // 30 minutes de conservation en cache mémoire
-    refetchOnWindowFocus: false, // Évite de re-télécharger à chaque changement d'onglet
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
     enabled: true,
   });
 }

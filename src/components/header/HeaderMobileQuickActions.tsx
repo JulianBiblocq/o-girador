@@ -41,9 +41,9 @@ export const HeaderMobileQuickActions: React.FC<HeaderMobileQuickActionsProps> =
           });
         }}
         className="px-1.5 sm:px-2 h-8 sm:h-9 flex items-center justify-center font-cactus font-bold text-[11px] sm:text-xs uppercase cordel-border-sm cordel-button cursor-pointer bg-[var(--cordel-accent)] text-[var(--cordel-bg)] shadow-[2px_2px_0_var(--cordel-border)] shrink-0"
-        title="Retour Télécommande Répétition"
+        title={lang === 'pt' ? 'Voltar ao Controle de Ensaio' : 'Retour Télécommande Répétition'}
       >
-        RÉPÉTITION
+        {lang === 'pt' ? 'ENSAIO' : 'RÉPÉTITION'}
       </button>
 
       {/* RODA */}
@@ -100,7 +100,7 @@ export const HeaderMobileQuickActions: React.FC<HeaderMobileQuickActionsProps> =
             ? 'bg-[var(--cordel-text)] text-[var(--cordel-bg)]'
             : 'bg-[var(--cordel-bg)] text-[var(--cordel-text)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)]'
         }`}
-        title="Console"
+        title={lang === 'pt' ? 'Mesa de Som' : 'Console'}
       >
         <XiloConsole size={16} />
       </button>

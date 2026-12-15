@@ -74,9 +74,9 @@ export default defineConfig(({ command }) => {
       VitePWA({
         injectRegister: false,
         manifest: {
-          name: 'O Girador - Sequenciador de Maracatu de Baque Virado',
+          name: 'O Girador — Sequenciador de Percussões Brasileiras',
           short_name: 'Sequenciador',
-          description: 'Sequenciador interativo de ritmos de Maracatu de Baque Virado. Crie, visualize e escute padrões rítmicos.',
+          description: 'Sequenciador circular e estúdio de treino para percussões brasileiras e coletivos rítmicos (Maracatu, Batucada, Samba, Samba-Reggae, Capoeira). Crie, visualize e escute padrões rítmicos.',
           theme_color: '#8B2A1A',
           background_color: '#F4ECD8',
           display: 'standalone',

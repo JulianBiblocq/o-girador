@@ -55,8 +55,8 @@ export function useThemeManager({ lang }: UseThemeManagerOptions) {
   // Document title updates based on UI language
   useEffect(() => {
     document.title = lang === 'fr'
-      ? "Sequenciador — L'atelier circulaire du Maracatu de Baque Virado"
-      : 'Sequenciador — A oficina circular do Maracatu de Baque Virado';
+      ? 'Sequenciador — Séquenceur circulaire & studio des percussions brésiliennes'
+      : 'Sequenciador — Sequenciador circular e estúdio de percussões brasileiras';
   }, [lang]);
 
   // Dark mode toggle callback

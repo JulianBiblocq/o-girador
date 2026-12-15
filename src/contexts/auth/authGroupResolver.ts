@@ -1,10 +1,9 @@
-
 import { User } from 'firebase/auth';
 import { doc, getDoc, updateDoc, collection, query, where, getDocs, DocumentReference } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { UserProfile, checkIsAdmin } from './authTypes';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { normalizeGroupId } from '../../utils/tenantGroupHelpers';
 
 export async function resolveUserProfileAndGroup(
   user: User,
@@ -19,7 +18,9 @@ export async function resolveUserProfileAndGroup(
     const mestreSnap = await getDoc(doc(db, 'users', pendingInvite));
     if (mestreSnap.exists()) {
       const mData = mestreSnap.data() as UserProfile;
-      const canJoin = !mData.maxEleves || (await getDocs(query(collection(db, 'users'), where('mestreId', '==', pendingInvite)))).size < mData.maxEleves;
+      const canJoin =
+        !mData.maxEleves ||
+        (await getDocs(query(collection(db, 'users'), where('mestreId', '==', pendingInvite)))).size < mData.maxEleves;
       if (canJoin) {
         profile.role = 'eleve';
         profile.mestreId = pendingInvite;
@@ -34,27 +35,31 @@ export async function resolveUserProfileAndGroup(
   profile.lateralite = rawData.lateralite || (isLeftHanded ? 'gaucher' : 'droitier');
   profile.isLeftHanded = isLeftHanded;
 
-  const extractedGroupId = (profile.groupId || rawData.group || rawData.associationId || rawData.groupName || '').trim().toLowerCase();
-  const isSamambaia = isLegacySamambaiaGroup(extractedGroupId) || user.uid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1';
+  const rawGroupCandidate = (
+    profile.groupId ||
+    rawData.group ||
+    rawData.associationId ||
+    ''
+  ).trim();
+  const normalizedGroupId = normalizeGroupId(rawGroupCandidate);
 
-  if (isSamambaia) {
-    profile.mestreId = 'iA0SweEHyOPzAPGIDVZdeKAV2mk1';
-    profile.groupName = 'Samambaia';
-    profile.groupId = rawData.groupId || 'Samambaia';
-    if (profile.role === 'visiteur' || !profile.role) profile.role = 'membre';
-
-    if (rawData.mestreId !== profile.mestreId || rawData.groupName !== profile.groupName || !rawData.groupId) {
-      updateDoc(userRef, { mestreId: profile.mestreId, groupName: profile.groupName, groupId: profile.groupId }).catch(() => {});
+  if (normalizedGroupId) {
+    profile.groupId = rawData.groupId ? String(rawData.groupId).trim() : normalizedGroupId;
+    if (rawData.groupId !== profile.groupId && checkIsAdmin(profile)) {
+      updateDoc(userRef, { groupId: profile.groupId }).catch(() => {});
     }
-  } else if (extractedGroupId) {
-    profile.groupId = extractedGroupId;
-    if (rawData.groupId !== extractedGroupId && checkIsAdmin(profile)) {
-      updateDoc(userRef, { groupId: extractedGroupId }).catch(() => {});
+    if (rawData.groupName) {
+      profile.groupName = String(rawData.groupName).trim();
     }
-    if (rawData.mestreId) profile.mestreId = rawData.mestreId;
+    if (rawData.mestreId) {
+      profile.mestreId = rawData.mestreId;
+    }
+  } else if (rawData.mestreId) {
+    profile.mestreId = rawData.mestreId;
   }
 
-  if ((profile.role === 'mestre' || (profile.dbRole as any) === 'mestre') && !profile.mestreId) {
+  const normalizedRole = String(profile.dbRole || profile.role || '').trim().toLowerCase();
+  if ((normalizedRole === 'mestre' || normalizedRole === 'mestri') && !profile.mestreId) {
     profile.mestreId = user.uid;
   }
 

@@ -42,6 +42,11 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
     hasExecutedRef.current = true;
 
     const executeLoader = async () => {
+      const isPt = () => useSequencerStore.getState().lang === 'pt';
+      const notFoundMsg = () =>
+        isPt()
+          ? 'Recurso não encontrado ou acesso não autorizado'
+          : 'Ressource introuvable ou accès non autorisé';
       try {
         if (loadToadaId) {
           const toadaPack = await fetchCloudToadaById(loadToadaId);
@@ -67,7 +72,7 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
             notifyToast('success', toastMsg);
           } else {
             cleanUrlParams(['loadToadaId']);
-            notifyToast('error', 'Toada Cloud introuvable');
+            notifyToast('error', isPt() ? 'Toada na Nuvem não encontrada' : 'Toada Cloud introuvable');
           }
           return;
         }
@@ -92,12 +97,15 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
             cleanUrlParams(['loadPreset', 'presetId']);
             if (applied !== false) {
               if (audio.setActivePresetName) audio.setActivePresetName(`cloud:${loadPresetId}`);
-              const name = presetDocMetaCache.get(loadPresetId)?.name || presetData.metadata?.toada || (presetData as any).name || 'Morceau';
-              notifyToast('success', `Morceau ${name} chargé depuis le catalogue`);
+              const name = presetDocMetaCache.get(loadPresetId)?.name || presetData.metadata?.toada || (presetData as any).name || (isPt() ? 'Música' : 'Morceau');
+              notifyToast(
+                'success',
+                isPt() ? `Música ${name} carregada do catálogo` : `Morceau ${name} chargé depuis le catalogue`
+              );
             }
           } else {
             cleanUrlParams(['loadPreset', 'presetId']);
-            notifyToast('error', 'Ressource introuvable ou accès non autorisé');
+            notifyToast('error', notFoundMsg());
           }
           return;
         }
@@ -112,11 +120,11 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
             const insertAt = useSequencerStore.getState().totalMeasures || 0;
             sequencer.handleInsertCloudSection(sectionData, insertAt);
             cleanUrlParams(['loadSection']);
-            const name = (sectionData as any).name || 'Section';
-            notifyToast('success', `Section ${name} importée`);
+            const name = (sectionData as any).name || (isPt() ? 'Seção' : 'Section');
+            notifyToast('success', isPt() ? `Seção ${name} importada` : `Section ${name} importée`);
           } else {
             cleanUrlParams(['loadSection']);
-            notifyToast('error', 'Ressource introuvable ou accès non autorisé');
+            notifyToast('error', notFoundMsg());
           }
           return;
         }
@@ -130,17 +138,17 @@ export function useDeepLinkLoader({ audio, sequencer, authLoading }: UseDeepLink
           if (cloudPattern) {
             await applyPatternDeepLink(cloudPattern, audio.applyPreset);
             cleanUrlParams(['editPatternId', 'loadPattern']);
-            const name = cloudPattern.name || 'Motif';
-            notifyToast('success', `Motif ${name} ouvert pour édition`);
+            const name = cloudPattern.name || (isPt() ? 'Padrão' : 'Motif');
+            notifyToast('success', isPt() ? `Padrão ${name} aberto para edição` : `Motif ${name} ouvert pour édition`);
           } else {
             cleanUrlParams(['editPatternId', 'loadPattern']);
-            notifyToast('error', 'Ressource introuvable ou accès non autorisé');
+            notifyToast('error', notFoundMsg());
           }
         }
       } catch (err) {
         console.error('[useDeepLinkLoader] Erreur traitement deep link :', err);
         cleanUrlParams(['loadPreset', 'loadSection', 'editPatternId', 'loadPattern', 'presetId']);
-        notifyToast('error', 'Ressource introuvable ou accès non autorisé');
+        notifyToast('error', notFoundMsg());
       }
     };
 

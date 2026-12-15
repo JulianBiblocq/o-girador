@@ -108,11 +108,16 @@ export function setStoredMobileStartupMode(mode: MobileStartupMode): void {
 }
 export function isSuperAdminProfile(userProfile?: UserProfile | null): boolean {
   if (!userProfile) return false;
-  const rawRole = String(userProfile.dbRole || userProfile.role || '').toLowerCase();
+  const rawRole = String(userProfile.dbRole || userProfile.role || '').trim().toLowerCase();
+  const role = String(userProfile.role || '').trim().toLowerCase();
   return (
-    userProfile.uid === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' || userProfile.isSystemAdmin === true ||
-    (userProfile.role as string) === 'admin' || (userProfile.role as string) === 'super-admin' ||
-    rawRole === 'admin' || rawRole === 'super-admin'
+    userProfile.isSystemAdmin === true ||
+    role === 'admin' ||
+    role === 'super-admin' ||
+    role === 'superadmin' ||
+    rawRole === 'admin' ||
+    rawRole === 'super-admin' ||
+    rawRole === 'superadmin'
   );
 }
 export function formatUserRoleLabel(userProfile: UserProfile | null | undefined, lang: 'fr' | 'pt'): string {

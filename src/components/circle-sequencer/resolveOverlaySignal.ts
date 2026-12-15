@@ -1,6 +1,7 @@
 
 import { CloudRhythmSignal, SongMarker } from '../../types';
 import { useTransportStore } from '../../stores/useTransportStore';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 export interface ResolvedOverlaySignal {
   name: string;
@@ -90,9 +91,10 @@ export function resolveOverlaySignalAndMarker(
           mirrorHorizontal: localSig.mirrorHorizontal,
         };
       } else if (sigId.includes('pictures/') || sigId.includes('Pictures/')) {
-        const isLuanda = sigId.includes('sign-luanda') || sigId.includes('logo-samambaia');
+        const isLuanda = sigId.includes('sign-luanda');
+        const isPt = useSequencerStore.getState().lang === 'pt';
         activeSig = {
-          name: isLuanda ? 'Signe Luanda' : 'Signe Trovão',
+          name: isLuanda ? (isPt ? 'Sinal Luanda' : 'Signe Luanda') : (isPt ? 'Sinal Trovão' : 'Signe Trovão'),
           image: isLuanda ? '/Pictures/sign-luanda.png' : (sigId.startsWith('/') ? sigId : `/${sigId.replace('pictures/', 'Pictures/')}`),
         };
       }

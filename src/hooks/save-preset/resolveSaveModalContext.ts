@@ -2,8 +2,8 @@
  * Résolution partagée du contexte utilisateur/groupe/Mestre pour les hooks de sauvegarde Cloud.
  */
 
-import { isMestreOrAdminProfile, OFFICIAL_MESTRE_UID } from '../../utils/presetPermissions';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { isMestreOrAdminProfile } from '../../utils/presetPermissions';
+import { normalizeGroupId } from '../../utils/tenantGroupHelpers';
 import { resolveUserAccessPolicy } from '../../utils/userAccessPolicy';
 
 export function resolveSaveModalContext(
@@ -22,22 +22,20 @@ export function resolveSaveModalContext(
   const isSuperAdmin = policy.isSuperAdmin;
 
   const rawGroupId = (userProfile?.groupId || '').trim();
-  const isSamambaiaMember = isLegacySamambaiaGroup(rawGroupId);
-  const groupDisplayName =
-    userProfile?.groupName || (isSamambaiaMember ? 'Samambaia' : rawGroupId) || 'Cloud';
+  const normalizedGroupId = normalizeGroupId(rawGroupId);
+  const groupDisplayName = userProfile?.groupName || rawGroupId || 'Cloud';
 
+  const roleNorm = String(userProfile?.dbRole || userProfile?.role || '').trim().toLowerCase();
   const effectiveMestreId = canPublishToGroup
-    ? ((userProfile?.role === 'mestre' || (userProfile?.dbRole as any) === 'mestre')
-        ? userProfile?.uid
-        : (userProfile?.mestreId || (isSamambaiaMember ? OFFICIAL_MESTRE_UID : null)))
+    ? roleNorm === 'mestre' || roleNorm === 'mestri'
+      ? userProfile?.uid
+      : userProfile?.mestreId || null
     : null;
-  const effectiveGroupId = canPublishToGroup && rawGroupId
-    ? (isSamambaiaMember ? 'samambaia' : rawGroupId.toLowerCase())
-    : undefined;
+  const effectiveGroupId = canPublishToGroup && normalizedGroupId ? normalizedGroupId : undefined;
 
   const cloudPresetsQueryParams = {
     userUid: effectiveUid,
-    userRole: isSuperAdmin ? 'admin' : (userProfile?.role || 'visiteur'),
+    userRole: isSuperAdmin ? 'admin' : userProfile?.role || 'visiteur',
     mestreId: effectiveMestreId || null,
     groupId: rawGroupId || null,
     groupName: userProfile?.groupName || null,

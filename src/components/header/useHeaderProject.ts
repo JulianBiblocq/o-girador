@@ -4,9 +4,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useSequencer } from '../../contexts/SequencerContext';
 import { useSequencerStore } from '../../stores/useSequencerStore';
 import { subscribeToGroupDefaultPreset, setDefaultGroupPreset } from '../../cloudGroups';
-import { resolveGroupLogoFromCloud } from '../../services/cloud-groups/cloudGroupVariants';
+import { resolveGroupBrandingFromCloud } from '../../services/cloud-groups/cloudGroupVariants';
 import { togglePresetDraftStatus } from '../../cloudPresetsStorage';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { areGroupIdsEquivalent } from '../../utils/tenantGroupHelpers';
 import { isMestreOrAdminProfile, canMutatePreset } from '../../utils/presetPermissions';
 
 export function useHeaderProject(cloudPresets: any[] = [], activePresetName: string) {
@@ -17,61 +17,95 @@ export function useHeaderProject(cloudPresets: any[] = [], activePresetName: str
 
   const effectiveProfile = userProfile
     ? { ...userProfile, uid: userProfile.uid || currentUser?.uid || '' }
-    : (currentUser ? { uid: currentUser.uid } : null);
+    : currentUser
+      ? { uid: currentUser.uid }
+      : null;
 
   const rawGroupId = (userProfile?.groupId || '').trim();
-  const isSamambaia = isLegacySamambaiaGroup(rawGroupId);
-  const isOtherDistinctGroup = Boolean(rawGroupId && !isSamambaia);
-
-  const groupLabel = userProfile?.groupName || (isSamambaia ? 'Samambaia' : rawGroupId) || '';
+  const [cloudGroupName, setCloudGroupName] = useState<string | null>(null);
   const [cloudGroupLogo, setCloudGroupLogo] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    if (!rawGroupId || userProfile?.groupLogoUrl) { setCloudGroupLogo(null); return; }
-    resolveGroupLogoFromCloud(rawGroupId).then((url) => { if (!cancelled) setCloudGroupLogo(url); });
-    return () => { cancelled = true; };
-  }, [rawGroupId, userProfile?.groupLogoUrl]);
+    if (!rawGroupId) {
+      setCloudGroupName(null);
+      setCloudGroupLogo(null);
+      return;
+    }
+    if (userProfile?.groupName && userProfile?.groupLogoUrl) {
+      setCloudGroupName(null);
+      setCloudGroupLogo(null);
+      return;
+    }
+    resolveGroupBrandingFromCloud(rawGroupId).then((branding) => {
+      if (!cancelled) {
+        setCloudGroupName(branding.name);
+        setCloudGroupLogo(branding.logoUrl);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rawGroupId, userProfile?.groupName, userProfile?.groupLogoUrl]);
 
-  const groupLogo = userProfile?.groupLogoUrl || cloudGroupLogo || (isSamambaia ? '/Pictures/logo-samambaia.png' : '/o-girador-logo.webp');
+  const groupLabel = userProfile?.groupName || cloudGroupName || rawGroupId || '';
+  const groupLogo = userProfile?.groupLogoUrl || cloudGroupLogo || '/o-girador-logo.webp';
 
   const isPublicPreset = (p: { visibility?: string; isShowcase?: boolean }) =>
     p.visibility === 'admin_global' || p.visibility === 'public' || p.isShowcase === true;
+
   const belongsToCurrentGroup = (p: any) => {
-    if (p.visibility === 'private' && !p.groupId) return Boolean(effectiveProfile?.uid && p.ownerId === effectiveProfile.uid);
-    const pGrp = String(p.groupId || p.groupName || '').trim().toLowerCase();
-    if (isSamambaia) {
-      return isLegacySamambaiaGroup(pGrp) || p.mestreId === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' || p.ownerId === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1';
+    if (p.visibility === 'private' && !p.groupId) {
+      return Boolean(effectiveProfile?.uid && p.ownerId === effectiveProfile.uid);
     }
-    return Boolean(rawGroupId && pGrp && pGrp === rawGroupId.toLowerCase());
+    const pGrp = p.groupId || p.groupName || '';
+    if (areGroupIdsEquivalent(rawGroupId, pGrp)) {
+      return true;
+    }
+    const userMestreId = userProfile?.mestreId || null;
+    return Boolean(
+      !pGrp &&
+        rawGroupId &&
+        userMestreId &&
+        (p.mestreId === userMestreId || p.ownerId === userMestreId)
+    );
   };
+
   const publicCloudPresets = (cloudPresets || []).filter(isPublicPreset);
-  const privateCloudPresets = (cloudPresets || []).filter((p) => belongsToCurrentGroup(p) || (!isPublicPreset(p) && !rawGroupId));
-  const showGroupCatalogue = Boolean(groupLabel && (isSamambaia || isOtherDistinctGroup));
+  const privateCloudPresets = (cloudPresets || []).filter(
+    (p) => belongsToCurrentGroup(p) || (!isPublicPreset(p) && !rawGroupId)
+  );
+  const showGroupCatalogue = Boolean(rawGroupId && groupLabel);
 
   const [groupDefaultPresetId, setGroupDefaultPresetId] = useState<string | null>(null);
 
   useEffect(() => {
-    const targetGroupId = isOtherDistinctGroup ? rawGroupId : (userProfile?.groupId || (isSamambaia ? 'Samambaia' : null));
-    if (!targetGroupId) {
+    if (!rawGroupId) {
       setGroupDefaultPresetId(null);
       return;
     }
-    const unsub = subscribeToGroupDefaultPreset(targetGroupId, (id) => setGroupDefaultPresetId(id));
+    const unsub = subscribeToGroupDefaultPreset(rawGroupId, (id) => setGroupDefaultPresetId(id));
     return () => unsub();
-  }, [rawGroupId, userProfile?.groupId, isSamambaia, isOtherDistinctGroup]);
+  }, [rawGroupId]);
 
   const isMestreOrAdmin = isMestreOrAdminProfile(effectiveProfile, isAdmin);
   const canSetDefaultPreset = isMestreOrAdmin;
   const isEditor = Boolean(isMestreOrAdmin || userProfile?.canWriteSequenciador);
-  const canTogglePresetDraft = (preset: { id: string; ownerId?: string }) => canMutatePreset(preset, effectiveProfile);
+  const canTogglePresetDraft = (preset: { id: string; ownerId?: string }) =>
+    canMutatePreset(preset, effectiveProfile);
 
-  const activePresetId = activePresetName?.startsWith('cloud:') ? activePresetName.replace('cloud:', '') : activePresetName;
-  const loadedGroupPreset = privateCloudPresets.find((p) =>
-    p.id === activePresetId || (metadata?.toada && p.name.trim().toLowerCase() === metadata.toada.trim().toLowerCase())
+  const activePresetId = activePresetName?.startsWith('cloud:')
+    ? activePresetName.replace('cloud:', '')
+    : activePresetName;
+  const loadedGroupPreset = privateCloudPresets.find(
+    (p) =>
+      p.id === activePresetId ||
+      (metadata?.toada && p.name.trim().toLowerCase() === metadata.toada.trim().toLowerCase())
   );
-  const loadedPublicPreset = publicCloudPresets.find((p) =>
-    p.id === activePresetId || (metadata?.toada && p.name.trim().toLowerCase() === metadata.toada.trim().toLowerCase())
+  const loadedPublicPreset = publicCloudPresets.find(
+    (p) =>
+      p.id === activePresetId ||
+      (metadata?.toada && p.name.trim().toLowerCase() === metadata.toada.trim().toLowerCase())
   );
   const currentLoadedPreset = loadedGroupPreset || loadedPublicPreset;
 
@@ -87,8 +121,10 @@ export function useHeaderProject(cloudPresets: any[] = [], activePresetName: str
     });
 
     const roleForDraft = isMestreOrAdmin
-      ? (userProfile?.role === 'admin' || userProfile?.dbRole === 'admin' ? 'admin' : 'mestre')
-      : (userProfile?.role || undefined);
+      ? userProfile?.role === 'admin' || userProfile?.dbRole === 'admin'
+        ? 'admin'
+        : 'mestre'
+      : userProfile?.role || undefined;
 
     try {
       await togglePresetDraftStatus(
@@ -101,7 +137,10 @@ export function useHeaderProject(cloudPresets: any[] = [], activePresetName: str
     } catch (err: any) {
       console.error('Failed to toggle preset draft status:', err);
       await sequencer.alertAsync(
-        err?.message || (sequencer.lang === 'pt' ? 'Erro ao alterar visibilidade' : 'Erreur lors de la modification de la visibilité')
+        err?.message ||
+          (sequencer.lang === 'pt'
+            ? 'Erro ao alterar visibilidade'
+            : 'Erreur lors de la modification de la visibilité')
       );
     } finally {
       await queryClient.invalidateQueries({ queryKey: ['cloudPresets'] });
@@ -115,13 +154,27 @@ export function useHeaderProject(cloudPresets: any[] = [], activePresetName: str
       await setDefaultGroupPreset(userProfile.groupId, presetId, roleForGroup);
     } catch (err: any) {
       console.error('Failed to set default group preset:', err);
-      await sequencer.alertAsync(err.message || 'Erreur lors de la mise à jour du morceau de travail');
+      await sequencer.alertAsync(
+        err.message ||
+          (sequencer.lang === 'pt'
+            ? 'Erro ao atualizar a música de trabalho'
+            : 'Erreur lors de la mise à jour du morceau de travail')
+      );
     }
   };
 
   return {
-    groupLabel, groupLogo, publicCloudPresets, privateCloudPresets, showGroupCatalogue,
-    groupDefaultPresetId, canSetDefaultPreset, isEditor, canTogglePresetDraft,
-    currentLoadedPreset, handleToggleDraft, handleSetDefaultPreset,
+    groupLabel,
+    groupLogo,
+    publicCloudPresets,
+    privateCloudPresets,
+    showGroupCatalogue,
+    groupDefaultPresetId,
+    canSetDefaultPreset,
+    isEditor,
+    canTogglePresetDraft,
+    currentLoadedPreset,
+    handleToggleDraft,
+    handleSetDefaultPreset,
   };
 }

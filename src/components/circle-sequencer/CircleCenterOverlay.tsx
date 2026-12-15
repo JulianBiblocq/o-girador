@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 interface CircleCenterOverlayProps {
   centerOverlayRef: React.RefObject<HTMLDivElement | null>;
@@ -17,9 +18,13 @@ export const CircleCenterOverlay: React.FC<CircleCenterOverlayProps> = ({
   centerOverlayTextRef,
   isLetraActive,
 }) => {
+  const lang = useSequencerStore((s) => s.lang);
+  const centerLabel = lang === 'pt' ? 'Indicador central da Roda' : 'Afficheur central de la Roda';
+
   return (
     <div
       ref={centerOverlayRef}
+      aria-label={centerLabel}
       className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10"
       style={{
         opacity: 0,

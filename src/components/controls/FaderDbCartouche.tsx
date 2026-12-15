@@ -6,6 +6,7 @@ import {
   dbToFaderPosition,
   parseDbInput
 } from '../../utils/audioMath';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 interface FaderDbCartoucheProps {
   value: number;
@@ -32,6 +33,7 @@ export const FaderDbCartouche: React.FC<FaderDbCartoucheProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const [inputValue, setInputValue] = useState('');
   const lastTouchTimeRef = useRef<number>(0);
+  const lang = useSequencerStore((s) => s.lang);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -93,7 +95,11 @@ export const FaderDbCartouche: React.FC<FaderDbCartoucheProps> = ({
         resetToUnity(e);
         setIsEditing(false);
       }}
-      title="Cliquer pour éditer, double-cliquer pour réinitialiser à 0.0 dB"
+      title={
+        lang === 'pt'
+          ? 'Clique para editar, clique duplo para redefinir em 0.0 dB'
+          : 'Cliquer pour éditer, double-cliquer pour réinitialiser à 0.0 dB'
+      }
       className="shrink-0 w-12 min-w-[48px] max-w-[48px] h-[19px] flex items-center justify-center mt-0.5 px-0.5 py-[1.5px] rounded-[2px] bg-[#1a1a1a] border border-[#3d3830] shadow-xs cursor-pointer select-none overflow-hidden hover:border-[#5a5245] hover:bg-[#242424] active:scale-95 transition-all text-[#f4ecd8]"
     >
       {isEditing ? (

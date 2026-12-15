@@ -3,6 +3,7 @@ import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { storage, db } from '../../firebase/config';
 import { telemetryService } from '../../services/telemetryService';
+import { buildStorageUploadMetadata } from '../../services/storageUploadMetadata';
 import { normalizeAudioBuffer, audioBufferToWav } from '../../utils/audioBufferUtils';
 import {
   createBounceAbortError,
@@ -53,7 +54,10 @@ export async function normalizeAndUploadPresetAudio(
   const blobType = finalAudioBlob.type || (isWav ? 'audio/wav' : 'audio/webm;codecs=opus');
   const pctStart = opts?.pctStart ?? 78;
   const pctEnd = opts?.pctEnd ?? 96;
-  const uploadTask = uploadBytesResumable(storageRef, finalAudioBlob, { contentType: blobType });
+  const uploadMetadata = buildStorageUploadMetadata(blobType, {
+    groupId: presetData?.groupId || presetData?.metadata?.tenantId || timing?.safeTenantId,
+  });
+  const uploadTask = uploadBytesResumable(storageRef, finalAudioBlob, uploadMetadata);
 
   const unsubscribe = uploadTask.on('state_changed', (snapshot) => {
     if (signal?.aborted || snapshot.totalBytes <= 0) return;

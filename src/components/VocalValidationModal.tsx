@@ -15,6 +15,8 @@ export const VocalValidationModal: React.FC = () => {
   const setTempRecording = useAudioStore((state) => state.setTempRecording);
   const { handleStop } = useAudio();
 
+  const lang = useSequencerStore((state) => state.lang);
+  const isPt = lang === 'pt';
   const tracks = useSequencerStore((state) => state.tracks);
   const bpm = useSequencerStore((state) => state.bpm);
   const measureBpms = useSequencerStore((state) => state.measureBpms);
@@ -89,11 +91,12 @@ export const VocalValidationModal: React.FC = () => {
         <div className="flex justify-between items-center border-b-4 border-[#1a1a1a] pb-3">
           <h2 className="font-cactus font-black text-2xl text-[#8b2a1a] tracking-wider uppercase flex items-center gap-2">
             <Scissors className="w-6 h-6" />
-            Éditeur Audio Vocal (Cordel Sampler)
+            {isPt ? 'Editor de Áudio Vocal (Cordel Sampler)' : 'Éditeur Audio Vocal (Cordel Sampler)'}
           </h2>
           <button
             onClick={handleCancel}
             type="button"
+            aria-label={isPt ? 'Fechar' : 'Fermer'}
             className="p-1 hover:bg-[#8b2a1a] hover:text-[#fdfaf2] border-2 border-transparent hover:border-[#1a1a1a] transition-all cursor-pointer rounded-sm"
           >
             <X className="w-6 h-6" />
@@ -103,12 +106,20 @@ export const VocalValidationModal: React.FC = () => {
         {loading ? (
           <div className="h-64 flex flex-col items-center justify-center gap-4 bg-[#e2d8be] border-2 border-[#1a1a1a] rounded-sm">
             <div className="w-10 h-10 border-4 border-[#8b2a1a] border-t-transparent rounded-full animate-spin"></div>
-            <p className="text-sm font-bold text-[#8b2a1a]">Rendu / Décodage en cours...</p>
+            <p className="text-sm font-bold text-[#8b2a1a]">
+              {isPt ? 'Renderizando / Decodificando...' : 'Rendu / Décodage en cours...'}
+            </p>
           </div>
         ) : !audioBuffer ? (
           <div className="h-64 flex flex-col items-center justify-center gap-4 bg-[#e2d8be] border-2 border-[#1a1a1a] rounded-sm p-6 text-center">
-            <p className="text-sm font-bold text-[#8b2a1a]">Échec du décodage de l'enregistrement (flux audio vide ou format non supporté).</p>
-            <button onClick={handleCancel} type="button" className="px-4 py-2 bg-[#8b2a1a] text-[#fdfaf2] font-cactus font-bold text-sm uppercase rounded-sm border-2 border-[#1a1a1a] shadow-[2px_2px_0px_#1a1a1a] hover:bg-[#6e2114]">Fermer</button>
+            <p className="text-sm font-bold text-[#8b2a1a]">
+              {isPt
+                ? 'Falha ao decodificar a gravação (fluxo de áudio vazio ou formato não suportado).'
+                : "Échec du décodage de l'enregistrement (flux audio vide ou format non supporté)."}
+            </p>
+            <button onClick={handleCancel} type="button" className="px-4 py-2 bg-[#8b2a1a] text-[#fdfaf2] font-cactus font-bold text-sm uppercase rounded-sm border-2 border-[#1a1a1a] shadow-[2px_2px_0px_#1a1a1a] hover:bg-[#6e2114]">
+              {isPt ? 'Fechar' : 'Fermer'}
+            </button>
           </div>
         ) : (
           <AudioAlignmentEditor

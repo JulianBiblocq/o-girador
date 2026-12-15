@@ -1,6 +1,5 @@
-
 import { CloudPreset } from '../../types';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { areGroupIdsEquivalent, normalizeGroupId } from '../../utils/tenantGroupHelpers';
 
 export function isPresetAuthorized(
   data: Omit<CloudPreset, 'id'>,
@@ -8,7 +7,6 @@ export function isPresetAuthorized(
   _userRole: string,
   myGroupMestreId: string | null,
   groupId: string | null | undefined,
-  isSamambaiaGroup: boolean,
   _canWriteSequenciador?: boolean
 ): boolean {
   if (!data) return false;
@@ -24,23 +22,16 @@ export function isPresetAuthorized(
     return true;
   }
 
-  // 2. Normalisation stricte des groupes (zéro fuite inter-tenants)
-  const dataGroupIdNorm = String((data as any).groupId || (data as any).groupName || (data as any).group || '').toLowerCase().trim();
-  const userGroupNorm = String(groupId || (isSamambaiaGroup ? 'samambaia' : '')).toLowerCase().trim();
+  // 2. Normalisation stricte et générique des groupes (zéro fuite inter-tenants)
+  const rawDoc = data as { groupId?: string; groupName?: string; group?: string };
+  const dataGroupIdNorm = normalizeGroupId(rawDoc.groupId || rawDoc.groupName || rawDoc.group);
+  const userGroupNorm = normalizeGroupId(groupId);
 
-  const isSamambaiaPreset =
-    isLegacySamambaiaGroup(dataGroupIdNorm) ||
-    data.mestreId === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-    data.ownerId === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-    data.ownerId === 'pFAmvjJWGtaWV0a6i9JcReuiyTJ2';
-
-  const matchesGroup = Boolean(
-    (userGroupNorm && dataGroupIdNorm && dataGroupIdNorm === userGroupNorm) ||
-    ((isSamambaiaGroup || isLegacySamambaiaGroup(userGroupNorm)) && isSamambaiaPreset)
-  );
-
+  const matchesGroup = areGroupIdsEquivalent(userGroupNorm, dataGroupIdNorm);
   const matchesMestre = Boolean(
-    myGroupMestreId && (data.mestreId === myGroupMestreId || data.ownerId === myGroupMestreId) && (!dataGroupIdNorm || matchesGroup)
+    myGroupMestreId &&
+      (data.mestreId === myGroupMestreId || data.ownerId === myGroupMestreId) &&
+      (!dataGroupIdNorm || matchesGroup)
   );
 
   return matchesGroup || matchesMestre;

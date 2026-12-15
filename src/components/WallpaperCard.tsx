@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSequencerStore } from '../stores/useSequencerStore';
 
 export type WallpaperPattern = 'none' | 'rosace' | 'damas' | 'gravure';
 
@@ -10,6 +11,7 @@ interface WallpaperCardProps {
   isSelected: boolean;
   isZoomed: boolean;
   onSelect: () => void;
+  lang?: 'fr' | 'pt';
 }
 
 export const WallpaperCard: React.FC<WallpaperCardProps> = ({
@@ -20,7 +22,10 @@ export const WallpaperCard: React.FC<WallpaperCardProps> = ({
   isSelected,
   isZoomed,
   onSelect,
+  lang: propLang,
 }) => {
+  const storeLang = useSequencerStore((s) => s.lang);
+  const isPt = (propLang || storeLang) === 'pt';
   const maskClass =
     id === 'rosace'
       ? 'wallpaper-mask-rosace'
@@ -58,7 +63,7 @@ export const WallpaperCard: React.FC<WallpaperCardProps> = ({
       <div className="relative h-24 w-full rounded border border-[var(--cordel-border)]/40 overflow-hidden bg-[var(--cordel-bg)] flex items-center justify-center">
         {id === 'none' ? (
           <span className="text-xs opacity-50 italic font-mono">
-            ∅ Uni / Sem textura
+            {isPt ? '∅ Sem textura' : '∅ Uni'}
           </span>
         ) : (
           <div
@@ -79,7 +84,7 @@ export const WallpaperCard: React.FC<WallpaperCardProps> = ({
       {/* Indicateur de sélection */}
       <div className="mt-auto pt-1 flex items-center justify-between text-xs">
         <span className="text-[11px] font-mono opacity-60">
-          {isSelected ? 'Actif' : 'Sélectionner'}
+          {isSelected ? (isPt ? 'Ativo' : 'Actif') : (isPt ? 'Selecionar' : 'Sélectionner')}
         </span>
         <div
           className={`w-3.5 h-3.5 rounded-full border-2 border-[var(--cordel-border)] flex items-center justify-center ${

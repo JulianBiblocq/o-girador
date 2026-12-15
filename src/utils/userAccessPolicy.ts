@@ -1,6 +1,5 @@
 import type { UserProfile } from '../contexts/auth/authTypes';
 import { isSuperAdminProfile } from './userPreferencesStorage';
-import { OFFICIAL_MESTRE_UID } from './presetPermissions';
 
 export type VisitorModalReason = 'default' | 'save_cloud' | 'community_catalog' | 'premium_feature';
 export type SubscriptionModalReason =
@@ -85,7 +84,7 @@ export function resolveUserAccessPolicy(
   const superAdmin = isSuperAdminProfile(profile);
   const trialStartMs = parseTimestampMs(profile?.trialStartDateMs) ?? parseTimestampMs(profile?.trialStartDate);
   const trialEndMs = parseTimestampMs(profile?.trialEndDateMs) ?? parseTimestampMs(profile?.trialEndDate);
-  const hasPaidSub = Boolean(profile?.isPremium || profile?.subscriptionStatus === 'active' || profile?.uid === OFFICIAL_MESTRE_UID);
+  const hasPaidSub = Boolean(profile?.isPremium || profile?.subscriptionStatus === 'active');
 
   const fullAccess = (tier: UserAccessTier, trialAct = false): UserAccessPolicy => ({
     tier, isAuthenticated: true, isSuperAdmin: superAdmin, isTrialActive: trialAct, isTrialExpired: false,

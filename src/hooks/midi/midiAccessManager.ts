@@ -24,7 +24,11 @@ export function setupWebMidiAccess(onMIDIMessage: (event: Event) => void): () =>
       setupInputs(access);
       access.onstatechange = onStateChange;
     },
-    (err) => { console.error('Failed to get MIDI access', err); }
+    (err) => {
+      if (err?.name !== 'NotAllowedError' && err?.name !== 'SecurityError') {
+        console.warn('Web MIDI unavailable:', err);
+      }
+    }
   );
 
   const handleSimulatedMidiMessage = (e: Event) => {

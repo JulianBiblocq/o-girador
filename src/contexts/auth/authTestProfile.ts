@@ -1,4 +1,3 @@
-
 import { UserProfile } from './authTypes';
 
 export const getInitialTestProfile = (): { user: any; profile: UserProfile } | null => {
@@ -9,14 +8,11 @@ export const getInitialTestProfile = (): { user: any; profile: UserProfile } | n
       if (testProfile && testProfile.uid) {
         const mockUser: any = {
           uid: testProfile.uid,
-          email: testProfile.email || `${testProfile.uid}@samambaia.bzh`,
+          email: testProfile.email || `${testProfile.uid}@o-girador.test`,
           displayName: testProfile.displayName || testProfile.uid,
         };
         const role = testProfile.role || (testProfile.canWriteSequenciador ? 'mestre' : 'membre');
         const profile: UserProfile = {
-          groupId: 'Samambaia',
-          groupName: 'Samambaia',
-          mestreId: 'iA0SweEHyOPzAPGIDVZdeKAV2mk1',
           canWriteSequenciador: Boolean(testProfile.canWriteSequenciador),
           ...testProfile,
           role,

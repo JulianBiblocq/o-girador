@@ -3,7 +3,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useWizardStore } from '../../../stores/useWizardStore';
 import { useDispositionStore } from '../../../stores/useDispositionStore';
 import { DispositionVisibility, PlacedInstrumentConfig } from '../../../types/disposition.types';
-import { isLegacySamambaiaGroup } from '../../../utils/tenantGroupHelpers';
+import { normalizeGroupId } from '../../../utils/tenantGroupHelpers';
 import { guardFeatureWithModal } from '../../../utils/cloudWriteGuard';
 
 interface UseSaveDispositionParams {
@@ -66,10 +66,7 @@ export function useSaveDispositionAction({ lang, onSuccess, onClose }: UseSaveDi
       const ownerId = userProfile?.uid || currentUser?.uid || 'local';
       const authorName = userProfile?.displayName || (ownerId === 'local' ? 'Local' : 'Mestre');
       const canWrite = Boolean((userProfile as any)?.canWriteSequenciador);
-      const rawGroupId = userProfile?.groupId ? String(userProfile.groupId).trim() : null;
-      const groupId = rawGroupId
-        ? (isLegacySamambaiaGroup(rawGroupId) ? 'samambaia' : rawGroupId.toLowerCase())
-        : null;
+      const groupId = normalizeGroupId(userProfile?.groupId);
 
       await addDisposition(
         {

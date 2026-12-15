@@ -1,7 +1,7 @@
 {
-  "name": "O Girador - Sequenciador de Maracatu de Baque Virado",
+  "name": "O Girador — Sequenciador de Percussões Brasileiras",
   "short_name": "Sequenciador",
-  "description": "Sequenciador interativo de ritmos de Maracatu de Baque Virado. Crie, visualize e escute padrões rítmicos.",
+  "description": "Sequenciador circular e estúdio de treino para percussões brasileiras e coletivos rítmicos (Maracatu, Batucada, Samba, Samba-Reggae, Capoeira). Crie, visualize e escute padrões rítmicos.",
   "start_url": "/",
   "scope": "/",
   "icons": [
@@ -25,7 +25,7 @@
     }
   ],
   "share_target": {
-    "action": "/o-girador/",
+    "action": "/",
     "method": "GET",
     "enctype": "application/x-www-form-urlencoded",
     "params": {

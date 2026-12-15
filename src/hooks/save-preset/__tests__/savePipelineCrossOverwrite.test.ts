@@ -6,7 +6,6 @@
  */
 // @ts-ignore — vitest est exécuté via npx vitest hors devDependencies locales
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OFFICIAL_MESTRE_UID } from '../../../utils/presetPermissions';
 import {
   resolveInitialSaveName,
   shouldDetachAutosaveCloudId,
@@ -53,17 +52,19 @@ import {
   resetApplyPresetGenerationForTests,
 } from '../../../contexts/audio/audioPresetApplier';
 
+const TEST_MESTRE_UID = 'uid-mestre-pipeline-test';
+
 const MESTRE_PROFILE = {
-  uid: OFFICIAL_MESTRE_UID,
+  uid: TEST_MESTRE_UID,
   role: 'mestre',
-  groupId: 'samambaia',
+  groupId: 'batucada-sol',
   canWriteSequenciador: true,
 };
 
 const CATALOG: any[] = [
-  { id: '_convencao_2', name: 'Convenção 2', ownerId: OFFICIAL_MESTRE_UID, isLocked: true },
-  { id: 'Z2JtcmF9VgVTgNf4C9BV', name: 'De Norte a Sul', ownerId: OFFICIAL_MESTRE_UID, isLocked: false },
-  { id: 'nawSahyNqRJK09bwmbHu', name: 'Senhor do Rosario', ownerId: OFFICIAL_MESTRE_UID, isLocked: true },
+  { id: '_convencao_2', name: 'Convenção 2', ownerId: TEST_MESTRE_UID, isLocked: true },
+  { id: 'Z2JtcmF9VgVTgNf4C9BV', name: 'De Norte a Sul', ownerId: TEST_MESTRE_UID, isLocked: false },
+  { id: 'nawSahyNqRJK09bwmbHu', name: 'Senhor do Rosario', ownerId: TEST_MESTRE_UID, isLocked: true },
 ];
 
 describe('Pipeline de sauvegarde — Verrous anti-écrasement croisé & atomicité', () => {
@@ -142,8 +143,8 @@ describe('Pipeline de sauvegarde — Verrous anti-écrasement croisé & atomicit
       userProfile: MESTRE_PROFILE,
       policy: { canPublishToGroup: true, isSuperAdmin: false, canUploadVocalCloud: true } as any,
       isMestre: true,
-      effectiveMestreId: OFFICIAL_MESTRE_UID,
-      effectiveGroupId: 'samambaia',
+      effectiveMestreId: TEST_MESTRE_UID,
+      effectiveGroupId: 'batucada-sol',
       activePreset: CATALOG[0],
       loadedMorceauId: '_convencao_2',
       isUpdateInPlace: true,

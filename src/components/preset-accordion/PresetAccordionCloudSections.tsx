@@ -46,7 +46,7 @@ export const PresetAccordionCloudSections: React.FC<PresetAccordionCloudSections
     <>
       {p.showGroupCatalogue && (
         <PresetAccordionSection
-          testId="group-catalog-samambaia"
+          testId="group-catalog-section"
           isOpen={p.isGroupOpen} onToggle={p.onToggleGroup}
           title={p.groupTitle} countLabel={String(p.tiers.groupItems.length)} logo={p.groupLogo || '/o-girador-logo.webp'}
           items={p.tiers.groupItems} itemIcon=""

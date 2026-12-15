@@ -1,9 +1,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { telemetryService } from '../../services/telemetryService';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 export const GlobalErrorListener: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const lang = useSequencerStore((s) => s.lang);
+  const isPt = lang === 'pt';
 
   useEffect(() => {
     const sendTelemetry = (type: string, message: string, stack?: string) => {
@@ -52,14 +55,19 @@ export const GlobalErrorListener: React.FC = () => {
       boxSizing: 'border-box'
     }}>
       <h1 style={{ fontSize: '20px', borderBottom: '2px solid #f4ecd8', paddingBottom: '0.5rem', marginBottom: '1rem', fontFamily: 'sans-serif' }}>
-        ERREUR ASYNCHRONE DETECTEE (TABLETTE)
+        {isPt ? 'ERRO ASSÍNCRONO DETECTADO' : 'ERREUR ASYNCHRONE DÉTECTÉE'}
       </h1>
-      <p>L'application a détecté une erreur hors du cycle de rendu standard :</p>
+      <p>
+        {isPt
+          ? 'O aplicativo detectou um erro fora do ciclo padrão de renderização:'
+          : "L'application a détecté une erreur hors du cycle de rendu standard :"}
+      </p>
       <pre style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '1rem', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.2)' }}>
         {errorMsg}
       </pre>
       <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
-        <button 
+        <button
+          type="button"
           onClick={() => setErrorMsg(null)}
           style={{
             padding: '0.5rem 1.2rem',
@@ -71,9 +79,10 @@ export const GlobalErrorListener: React.FC = () => {
             boxShadow: '3px 3px 0 #000'
           }}
         >
-          Fermer / Ignorer
+          {isPt ? 'Fechar / Ignorar' : 'Fermer / Ignorer'}
         </button>
-        <button 
+        <button
+          type="button"
           onClick={() => window.location.reload()}
           style={{
             padding: '0.5rem 1.2rem',
@@ -84,7 +93,7 @@ export const GlobalErrorListener: React.FC = () => {
             cursor: 'pointer'
           }}
         >
-          Recharger
+          {isPt ? 'Recarregar' : 'Recharger'}
         </button>
       </div>
     </div>

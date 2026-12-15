@@ -1,4 +1,5 @@
-import React, { Component, ErrorInfo, ReactNode } from "react";
+import React, { ErrorInfo, ReactNode } from 'react';
+import { useSequencerStore } from '../stores/useSequencerStore';
 
 interface Props {
   children: ReactNode;
@@ -77,6 +78,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      const isPt = useSequencerStore.getState().lang === 'pt';
       const errorMsg = String(this.state.error?.message || this.state.error || '').toLowerCase();
       const isChunkLoadError =
         errorMsg.includes('dynamically imported module') ||
@@ -89,18 +91,22 @@ export class ErrorBoundary extends React.Component<Props, State> {
       if (isChunkLoadError) {
         return (
           <div className="p-4 border-2 border-[#b33939] bg-[#f4ecd8] text-[#1a1a1a] m-4 rounded shadow-[3px_3px_0_#1a1a1a] z-50 font-cactus text-sm flex flex-col items-center justify-center gap-3">
-            <span className="text-2xl"></span>
             <div className="text-center">
-              <h3 className="font-bold text-base text-[#b33939] mb-1">Mise à jour requise / Atualização necessária</h3>
+              <h3 className="font-bold text-base text-[#b33939] mb-1">
+                {isPt ? 'Atualização necessária' : 'Mise à jour requise'}
+              </h3>
               <p className="font-mono text-xs opacity-80">
-                Une nouvelle version de l'application a été déployée sur le serveur.
+                {isPt
+                  ? 'Uma nova versão do aplicativo foi publicada no servidor.'
+                  : "Une nouvelle version de l'application a été déployée sur le serveur."}
               </p>
             </div>
             <button
+              type="button"
               onClick={this.handleForceUpdate}
               className="px-4 py-2 bg-[#b33939] text-[#f4ecd8] font-bold text-xs uppercase tracking-wider rounded border border-[#1a1a1a] shadow-[2px_2px_0_#1a1a1a] hover:brightness-110 active:translate-y-0.5 cursor-pointer transition-all"
             >
-              Recharger pour mettre à jour / Recarregar
+              {isPt ? 'Recarregar para atualizar' : 'Recharger pour mettre à jour'}
             </button>
           </div>
         );
@@ -111,12 +117,15 @@ export class ErrorBoundary extends React.Component<Props, State> {
       }
       return this.props.fallback || (
         <div className="p-4 bg-red-900/20 border border-red-500 rounded text-red-400 font-cactus text-sm">
-          Une erreur est survenue dans cette partie de l'interface.
-          <button 
+          {isPt
+            ? 'Ocorreu um erro nesta parte da interface.'
+            : "Une erreur est survenue dans cette partie de l'interface."}
+          <button
+            type="button"
             className="block mt-2 underline cursor-pointer"
             onClick={() => this.setState({ hasError: false, error: null })}
           >
-            Réessayer
+            {isPt ? 'Tentar novamente' : 'Réessayer'}
           </button>
         </div>
       );

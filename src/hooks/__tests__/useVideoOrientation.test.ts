@@ -161,7 +161,7 @@ describe('useVideoOrientation — détection auto, oEmbed, priorité sauvegardé
   it('réinitialise videoOrientation sur auto lorsque l URL vidéo change dans metadata', () => {
     const meta = {
       toada: 'Convenção 2',
-      nacao: 'Samambaia',
+      nacao: 'Estrela Brilhante',
       compositor: 'Mestre',
       ritmo: 'Luanda',
       youtubeUrl: 'https://www.youtube.com/watch?v=OldVideo123',

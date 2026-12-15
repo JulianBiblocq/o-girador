@@ -1,7 +1,7 @@
-
 import { db } from '../../firebase/config';
 import { collection, addDoc, deleteDoc, doc, updateDoc, getDoc, query, where, getCountFromServer } from 'firebase/firestore';
 import { BalancoPreset } from '../../types';
+import { normalizeGroupId } from '../../utils/tenantGroupHelpers';
 import { CLOUD_BALANCOS_COLLECTION } from './cloudBalancosFetcher';
 
 export async function saveBalancoToCloud(
@@ -11,57 +11,46 @@ export async function saveBalancoToCloud(
   canWriteSequenciador?: boolean
 ): Promise<string> {
   const { ownerId, name, offsets, division, visibility, groupId, packId, authorName } = balancoData;
-  if (!ownerId) throw new Error("Utilisateur non connecté");
+  if (!ownerId) throw new Error('Utilisateur non connecté');
 
   if (!existingDocId && (!userRole || userRole === 'visiteur')) {
     const collRef = collection(db, CLOUD_BALANCOS_COLLECTION);
     const q = query(collRef, where('ownerId', '==', ownerId));
     const snapshot = await getCountFromServer(q);
     if (snapshot.data().count >= 5) {
-      throw new Error("Vous avez atteint la limite de 5 balanços gratuits");
+      throw new Error('Vous avez atteint la limite de 5 balanços gratuits');
     }
   }
 
-  let effectiveGroupId = groupId ? groupId.trim() : '';
-  const isSamambaiaGroup =
-    ownerId === 'iA0SweEHyOPzAPGIDVZdeKAV2mk1' ||
-    effectiveGroupId.toLowerCase().includes('samambaia') ||
-    effectiveGroupId.toLowerCase().includes('sammbia') ||
-    Boolean(canWriteSequenciador);
-
-  if (isSamambaiaGroup) {
-    effectiveGroupId = 'samambaia';
-  } else if (effectiveGroupId) {
-    effectiveGroupId = effectiveGroupId.toLowerCase();
-  }
-
-  const defaultVis = (isSamambaiaGroup || canWriteSequenciador) ? 'mestre_group' : 'private';
+  const effectiveGroupId = normalizeGroupId(groupId);
+  const roleNorm = String(userRole || '').trim().toLowerCase();
+  const isPrivileged = roleNorm === 'mestre' || roleNorm === 'mestri' || roleNorm === 'admin' || roleNorm === 'super-admin';
+  const defaultVis = effectiveGroupId && (isPrivileged || canWriteSequenciador) ? 'mestre_group' : 'private';
 
   const payload = {
-    name: name || "Balanço Sans Nom",
+    name: name || 'Balanço Sans Nom',
     offsets: offsets || [0, 8, -29, -58],
     division: division || 16,
-    ownerId: ownerId || "",
-    authorId: ownerId || "",
-    uid: ownerId || "",
-    authorName: authorName || "",
+    ownerId: ownerId || '',
+    authorId: ownerId || '',
+    uid: ownerId || '',
+    authorName: authorName || '',
     visibility: visibility || defaultVis,
-    groupId: effectiveGroupId || null,
+    groupId: effectiveGroupId,
     packId: packId || null,
-    updatedAt: Date.now()
+    updatedAt: Date.now(),
   };
 
   if (existingDocId) {
     const docRef = doc(db, CLOUD_BALANCOS_COLLECTION, existingDocId);
     await updateDoc(docRef, payload);
     return existingDocId;
-  } else {
-    const docRef = await addDoc(collection(db, CLOUD_BALANCOS_COLLECTION), {
-      ...payload,
-      createdAt: Date.now()
-    });
-    return docRef.id;
   }
+  const docRef = await addDoc(collection(db, CLOUD_BALANCOS_COLLECTION), {
+    ...payload,
+    createdAt: Date.now(),
+  });
+  return docRef.id;
 }
 
 export async function deleteCloudBalanco(balancoId: string): Promise<void> {
@@ -84,7 +73,7 @@ export async function getCloudBalancoData(balancoId: string): Promise<BalancoPre
       offsets: data.offsets || [0, 8, -29, -58],
       isFactory: false,
       createdAt: data.createdAt,
-      updatedAt: data.updatedAt
+      updatedAt: data.updatedAt,
     };
   }
   return null;

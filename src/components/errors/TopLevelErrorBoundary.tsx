@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { telemetryService } from '../../services/telemetryService';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 export class TopLevelErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -24,6 +25,7 @@ export class TopLevelErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
+      const isPt = useSequencerStore.getState().lang === 'pt';
       return (
         <div style={{
           position: 'fixed',
@@ -40,14 +42,15 @@ export class TopLevelErrorBoundary extends React.Component<
           boxSizing: 'border-box'
         }}>
           <h1 style={{ fontSize: '20px', borderBottom: '2px solid #f4ecd8', paddingBottom: '0.5rem', marginBottom: '1rem', fontFamily: 'sans-serif' }}>
-            ERREUR CRITIQUE DE RENDU (REACT)
+            {isPt ? 'ERRO CRÍTICO DE RENDERIZAÇÃO (REACT)' : 'ERREUR CRITIQUE DE RENDU (REACT)'}
           </h1>
-          <p><strong>Message :</strong> {this.state.error?.message}</p>
-          <p><strong>Détails :</strong></p>
+          <p><strong>{isPt ? 'Mensagem:' : 'Message :'}</strong> {this.state.error?.message}</p>
+          <p><strong>{isPt ? 'Detalhes:' : 'Détails :'}</strong></p>
           <pre style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '1rem', overflowX: 'auto', whiteSpace: 'pre-wrap', border: '1px solid rgba(255,255,255,0.2)' }}>
             {this.state.error?.stack}
           </pre>
-          <button 
+          <button
+            type="button"
             onClick={() => window.location.reload()}
             style={{
               marginTop: '1.5rem',
@@ -60,7 +63,7 @@ export class TopLevelErrorBoundary extends React.Component<
               boxShadow: '3px 3px 0 #000'
             }}
           >
-            Recharger l'application
+            {isPt ? 'Recarregar o aplicativo' : "Recharger l'application"}
           </button>
         </div>
       );

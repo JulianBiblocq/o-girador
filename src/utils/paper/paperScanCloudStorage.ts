@@ -3,6 +3,7 @@
  */
 import { auth, db } from '../../firebase/config';
 import { collection, doc, setDoc, deleteDoc, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
+import { resolveActiveUploadGroupId } from '../../services/storageUploadMetadata';
 import { PaperPreset } from '../../types/paperWorkshop.types';
 import { PaperInjectOptions } from './paperTrackBuilder';
 import { savePresetToCloud } from '../../cloudLibrary';
@@ -22,6 +23,9 @@ export interface PaperScanDraftDocument {
   id: string;
   title: string;
   authorUid?: string;
+  ownerId?: string;
+  uid?: string;
+  groupId?: string;
   updatedAt: number;
   deviceType: 'mobile' | 'desktop';
   isDraft: true;
@@ -54,8 +58,16 @@ export async function savePaperScanDraft(draft: PaperScanDraftDocument): Promise
   local.unshift(draft);
   saveLocalDrafts(local);
 
-  const uid = auth.currentUser?.uid || draft.authorUid || '';
-  const docData = { ...draft, authorUid: uid, ownerId: uid, uid, updatedAt: Date.now() };
+  const uid = auth?.currentUser?.uid || draft.authorUid || '';
+  const resolvedGroupId = resolveActiveUploadGroupId(draft.groupId);
+  const docData: PaperScanDraftDocument = {
+    ...draft,
+    authorUid: uid,
+    ownerId: uid,
+    uid,
+    ...(resolvedGroupId ? { groupId: resolvedGroupId } : {}),
+    updatedAt: Date.now(),
+  };
 
   if (uid) {
     try {

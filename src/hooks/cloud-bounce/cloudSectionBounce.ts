@@ -3,6 +3,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { doc, updateDoc } from 'firebase/firestore';
 import { storage, db } from '../../firebase/config';
 import { telemetryService } from '../../services/telemetryService';
+import { buildStorageUploadMetadata } from '../../services/storageUploadMetadata';
 import { SavedSectionData } from '../../types';
 import { CLOUD_SECTIONS_COLLECTION } from '../../cloudSections';
 import { instrumentsConfig } from '../../data';
@@ -16,7 +17,8 @@ import { scheduleSectionStrokes } from './cloudSectionScheduler';
 export async function renderAndUploadSectionBounce(
   sectionId: string,
   sectionData: SavedSectionData,
-  baseBpm: number
+  baseBpm: number,
+  groupId?: string | null
 ): Promise<string | null> {
   let dureeTotaleSec = 0;
   const measureStartTimes: number[] = [];
@@ -118,7 +120,10 @@ export async function renderAndUploadSectionBounce(
   let audioUrl: string | null = null;
   try {
     const storageRef = ref(storage, `bounces/sections/${sectionId}.webm`);
-    await uploadBytes(storageRef, webmBlob, { contentType: 'audio/webm' });
+    const uploadMetadata = buildStorageUploadMetadata('audio/webm', {
+      groupId: groupId ?? (sectionData as { groupId?: string })?.groupId,
+    });
+    await uploadBytes(storageRef, webmBlob, uploadMetadata);
     audioUrl = await getDownloadURL(storageRef);
   } catch (uploadErr: any) {
     telemetryService.logError(uploadErr, 'useCloudAudioBounce_Section_StorageUpload');

@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { TrainingProgram } from '../../types/trainings';
 import { generateTrainingStages } from '../../utils/trainingCalculator';
 import { fetchTrainingsByPreset } from '../../services/cloudTrainings';
-import { isLegacySamambaiaGroup } from '../../utils/tenantGroupHelpers';
+import { normalizeGroupId } from '../../utils/tenantGroupHelpers';
 import { resolveUserAccessPolicy } from '../../utils/userAccessPolicy';
 import { guardFeatureWithModal } from '../../utils/cloudWriteGuard';
 import { executeSaveMestreTraining, executeDeleteMestreTraining } from './mestreTrainingApiHelpers';
@@ -51,9 +51,8 @@ export const useMestreTrainingLogic = (
   }, [audioPresetName, metadataToada]);
 
   const effectiveGroupId = useMemo(() => {
-    const raw = (userProfile?.groupId || '').trim();
-    if (!raw) return userProfile?.uid || '';
-    return isLegacySamambaiaGroup(raw) ? 'samambaia' : raw.toLowerCase();
+    const normalized = normalizeGroupId(userProfile?.groupId);
+    return normalized || userProfile?.uid || '';
   }, [userProfile?.groupId, userProfile?.uid]);
 
   const loadTrainings = useCallback(async () => {
