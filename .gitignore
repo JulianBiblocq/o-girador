@@ -21,3 +21,4 @@ codebase-*.txt
 output/
 backups/*.wav
 backups/recup_*.json
+backups/presets/presets_backup_*.json
