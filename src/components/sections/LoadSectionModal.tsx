@@ -17,7 +17,7 @@ export const LoadSectionModal: React.FC<LoadSectionModalProps> = ({ insertAtMeas
       <div className="bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-2 border-[var(--cordel-border)] p-5 max-w-lg w-full rounded-sm cordel-shadow flex flex-col max-h-[82vh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-center mb-3 pb-2 border-b border-[var(--cordel-border)]/30">
           <h3 className="font-cactus text-2xl font-bold">{lang === 'fr' ? 'Importer une Section' : 'Importar uma Seção'}</h3>
-          <button type="button" onClick={onClose} className="p-1 hover:opacity-75 cursor-pointer" aria-label="Fermer"><X size={20} /></button>
+          <button type="button" onClick={onClose} className="p-1 hover:opacity-75 cursor-pointer" aria-label={lang === 'fr' ? 'Fermer' : 'Fechar'}><X size={20} /></button>
         </div>
         {!s.isLoading && s.sections.length > 0 && (
           <LoadSectionOptionsPanel

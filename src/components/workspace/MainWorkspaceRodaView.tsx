@@ -14,9 +14,9 @@ import { WorkspacePistasOverlay } from './WorkspacePistasOverlay';
 import { useWorkspacePistasProps } from './useWorkspacePistasProps';
 import { FocusBalancoDrawer } from '../focus-balanco/FocusBalancoDrawer';
 
-const renderFallback = (fr: string, pt: string) => (
+const renderFallback = (fr: string, pt: string, lang: string) => (
   <div className="p-3 border-2 border-[var(--cordel-status-danger)] bg-[var(--cordel-surface)] text-[var(--cordel-status-danger)] m-2 rounded font-mono text-xs z-50">
-    <p>Erreur / Erro: "{fr}" / "{pt}"</p>
+    <p>{lang === 'pt' ? `Erro: "${pt}"` : `Erreur : "${fr}"`}</p>
   </div>
 );
 
@@ -93,14 +93,14 @@ export const MainWorkspaceRodaView: React.FC<MainWorkspaceRodaViewProps> = ({
               showReverseTracksBtn
               className="w-full shrink-0"
               rightAction={isUnder1280 && !isDrawerOpenUnder1280 ? (
-                <button type="button" onClick={handleOpenDrawer} className="h-8 px-2 border border-[var(--cordel-border)] bg-[var(--cordel-card-btn-bg)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] text-[10px] font-cactus font-bold flex items-center gap-1 shadow-[1px_1px_0_var(--cordel-shadow-color)] cursor-pointer shrink-0" title="Informations">
+                <button type="button" onClick={handleOpenDrawer} className="h-8 px-2 border border-[var(--cordel-border)] bg-[var(--cordel-card-btn-bg)] hover:bg-[var(--cordel-text)] hover:text-[var(--cordel-bg)] text-[10px] font-cactus font-bold flex items-center gap-1 shadow-[1px_1px_0_var(--cordel-shadow-color)] cursor-pointer shrink-0" title={lang === 'pt' ? 'Informações' : 'Informations'}>
                   <Info size={12} /><span>INFOS</span>
                 </button>
               ) : null}
             />
           )}
           <div className="flex-1 min-h-0 w-full relative overflow-hidden">
-            <ErrorBoundary fallback={renderFallback('Roda', 'Roda')}>
+            <ErrorBoundary fallback={renderFallback('Roda', 'Roda', lang)}>
               <CircleSequencer isMobile={isMobile} mestreSignals={filteredMestreSignals} isActive={viewMode === 'roda' && (isMobile || !isPistasOpen)} />
             </ErrorBoundary>
             {!isMobile && isRodaWorkspaceActive && (
@@ -117,7 +117,7 @@ export const MainWorkspaceRodaView: React.FC<MainWorkspaceRodaViewProps> = ({
         </div>
       )}
       {(!isMobile || mobileTab === 'toada') && (
-        <ErrorBoundary fallback={renderFallback('Panneau Latéral', 'Painel Lateral')}>
+        <ErrorBoundary fallback={renderFallback('Panneau Latéral', 'Painel Lateral', lang)}>
           {isUnder1280 && !isMobile ? (
             isDrawerOpenUnder1280 ? (
               <>

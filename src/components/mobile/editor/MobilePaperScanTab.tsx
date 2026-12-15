@@ -109,7 +109,11 @@ export const MobilePaperScanTab: React.FC<Props> = ({ onOpenBlankSheets, onOpenP
                 <Check size={10} /> <span>{lang === 'fr' ? 'Valider' : 'Validar'}</span>
               </button>
             </div>
-          ) : <span className="text-[var(--cordel-text-muted)] text-[9px]">Tap: {tMobile(lang, 'vigilancePoint')} | Long: Frappe</span>}
+          ) : (
+            <span className="text-[var(--cordel-text-muted)] text-[9px]">
+              {lang === 'pt' ? `Toque: ${tMobile(lang, 'vigilancePoint')} | Longo: Golpe` : `Tap: ${tMobile(lang, 'vigilancePoint')} | Long: Frappe`}
+            </span>
+          )}
         </div>
         <MobilePaperScanGrid
           displayedPupitres={displayedPupitres}

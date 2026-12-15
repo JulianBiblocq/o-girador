@@ -98,7 +98,7 @@ export const EditSignalModal: React.FC<EditSignalModalProps> = ({
   return (
     <div className="fixed inset-0 bg-[var(--cordel-ink-dark)]/75 z-[310] flex items-center justify-center p-3 select-none font-sans overflow-y-auto">
       <div className="bg-[var(--cordel-bg)] text-[var(--cordel-text)] border-4 border-[var(--cordel-border)] cordel-shadow max-w-2xl w-full p-4 md:p-6 flex flex-col gap-4 relative animate-fade-in my-auto max-h-[92vh] overflow-y-auto">
-        <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 text-lg font-bold hover:text-[var(--cordel-accent-readable)] cursor-pointer w-7 h-7 flex items-center justify-center border border-[var(--cordel-border)]/30">
+        <button type="button" onClick={onClose} aria-label={lang === 'pt' ? 'Fechar' : 'Fermer'} className="absolute top-3 right-3 text-lg font-bold hover:text-[var(--cordel-accent-readable)] cursor-pointer w-7 h-7 flex items-center justify-center border border-[var(--cordel-border)]/30">
           <X size={16} />
         </button>
         <div className="border-b-2 border-[var(--cordel-border)] pb-2 pr-8">
@@ -113,7 +113,7 @@ export const EditSignalModal: React.FC<EditSignalModalProps> = ({
               <Tag size={12} />
               <span>{lang === 'fr' ? 'Nom du signal :' : 'Nome do sinal :'}</span>
             </label>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du geste..." className="bg-[var(--cordel-surface-elevated)] border-2 border-[var(--cordel-border)] p-2 text-xs md:text-sm font-bold text-[var(--cordel-text)] outline-none" required />
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={lang === 'pt' ? 'Nome do gesto...' : 'Nom du geste...'} className="bg-[var(--cordel-surface-elevated)] border-2 border-[var(--cordel-border)] p-2 text-xs md:text-sm font-bold text-[var(--cordel-text)] outline-none" required />
           </div>
           <EditSignalPreview resolvedImage={resolvedImage} showSealFallback={imgError || !resolvedImage} initials={initials} signalName={signal.name} isSinglePhoto={isSinglePhoto} isReprocessing={isReprocessing} activeFrameIdx={activeFrameIdx} totalFramesCount={rawFrames?.length || signal.frames?.length || 1} framesList={reprocessedFrames.length > 0 ? reprocessedFrames : (signal.frames || [])} bpm={bpm} lang={lang} onSelectFrame={setActiveFrameIdx} onImgError={() => setImgError(true)} />
           {hasRawFrames && (

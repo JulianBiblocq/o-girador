@@ -9,6 +9,8 @@ export interface ThemeColorVariant {
 export interface EqBandDefinition {
   color: string;
   label: string;
+  labelFr?: string;
+  labelPt?: string;
 }
 
 export interface MixerThemeDefinition {

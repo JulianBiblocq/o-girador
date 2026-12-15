@@ -101,7 +101,11 @@ export function useBalancoManager(
           message: lang === 'fr' ? `Le preset « ${finalName} » est synchronisé dans votre collection Cloud.` : `O preset « ${finalName} » foi sincronizado na Nuvem.`
         });
       } catch (err: any) {
-        setStatusFeedback({ type: 'error', title: 'Erreur', message: err?.message || 'Erreur inconnue' });
+        setStatusFeedback({
+          type: 'error',
+          title: lang === 'pt' ? 'Erro' : 'Erreur',
+          message: err?.message || (lang === 'pt' ? 'Erro desconhecido' : 'Erreur inconnue'),
+        });
       } finally { setIsSaving(false); }
     }
   };

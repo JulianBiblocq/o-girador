@@ -3,6 +3,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 interface ToastPayload {
   type: 'success' | 'error' | 'info';
@@ -11,6 +12,7 @@ interface ToastPayload {
 
 export const SatelliteToastBanner: React.FC = () => {
   const [toast, setToast] = useState<ToastPayload | null>(null);
+  const lang = useSequencerStore((s) => s.lang);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -52,7 +54,7 @@ export const SatelliteToastBanner: React.FC = () => {
       <button
         type="button"
         onClick={() => setToast(null)}
-        aria-label="Fermer"
+        aria-label={lang === 'pt' ? 'Fechar' : 'Fermer'}
         className="p-0.5 opacity-80 hover:opacity-100 cursor-pointer"
       >
         <X size={14} />

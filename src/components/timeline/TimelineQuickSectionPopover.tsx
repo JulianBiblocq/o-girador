@@ -33,7 +33,7 @@ export const TimelineQuickSectionPopover = React.memo<TimelineQuickSectionPopove
         <span className="text-[9px] font-bold uppercase tracking-wider opacity-80">
           {lang === 'fr' ? `NOUVELLE SECTION (M. ${quickSectionRange.start + 1} - ${quickSectionRange.end + 1})` : `NOVA SEÇÃO (C. ${quickSectionRange.start + 1} - ${quickSectionRange.end + 1})`}
         </span>
-        <button type="button" className="text-xs hover:text-[var(--cordel-status-danger)] font-bold cursor-pointer" onClick={onClose} aria-label="Fermer"><X size={14} /></button>
+        <button type="button" className="text-xs hover:text-[var(--cordel-status-danger)] font-bold cursor-pointer" onClick={onClose} aria-label={lang === 'fr' ? 'Fermer' : 'Fechar'}><X size={14} /></button>
       </div>
 
       <div className="flex flex-col gap-1">

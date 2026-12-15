@@ -3,6 +3,7 @@ import { getVisualStrokeSymbol } from '../../../data';
 import { computeRodaStepAngles, getRodaMeasureGeometry } from '../../../utils/rodaTimeSigGeometry';
 import { formatStrokeSymbol } from '../../circle-sequencer/percussionSatelliteHelpers';
 import { RodaSheetMeasureItem, RodaSheetTrackInfo } from './rodaSheetTypes';
+import { useSequencerStore } from '../../../stores/useSequencerStore';
 
 interface MiniRodaPrintCardProps {
   item: RodaSheetMeasureItem;
@@ -26,6 +27,7 @@ function buildGougePointsAttr(cx: number, cy: number, r: number, seed: number): 
 export const MiniRodaPrintCard: React.FC<MiniRodaPrintCardProps> = ({
   item, tracks, isLeftHanded = false, compact = false, onHideCard, hideTitle,
 }) => {
+  const isPt = useSequencerStore((s) => s.lang) === 'pt';
   const cx = 110, cy = 110, outerR = 94, innerR = 32;
   const nTracks = Math.max(1, tracks.length), radialSpan = outerR - innerR;
   const geom = getRodaMeasureGeometry(item.timeSig);
@@ -44,7 +46,7 @@ export const MiniRodaPrintCard: React.FC<MiniRodaPrintCardProps> = ({
     >
       {onHideCard && (
         <button
-          type="button" onClick={() => onHideCard(item.key)} title={hideTitle || 'Masquer cette Roda de la planche'}
+          type="button" onClick={() => onHideCard(item.key)} title={hideTitle || (isPt ? 'Ocultar esta Roda da prancha' : 'Masquer cette Roda de la planche')}
           className="print:hidden absolute top-1 right-1 w-5 h-5 flex items-center justify-center bg-[var(--cordel-paper-surface)] hover:bg-[var(--cordel-wood)] text-[var(--cordel-paper-ink)] hover:text-[var(--cordel-on-accent)] border border-[var(--cordel-paper-ink)] font-mono font-black text-xs leading-none cursor-pointer z-10 shadow-[1px_1px_0px_var(--cordel-paper-ink)] transition-colors"
         >×</button>
       )}

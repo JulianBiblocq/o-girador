@@ -62,7 +62,7 @@ export const PaperScanCordelDialog: React.FC<Props> = ({
             {type === 'prompt_key' ? <KeyRound size={18} className="text-[var(--cordel-accent)]" /> : <AlertTriangle size={18} className="text-[var(--cordel-accent)]" />}
             <span className="font-bold text-xs uppercase tracking-wider">{title || defaultTitle}</span>
           </div>
-          <button type="button" onClick={handleClose} className="p-1 hover:bg-[var(--cordel-accent)] hover:text-[var(--cordel-on-accent)] transition-colors cursor-pointer" aria-label="Fermer">
+          <button type="button" onClick={handleClose} className="p-1 hover:bg-[var(--cordel-accent)] hover:text-[var(--cordel-on-accent)] transition-colors cursor-pointer" aria-label={isFr ? 'Fermer' : 'Fechar'}>
             <X size={18} />
           </button>
         </div>
@@ -71,7 +71,7 @@ export const PaperScanCordelDialog: React.FC<Props> = ({
 
         {techCode && (
           <div className="text-[11px] font-mono opacity-75 bg-[var(--cordel-surface)] p-2 border border-[var(--cordel-border)] mb-3">
-            Code : {techCode}
+            {isFr ? 'Code :' : 'Código:'} {techCode}
           </div>
         )}
 
@@ -81,7 +81,7 @@ export const PaperScanCordelDialog: React.FC<Props> = ({
               type="text"
               value={val}
               onChange={(e) => setVal(e.target.value)}
-              placeholder="Collez votre clé ici..."
+              placeholder={isFr ? 'Collez votre clé ici...' : 'Cole sua chave aqui...'}
               className="w-full border-2 border-[var(--cordel-border)] bg-[var(--cordel-surface)] text-[var(--cordel-text)] px-3 py-2 text-sm font-mono mb-4 outline-none focus:border-[var(--cordel-accent)]"
               autoFocus
             />

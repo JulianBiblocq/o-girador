@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { PaperPreset } from '../../types/paperWorkshop.types';
 import { PaperInjectOptions, detectActivePaperRoles } from '../../utils/paper/paperTrackBuilder';
 import { useWorkspaceTemplateStore } from '../../stores/useWorkspaceTemplateStore';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import { PaperInjectTogglesGroup } from './PaperInjectTogglesGroup';
 
 const EXTRA_ROLES = [
@@ -25,6 +26,8 @@ interface Props {
 
 export const PaperInjectOptionsBar: React.FC<Props> = ({ preset, options, onChange }) => {
   const [showRolesMenu, setShowRolesMenu] = useState(false);
+  const lang = useSequencerStore((s) => s.lang) || 'fr';
+  const isPt = lang === 'pt';
   const templates = useWorkspaceTemplateStore((s) => s.templates);
   const detected = detectActivePaperRoles(preset);
   const hasAl = detected.has('al') || (detected.has('mc') && detected.has('me') && detected.has('rp'));
@@ -54,6 +57,7 @@ export const PaperInjectOptionsBar: React.FC<Props> = ({ preset, options, onChan
   return (
     <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded bg-[var(--cordel-bg)]/80 border border-[var(--cordel-border)] text-xs text-[var(--cordel-text)] mb-2">
       <PaperInjectTogglesGroup
+        lang={lang}
         hasAl={hasAl} linkAl={linkAl} onToggleAl={() => onChange({ ...options, linkAlfaias: !linkAl })}
         hasCx={hasCx} currentCxMode={currentCxMode} onCycleCx={cycleCxMode}
       />
@@ -64,7 +68,7 @@ export const PaperInjectOptionsBar: React.FC<Props> = ({ preset, options, onChan
           onClick={() => setShowRolesMenu(!showRolesMenu)}
           className="px-2 py-1 rounded border border-[var(--cordel-border)] hover:bg-stone-500/10 font-medium"
         >
-          + Piste ({currentExtras.length}) ▾
+          {isPt ? `+ Faixa (${currentExtras.length}) ▾` : `+ Piste (${currentExtras.length}) ▾`}
         </button>
         {showRolesMenu && (
           <div className="absolute left-0 bottom-full mb-1 z-30 w-36 bg-[var(--cordel-bg)] border border-[var(--cordel-border)] shadow-lg rounded p-1 flex flex-col gap-0.5">
@@ -84,13 +88,13 @@ export const PaperInjectOptionsBar: React.FC<Props> = ({ preset, options, onChan
       </div>
 
       <div className="ml-auto flex items-center gap-1">
-        <span className="text-[10px] opacity-70">Gabarit :</span>
+        <span className="text-[10px] opacity-70">{isPt ? 'Modelo:' : 'Gabarit :'}</span>
         <select
           value={options.mixerTemplateId || ''}
           onChange={(e) => onChange({ ...options, mixerTemplateId: e.target.value || null })}
           className="px-1.5 py-0.5 text-[11px] rounded border border-[var(--cordel-border)] bg-[var(--cordel-bg)] text-[var(--cordel-text)]"
         >
-          <option value="">Standard (Neutre)</option>
+          <option value="">{isPt ? 'Padrão (Neutro)' : 'Standard (Neutre)'}</option>
           {templates.map((tpl) => (
             <option key={tpl.id} value={tpl.id}>{tpl.name}</option>
           ))}

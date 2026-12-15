@@ -36,7 +36,7 @@ export function useCloudAudioBounce() {
     } catch (err: any) {
       console.error('[Cloud Bounce] Pattern Erreur:', err);
       telemetryService.logError(err, 'useCloudAudioBounce_Pattern');
-      setBounceError('Échec de la génération audio');
+      setBounceError(useSequencerStore.getState().lang === 'pt' ? 'Falha na geração de áudio' : 'Échec de la génération audio');
       return null;
     } finally {
       endCloudBounceInFlight();
@@ -57,7 +57,7 @@ export function useCloudAudioBounce() {
     } catch (err: any) {
       console.error('[Cloud Bounce] Section Erreur:', err);
       telemetryService.logError(err, 'useCloudAudioBounce_Section');
-      setBounceError('Échec de la génération audio');
+      setBounceError(useSequencerStore.getState().lang === 'pt' ? 'Falha na geração de áudio' : 'Échec de la génération audio');
       return null;
     } finally {
       endCloudBounceInFlight();
@@ -95,7 +95,7 @@ export function useCloudAudioBounce() {
       if (isBounceAbortError(err)) throw err;
       console.error('[Cloud Bounce] Preset Erreur:', err);
       telemetryService.logError(err, 'useCloudAudioBounce_Preset');
-      setBounceError('Échec de la génération audio');
+      setBounceError(useSequencerStore.getState().lang === 'pt' ? 'Falha na geração de áudio' : 'Échec de la génération audio');
       return null;
     } finally {
       endCloudBounceInFlight();

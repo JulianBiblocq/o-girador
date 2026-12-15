@@ -4,14 +4,14 @@
 import { PaperStepValue } from '../../types/paperWorkshop.types';
 
 export const PRESET_METRICS = [
-  { id: '4/4_16', label: '4/4 Binaire (16 pas)', sig: '4/4', steps: 16, res: [4, 4, 4, 4] },
-  { id: '2/4_8', label: '2/4 Binaire (8 pas)', sig: '2/4', steps: 8, res: [4, 4] },
-  { id: '3/4_12', label: '3/4 Binaire (12 pas)', sig: '3/4', steps: 12, res: [4, 4, 4] },
-  { id: '6/8_6', label: '6/8 Ternaire (6 pas)', sig: '6/8', steps: 6, res: [3, 3] },
-  { id: '12/8_12', label: '12/8 Ternaire (12 pas)', sig: '12/8', steps: 12, res: [3, 3, 3, 3] },
-  { id: '4/4_24', label: '4/4 Sextolets (24 pas)', sig: '4/4', steps: 24, res: [6, 6, 6, 6] },
-  { id: '4/4_20', label: '4/4 Mixte Tremer (20 pas)', sig: '4/4', steps: 20, res: [6, 6, 4, 4] },
-  { id: '4/4_32', label: '4/4 Deux Mesures (32 pas)', sig: '4/4', steps: 32, res: [4, 4, 4, 4, 4, 4, 4, 4] },
+  { id: '4/4_16', labelFr: '4/4 Binaire (16 pas)', labelPt: '4/4 Binário (16 passos)', sig: '4/4', steps: 16, res: [4, 4, 4, 4] },
+  { id: '2/4_8', labelFr: '2/4 Binaire (8 pas)', labelPt: '2/4 Binário (8 passos)', sig: '2/4', steps: 8, res: [4, 4] },
+  { id: '3/4_12', labelFr: '3/4 Binaire (12 pas)', labelPt: '3/4 Binário (12 passos)', sig: '3/4', steps: 12, res: [4, 4, 4] },
+  { id: '6/8_6', labelFr: '6/8 Ternaire (6 pas)', labelPt: '6/8 Ternário (6 passos)', sig: '6/8', steps: 6, res: [3, 3] },
+  { id: '12/8_12', labelFr: '12/8 Ternaire (12 pas)', labelPt: '12/8 Ternário (12 passos)', sig: '12/8', steps: 12, res: [3, 3, 3, 3] },
+  { id: '4/4_24', labelFr: '4/4 Sextolets (24 pas)', labelPt: '4/4 Sextinas (24 passos)', sig: '4/4', steps: 24, res: [6, 6, 6, 6] },
+  { id: '4/4_20', labelFr: '4/4 Mixte Tremer (20 pas)', labelPt: '4/4 Misto Tremer (20 passos)', sig: '4/4', steps: 20, res: [6, 6, 4, 4] },
+  { id: '4/4_32', labelFr: '4/4 Deux Mesures (32 pas)', labelPt: '4/4 Dois Compassos (32 passos)', sig: '4/4', steps: 32, res: [4, 4, 4, 4, 4, 4, 4, 4] },
 ];
 
 export function isNonEmptyStep(val: PaperStepValue | undefined): boolean {

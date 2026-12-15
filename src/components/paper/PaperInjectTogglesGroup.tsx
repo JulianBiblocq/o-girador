@@ -4,6 +4,7 @@
 import React from 'react';
 
 interface Props {
+  lang?: 'fr' | 'pt';
   hasAl: boolean;
   linkAl: boolean;
   onToggleAl: () => void;
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export const PaperInjectTogglesGroup: React.FC<Props> = ({
+  lang = 'fr',
   hasAl,
   linkAl,
   onToggleAl,
@@ -20,6 +22,7 @@ export const PaperInjectTogglesGroup: React.FC<Props> = ({
   currentCxMode,
   onCycleCx,
 }) => {
+  const isPt = lang === 'pt';
   return (
     <>
       {hasAl && (
@@ -31,7 +34,11 @@ export const PaperInjectTogglesGroup: React.FC<Props> = ({
               ? 'bg-[#1a1a1a] text-[#f4ecd8] border-[#1a1a1a] dark:bg-[#f4ecd8] dark:text-[#1a1a1a]'
               : 'bg-transparent text-stone-500 border-stone-400/40 line-through'
           }`}
-          title="Lier Marcante, Meião et Repique dans un groupe ALFAIAS"
+          title={
+            isPt
+              ? 'Vincular Marcante, Meião e Repique em um grupo ALFAIAS'
+              : 'Lier Marcante, Meião et Repique dans un groupe ALFAIAS'
+          }
         >
           <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
@@ -52,10 +59,16 @@ export const PaperInjectTogglesGroup: React.FC<Props> = ({
           }`}
           title={
             currentCxMode === 'caixa_tarol'
-              ? 'Mode Caixa (Maître) + Tarol (Esclave) lié. Clic pour basculer sur 2 Caixas'
+              ? (isPt
+                ? 'Modo Caixa (Mestre) + Tarol (Escravo) vinculados. Clique para alternar para 2 Caixas'
+                : 'Mode Caixa (Maître) + Tarol (Esclave) lié. Clic pour basculer sur 2 Caixas')
               : currentCxMode === 'two_caixas'
-              ? 'Mode 2 Caixas liées G/D. Clic pour délier (Caixas libres)'
-              : 'Caixas libres (non liées). Clic pour lier Cx + Tarol'
+              ? (isPt
+                ? 'Modo 2 Caixas vinculadas E/D. Clique para desvincular (Caixas livres)'
+                : 'Mode 2 Caixas liées G/D. Clic pour délier (Caixas libres)')
+              : (isPt
+                ? 'Caixas livres (não vinculadas). Clique para vincular Cx + Tarol'
+                : 'Caixas libres (non liées). Clic pour lier Cx + Tarol')
           }
         >
           <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -66,8 +79,8 @@ export const PaperInjectTogglesGroup: React.FC<Props> = ({
             {currentCxMode === 'caixa_tarol'
               ? 'Cx + Tarol'
               : currentCxMode === 'two_caixas'
-              ? '2 Caixas (G/D)'
-              : 'Caixas libres'}
+              ? (isPt ? '2 Caixas (E/D)' : '2 Caixas (G/D)')
+              : (isPt ? 'Caixas livres' : 'Caixas libres')}
           </span>
         </button>
       )}

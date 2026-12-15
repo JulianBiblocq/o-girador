@@ -2,6 +2,7 @@
  * Moteur de calage acoustique par 3 bips via micro (< 135 lignes).
  */
 import * as Tone from 'tone';
+import { useSequencerStore } from '../stores/useSequencerStore';
 
 export interface PingResult {
   success: boolean;
@@ -19,7 +20,8 @@ export async function runAcousticPingCalibration(
 
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
-      return { success: false, offsetMs: 0, error: 'Microphone non disponible' };
+      const isPt = useSequencerStore.getState().lang === 'pt';
+      return { success: false, offsetMs: 0, error: isPt ? 'Microfone indisponível' : 'Microphone non disponible' };
     }
 
     stream = await navigator.mediaDevices.getUserMedia({
@@ -107,7 +109,8 @@ export async function runAcousticPingCalibration(
     }
 
     if (measuredDelays.length === 0) {
-      return { success: false, offsetMs: 240, error: 'Signal non capté' };
+      const isPt = useSequencerStore.getState().lang === 'pt';
+      return { success: false, offsetMs: 240, error: isPt ? 'Sinal não captado' : 'Signal non capté' };
     }
 
     measuredDelays.sort((a, b) => a - b);
@@ -116,7 +119,8 @@ export async function runAcousticPingCalibration(
 
     return { success: true, offsetMs: finalOffsetMs };
   } catch (err: any) {
-    return { success: false, offsetMs: 0, error: err?.message || 'Erreur micro' };
+    const isPt = useSequencerStore.getState().lang === 'pt';
+    return { success: false, offsetMs: 0, error: err?.message || (isPt ? 'Erro no microfone' : 'Erreur micro') };
   } finally {
     try { micSource?.disconnect(); } catch (_) {}
     try { filter?.disconnect(); } catch (_) {}

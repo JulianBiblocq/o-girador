@@ -11,6 +11,7 @@ interface TrackInkVolumeSliderProps {
 export const TrackInkVolumeSlider: React.FC<TrackInkVolumeSliderProps> = ({ trackId, volumeVal = 75 }) => {
   const [isDragging, setIsDragging] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
+  const lang = useSequencerStore(state => state.lang);
   const handleTrackVolumeChange = useSequencerStore(state => state.handleTrackVolumeChange);
 
   const calculateVolumeFromEvent = useCallback((clientX: number) => {
@@ -56,7 +57,11 @@ export const TrackInkVolumeSlider: React.FC<TrackInkVolumeSliderProps> = ({ trac
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={handleDoubleClick}
       className="relative w-full h-[14px] flex items-center px-1 cursor-ew-resize z-20 group"
-      title={`Volume: ${faderPositionToDbString(volumeVal)} (Double-clic pour réinitialiser à 0 dB)`}
+      title={
+        lang === 'pt'
+          ? `Volume: ${faderPositionToDbString(volumeVal)} (Clique duplo para redefinir em 0 dB)`
+          : `Volume: ${faderPositionToDbString(volumeVal)} (Double-clic pour réinitialiser à 0 dB)`
+      }
     >
       <div className="relative w-full h-[2px] bg-[#1a1a1a]/25 rounded-full">
         <div

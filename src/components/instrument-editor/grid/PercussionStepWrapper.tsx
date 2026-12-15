@@ -6,6 +6,7 @@ import { Pattern } from '../../../types';
 import { PercussionStepCell } from './PercussionStepCell';
 import { computeStepVisualProps } from './percussionWrapperHelpers';
 import { usePaperVigilanceStore } from '../../../stores/usePaperVigilanceStore';
+import { useSequencerStore } from '../../../stores/useSequencerStore';
 import { Check } from 'lucide-react';
 
 interface PercussionStepWrapperProps {
@@ -42,6 +43,7 @@ export const PercussionStepWrapper: React.FC<PercussionStepWrapperProps> = ({
   onMouseDown, onMouseEnter, onTouchStart, onTouchMove, onTouchEnd,
   onContextMenu, onChange, onKeyDown, onSelectForSculpt,
 }) => {
+  const lang = useSequencerStore((s) => s.lang);
   const vis = computeStepVisualProps(pattern, instrument, swingOffsets, i);
   const isMultiSelected = selectedStepIndices.includes(i);
 
@@ -85,7 +87,7 @@ export const PercussionStepWrapper: React.FC<PercussionStepWrapperProps> = ({
             removePoint(vigilancePoint.id);
           }}
           className="absolute -top-1.5 -right-1 z-30 p-0.5 bg-[var(--cordel-status-success)] text-[var(--cordel-on-accent)] rounded-full border border-[var(--cordel-ink-dark)] shadow-xs cursor-pointer"
-          title="Acquitter le point de vigilance"
+          title={lang === 'pt' ? 'Confirmar ponto de atenção' : 'Acquitter le point de vigilance'}
         >
           <Check size={8} strokeWidth={3} />
         </button>

@@ -69,6 +69,7 @@ export const pasteSongSectionState = (
     ? { tracks: stateOrTracks, songSections, totalMeasures, hasFullPlaybackAccess, maxMeasuresAllowed }
     : { ...stateOrTracks, hasFullPlaybackAccess, maxMeasuresAllowed };
 
+  const isPt = baseState.lang === 'pt';
   if (copied.sectionPayload) {
     const res = applySectionImportToState(baseState, copied.sectionPayload, destStartMeasure, {
       mode: 'overwrite',
@@ -79,7 +80,12 @@ export const pasteSongSectionState = (
       level: copied.level ?? 0,
     });
     if (res.blockedByLimit || !res.patch) {
-      return { tracks: baseState.tracks, error: `Limite de ${maxMeasuresAllowed} mesures atteinte en version gratuite.` };
+      return {
+        tracks: baseState.tracks,
+        error: isPt
+          ? `Limite de ${maxMeasuresAllowed} compassos atingido na versão gratuita.`
+          : `Limite de ${maxMeasuresAllowed} mesures atteinte en version gratuite.`,
+      };
     }
     return {
       patch: res.patch,
@@ -91,7 +97,12 @@ export const pasteSongSectionState = (
 
   const end = destStartMeasure + copied.length - 1;
   if (!hasFullPlaybackAccess && maxMeasuresAllowed !== null && end + 1 > maxMeasuresAllowed) {
-    return { tracks: baseState.tracks, error: `Limite de ${maxMeasuresAllowed} mesures atteinte en version gratuite.` };
+    return {
+      tracks: baseState.tracks,
+      error: isPt
+        ? `Limite de ${maxMeasuresAllowed} compassos atingido na versão gratuita.`
+        : `Limite de ${maxMeasuresAllowed} mesures atteinte en version gratuite.`,
+    };
   }
   const nextTracks = (baseState.tracks as TrackGroup[]).map((t) => {
     const copiedArr = copied.assignments?.[t.id];

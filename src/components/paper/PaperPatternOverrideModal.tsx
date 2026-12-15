@@ -77,7 +77,7 @@ export const PaperPatternOverrideModal: React.FC<Props> = ({
                     : 'bg-[var(--cordel-card-btn-bg)] text-[var(--cordel-card-btn-text)] border-transparent hover:bg-black/5'
                 }`}
               >
-                <span>{m.label}</span>
+                <span>{isFr ? m.labelFr : m.labelPt}</span>
                 <span className="font-mono text-[9px] opacity-75">{m.sig} ({m.steps}p)</span>
               </button>
             ))}

@@ -61,7 +61,13 @@ export const ChannelStripHeader: React.FC<ChannelStripHeaderProps> = ({
               className={`font-mono text-[10px] font-bold tracking-tight select-none shrink-0 transition-colors ${
                 isUnderMidiControl ? 'bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] px-1.5 py-0.5 rounded shadow-xs' : 'text-[var(--cordel-text)]/60 px-1 py-0.5'
               }`}
-              title={isUnderMidiControl ? (midiFaderIndex ? `Contrôle physique actif (Fader ${midiFaderIndex})` : 'Contrôle physique actif') : undefined}
+              title={
+                isUnderMidiControl
+                  ? (midiFaderIndex
+                    ? (lang === 'pt' ? `Controle físico ativo (Fader ${midiFaderIndex})` : `Contrôle physique actif (Fader ${midiFaderIndex})`)
+                    : (lang === 'pt' ? 'Controle físico ativo' : 'Contrôle physique actif'))
+                  : undefined
+              }
             >
               {channelOrdinal}
             </span>

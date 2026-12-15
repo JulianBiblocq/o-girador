@@ -12,7 +12,8 @@ import { AoVivoMineiroLabSliders, MineiroLabTabId } from './AoVivoMineiroLabSlid
 import { AoVivoMobilePositionSliders } from './AoVivoMobilePositionSliders';
 import { labBtnStyle } from './AoVivoLabHeader';
 import { TesterFamily } from './aoVivoStrokeTester';
-import { AGBE_TABS, ALFAIA_MODES, ALFAIA_TABS, CAIXA_TABS, GONGUE_MODES, GONGUE_TABS, MINEIRO_TABS, TIMBAL_MODES, TIMBAL_TABS } from './aoVivoLabTabsConfig';
+import { useSequencerStore } from '../../stores/useSequencerStore';
+import { getAoVivoLabTabsAndModes } from './aoVivoLabTabsConfig';
 
 interface AoVivoLabBodyProps {
   isMobileTarget: boolean;
@@ -43,6 +44,18 @@ export const AoVivoLabBody: React.FC<AoVivoLabBodyProps> = ({
   timbalTab, onSetTimbalTab, agbeTab, onSetAgbeTab, mineiroTab, onSetMineiroTab,
   onUnfreeze, onFocusStroke,
 }) => {
+  const lang = useSequencerStore((s) => s.lang);
+  const {
+    alfaiaModes: ALFAIA_MODES,
+    gongueModes: GONGUE_MODES,
+    timbalModes: TIMBAL_MODES,
+    alfaiaTabs: ALFAIA_TABS,
+    caixaTabs: CAIXA_TABS,
+    gongueTabs: GONGUE_TABS,
+    timbalTabs: TIMBAL_TABS,
+    agbeTabs: AGBE_TABS,
+    mineiroTabs: MINEIRO_TABS,
+  } = getAoVivoLabTabsAndModes(lang);
   const showGlobal = isMobileTarget && isGlobalMobTab;
   const globalTabBtn = isMobileTarget ? (
     <button type="button" onClick={onSelectGlobalMobTab} className="py-0.5 px-1.5 border rounded text-[9px] font-bold cursor-pointer shrink-0" style={labBtnStyle(showGlobal, true)}>

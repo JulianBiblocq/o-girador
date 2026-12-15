@@ -59,7 +59,7 @@ export const PhotoLabPresetsBar: React.FC<Props> = ({ currentOptions, onApplyOpt
             <button type="submit" className="p-1 bg-[#15803d] text-white border border-[var(--cordel-border)] cursor-pointer" title="OK">
               <Check size={12} />
             </button>
-            <button type="button" onClick={() => setIsAdding(false)} className="p-1 bg-black/10 border border-[var(--cordel-border)] cursor-pointer" title="Annuler">
+            <button type="button" onClick={() => setIsAdding(false)} className="p-1 bg-black/10 border border-[var(--cordel-border)] cursor-pointer" title={lang === 'pt' ? 'Cancelar' : 'Annuler'}>
               <X size={12} />
             </button>
           </form>
@@ -97,7 +97,7 @@ export const PhotoLabPresetsBar: React.FC<Props> = ({ currentOptions, onApplyOpt
               <span>{p.name}</span>
               <button
                 type="button" onClick={(e) => handleDelete(p.id, e)}
-                className="hover:text-red-600 p-0.2 cursor-pointer ml-0.5" title="Supprimer"
+                className="hover:text-red-600 p-0.2 cursor-pointer ml-0.5" title={lang === 'pt' ? 'Excluir' : 'Supprimer'}
               >
                 <X size={10} />
               </button>

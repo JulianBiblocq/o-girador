@@ -6,8 +6,10 @@ import {
   updateFinaProfile,
   updateMacanetaProfile,
 } from '../../audio/animations/alfaiaKinematics';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import { AoVivoSpecialStrokesSliders } from './AoVivoSpecialStrokesSliders';
 import { AoVivoTransitionSliders } from './AoVivoTransitionSliders';
+import { getAoVivoSticksStrings } from './aoVivoSticksI18n';
 
 export type AlfaiaLabTabId = 'macaneta' | 'fina' | 'bacalhau' | 'transitions' | 'motion' | 'special';
 
@@ -36,6 +38,8 @@ const LabSlider: React.FC<LabSliderProps> = ({ label, displayVal, min, max, step
 );
 
 export const AoVivoSticksLabSliders: React.FC<{ activeTab: AlfaiaLabTabId; onFocusStroke?: (s: string) => void }> = ({ activeTab, onFocusStroke }) => {
+  const lang = useSequencerStore((s) => s.lang);
+  const lb = getAoVivoSticksStrings(lang);
   const cfg = CONFIG_ALFAIA_STICKS;
   if (activeTab === 'special') return <AoVivoSpecialStrokesSliders family="alfaia" onFocusStroke={onFocusStroke} />;
   if (activeTab === 'transitions') return <AoVivoTransitionSliders family="alfaia" />;
@@ -44,11 +48,11 @@ export const AoVivoSticksLabSliders: React.FC<{ activeTab: AlfaiaLabTabId; onFoc
     const p = cfg.macaneta;
     return (
       <div className="space-y-1.5 pt-0.5">
-        <LabSlider label="Taille globale (Grosse)" displayVal={`${Math.round(p.scale * 100)}%`} min={0.4} max={3.0} step={0.05} value={p.scale} onChange={(v) => updateMacanetaProfile({ scale: v })} />
-        <LabSlider label="Épaisseur manche noir" displayVal={`${Math.round(p.shaftWidth * 100)}%`} min={0.4} max={3.5} step={0.05} value={p.shaftWidth} onChange={(v) => updateMacanetaProfile({ shaftWidth: v })} />
-        <LabSlider label="Largeur olive rouge" displayVal={`${Math.round(p.oliveWidth * 100)}%`} min={0.4} max={4.0} step={0.05} value={p.oliveWidth} onChange={(v) => updateMacanetaProfile({ oliveWidth: v })} />
-        <LabSlider label="Longueur olive rouge" displayVal={`${Math.round(p.oliveLength * 100)}%`} min={0.4} max={4.0} step={0.05} value={p.oliveLength} onChange={(v) => updateMacanetaProfile({ oliveLength: v })} />
-        <LabSlider label="Souplesse Grosse" displayVal={`${Math.round(p.flexibility * 100)}%`} min={0.05} max={1.5} step={0.05} value={p.flexibility} onChange={(v) => updateMacanetaProfile({ flexibility: v })} />
+        <LabSlider label={lb.alfaiaMacScale} displayVal={`${Math.round(p.scale * 100)}%`} min={0.4} max={3.0} step={0.05} value={p.scale} onChange={(v) => updateMacanetaProfile({ scale: v })} />
+        <LabSlider label={lb.shaftWidthBlack} displayVal={`${Math.round(p.shaftWidth * 100)}%`} min={0.4} max={3.5} step={0.05} value={p.shaftWidth} onChange={(v) => updateMacanetaProfile({ shaftWidth: v })} />
+        <LabSlider label={lb.oliveWidthRed} displayVal={`${Math.round(p.oliveWidth * 100)}%`} min={0.4} max={4.0} step={0.05} value={p.oliveWidth} onChange={(v) => updateMacanetaProfile({ oliveWidth: v })} />
+        <LabSlider label={lb.oliveLengthRed} displayVal={`${Math.round(p.oliveLength * 100)}%`} min={0.4} max={4.0} step={0.05} value={p.oliveLength} onChange={(v) => updateMacanetaProfile({ oliveLength: v })} />
+        <LabSlider label={lb.flexMac} displayVal={`${Math.round(p.flexibility * 100)}%`} min={0.05} max={1.5} step={0.05} value={p.flexibility} onChange={(v) => updateMacanetaProfile({ flexibility: v })} />
       </div>
     );
   }
@@ -57,11 +61,11 @@ export const AoVivoSticksLabSliders: React.FC<{ activeTab: AlfaiaLabTabId; onFoc
     const p = cfg.fina;
     return (
       <div className="space-y-1.5 pt-0.5">
-        <LabSlider label="Taille globale (Fine)" displayVal={`${Math.round(p.scale * 100)}%`} min={0.4} max={3.0} step={0.05} value={p.scale} onChange={(v) => updateFinaProfile({ scale: v })} />
-        <LabSlider label="Épaisseur manche noir" displayVal={`${Math.round(p.shaftWidth * 100)}%`} min={0.25} max={3.0} step={0.05} value={p.shaftWidth} onChange={(v) => updateFinaProfile({ shaftWidth: v })} />
-        <LabSlider label="Largeur olive rouge" displayVal={`${Math.round(p.oliveWidth * 100)}%`} min={0.2} max={3.5} step={0.05} value={p.oliveWidth} onChange={(v) => updateFinaProfile({ oliveWidth: v })} />
-        <LabSlider label="Longueur olive rouge" displayVal={`${Math.round(p.oliveLength * 100)}%`} min={0.2} max={3.5} step={0.05} value={p.oliveLength} onChange={(v) => updateFinaProfile({ oliveLength: v })} />
-        <LabSlider label="Souplesse Fine" displayVal={`${Math.round(p.flexibility * 100)}%`} min={0.05} max={1.5} step={0.05} value={p.flexibility} onChange={(v) => updateFinaProfile({ flexibility: v })} />
+        <LabSlider label={lb.alfaiaFinaScale} displayVal={`${Math.round(p.scale * 100)}%`} min={0.4} max={3.0} step={0.05} value={p.scale} onChange={(v) => updateFinaProfile({ scale: v })} />
+        <LabSlider label={lb.shaftWidthBlack} displayVal={`${Math.round(p.shaftWidth * 100)}%`} min={0.25} max={3.0} step={0.05} value={p.shaftWidth} onChange={(v) => updateFinaProfile({ shaftWidth: v })} />
+        <LabSlider label={lb.oliveWidthRed} displayVal={`${Math.round(p.oliveWidth * 100)}%`} min={0.2} max={3.5} step={0.05} value={p.oliveWidth} onChange={(v) => updateFinaProfile({ oliveWidth: v })} />
+        <LabSlider label={lb.oliveLengthRed} displayVal={`${Math.round(p.oliveLength * 100)}%`} min={0.2} max={3.5} step={0.05} value={p.oliveLength} onChange={(v) => updateFinaProfile({ oliveLength: v })} />
+        <LabSlider label={lb.flexFina} displayVal={`${Math.round(p.flexibility * 100)}%`} min={0.05} max={1.5} step={0.05} value={p.flexibility} onChange={(v) => updateFinaProfile({ flexibility: v })} />
       </div>
     );
   }
@@ -70,12 +74,12 @@ export const AoVivoSticksLabSliders: React.FC<{ activeTab: AlfaiaLabTabId; onFoc
     const b = cfg.bacalhau;
     return (
       <div className="space-y-1.5 pt-0.5">
-        <LabSlider label="Taille / Longueur" displayVal={`${Math.round(b.scale * 100)}%`} min={0.4} max={3.0} step={0.05} value={b.scale} onChange={(v) => updateBacalhauProfile({ scale: v })} />
-        <LabSlider label="Épaisseur baguette blanche" displayVal={`${Math.round(b.shaftWidth * 100)}%`} min={0.2} max={2.5} step={0.05} value={b.shaftWidth} onChange={(v) => updateBacalhauProfile({ shaftWidth: v })} />
-        <LabSlider label="Finesse pointe" displayVal={`${Math.round(b.tipTaper * 100)}%`} min={0.2} max={1.5} step={0.05} value={b.tipTaper} onChange={(v) => updateBacalhauProfile({ tipTaper: v })} />
-        <LabSlider label="Courbure à l'impact" displayVal={`${b.impactBendDeg}°`} min={0} max={45} step={1} value={b.impactBendDeg} onChange={(v) => updateBacalhauProfile({ impactBendDeg: v })} />
-        <LabSlider label="Écrasement sur la peau" displayVal={`${Math.round(b.impactSquashX * 100)}%`} min={0.8} max={1.8} step={0.02} value={b.impactSquashX} onChange={(v) => updateBacalhauProfile({ impactSquashX: v })} />
-        <LabSlider label="Durée du claqué" displayVal={`${b.bendSnapMs}ms`} min={20} max={240} step={5} value={b.bendSnapMs} onChange={(v) => updateBacalhauProfile({ bendSnapMs: v })} />
+        <LabSlider label={lb.bacalhauScale} displayVal={`${Math.round(b.scale * 100)}%`} min={0.4} max={3.0} step={0.05} value={b.scale} onChange={(v) => updateBacalhauProfile({ scale: v })} />
+        <LabSlider label={lb.bacalhauShaft} displayVal={`${Math.round(b.shaftWidth * 100)}%`} min={0.2} max={2.5} step={0.05} value={b.shaftWidth} onChange={(v) => updateBacalhauProfile({ shaftWidth: v })} />
+        <LabSlider label={lb.bacalhauTaper} displayVal={`${Math.round(b.tipTaper * 100)}%`} min={0.2} max={1.5} step={0.05} value={b.tipTaper} onChange={(v) => updateBacalhauProfile({ tipTaper: v })} />
+        <LabSlider label={lb.bacalhauBend} displayVal={`${b.impactBendDeg}°`} min={0} max={45} step={1} value={b.impactBendDeg} onChange={(v) => updateBacalhauProfile({ impactBendDeg: v })} />
+        <LabSlider label={lb.bacalhauSquash} displayVal={`${Math.round(b.impactSquashX * 100)}%`} min={0.8} max={1.8} step={0.02} value={b.impactSquashX} onChange={(v) => updateBacalhauProfile({ impactSquashX: v })} />
+        <LabSlider label={lb.bacalhauSnap} displayVal={`${b.bendSnapMs}ms`} min={20} max={240} step={5} value={b.bendSnapMs} onChange={(v) => updateBacalhauProfile({ bendSnapMs: v })} />
       </div>
     );
   }
@@ -83,25 +87,25 @@ export const AoVivoSticksLabSliders: React.FC<{ activeTab: AlfaiaLabTabId; onFoc
   return (
     <div className="space-y-1.5 pt-0.5 md:max-h-[250px] md:overflow-y-auto pr-1">
       <div className="grid grid-cols-2 gap-2">
-        <LabSlider label="Angle en V" displayVal={`${cfg.stickAngleDeg}°`} min={0} max={55} step={1} value={cfg.stickAngleDeg} onChange={(v) => updateAlfaiaSticksConfig({ stickAngleDeg: v })} />
-        <LabSlider label="Écartement" displayVal={`${cfg.stickSpreadPx}px`} min={-40} max={360} step={2} value={cfg.stickSpreadPx} onChange={(v) => updateAlfaiaSticksConfig({ stickSpreadPx: v })} />
+        <LabSlider label={lb.angleV} displayVal={`${cfg.stickAngleDeg}°`} min={0} max={55} step={1} value={cfg.stickAngleDeg} onChange={(v) => updateAlfaiaSticksConfig({ stickAngleDeg: v })} />
+        <LabSlider label={lb.spread} displayVal={`${cfg.stickSpreadPx}px`} min={-40} max={360} step={2} value={cfg.stickSpreadPx} onChange={(v) => updateAlfaiaSticksConfig({ stickSpreadPx: v })} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <LabSlider label="Hauteur repos" displayVal={`${cfg.restOffsetY}px`} min={-300} max={600} step={2} value={cfg.restOffsetY} onChange={(v) => updateAlfaiaSticksConfig({ restOffsetY: v })} />
-        <LabSlider label="Portée impact Y" displayVal={`${cfg.impactReachY}px`} min={-500} max={400} step={2} value={cfg.impactReachY} onChange={(v) => updateAlfaiaSticksConfig({ impactReachY: v })} />
+        <LabSlider label={lb.restY} displayVal={`${cfg.restOffsetY}px`} min={-300} max={600} step={2} value={cfg.restOffsetY} onChange={(v) => updateAlfaiaSticksConfig({ restOffsetY: v })} />
+        <LabSlider label={lb.impactReachY} displayVal={`${cfg.impactReachY}px`} min={-500} max={400} step={2} value={cfg.impactReachY} onChange={(v) => updateAlfaiaSticksConfig({ impactReachY: v })} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <LabSlider label="Convergence X" displayVal={`${cfg.impactConvergeX}px`} min={-120} max={220} step={2} value={cfg.impactConvergeX} onChange={(v) => updateAlfaiaSticksConfig({ impactConvergeX: v })} />
-        <LabSlider label="Fouetté poignet" displayVal={`${cfg.wristWhipDeg.toFixed(1)}°`} min={0} max={25} step={0.5} value={cfg.wristWhipDeg} onChange={(v) => updateAlfaiaSticksConfig({ wristWhipDeg: v })} />
+        <LabSlider label={lb.convergeX} displayVal={`${cfg.impactConvergeX}px`} min={-120} max={220} step={2} value={cfg.impactConvergeX} onChange={(v) => updateAlfaiaSticksConfig({ impactConvergeX: v })} />
+        <LabSlider label={lb.wristWhip} displayVal={`${cfg.wristWhipDeg.toFixed(1)}°`} min={0} max={25} step={0.5} value={cfg.wristWhipDeg} onChange={(v) => updateAlfaiaSticksConfig({ wristWhipDeg: v })} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <LabSlider label="Élan Z (Visage)" displayVal={cfg.windUpScaleZ.toFixed(2)} min={0.6} max={2.5} step={0.02} value={cfg.windUpScaleZ} onChange={(v) => updateAlfaiaSticksConfig({ windUpScaleZ: v })} />
-        <LabSlider label="Impact Z (Peau)" displayVal={cfg.impactScaleZ.toFixed(2)} min={0.4} max={1.6} step={0.02} value={cfg.impactScaleZ} onChange={(v) => updateAlfaiaSticksConfig({ impactScaleZ: v })} />
+        <LabSlider label={lb.windUpZ} displayVal={cfg.windUpScaleZ.toFixed(2)} min={0.6} max={2.5} step={0.02} value={cfg.windUpScaleZ} onChange={(v) => updateAlfaiaSticksConfig({ windUpScaleZ: v })} />
+        <LabSlider label={lb.impactZ} displayVal={cfg.impactScaleZ.toFixed(2)} min={0.4} max={1.6} step={0.02} value={cfg.impactScaleZ} onChange={(v) => updateAlfaiaSticksConfig({ impactScaleZ: v })} />
       </div>
-      <LabSlider label="Vitesse d'attaque" displayVal={`${Math.round(cfg.attackSpeed * 100)}%`} min={0.04} max={0.45} step={0.01} value={cfg.attackSpeed} onChange={(v) => updateAlfaiaSticksConfig({ attackSpeed: v })} />
+      <LabSlider label={lb.attackSpeed} displayVal={`${Math.round(cfg.attackSpeed * 100)}%`} min={0.04} max={0.45} step={0.01} value={cfg.attackSpeed} onChange={(v) => updateAlfaiaSticksConfig({ attackSpeed: v })} />
       <div className="grid grid-cols-2 gap-2">
-        <LabSlider label="Profondeur ombre" displayVal={`${cfg.shadowDepthPx}px`} min={0} max={90} step={1} value={cfg.shadowDepthPx} onChange={(v) => updateAlfaiaSticksConfig({ shadowDepthPx: v })} />
-        <LabSlider label="Opacité ombre" displayVal={`${Math.round(cfg.shadowOpacity * 100)}%`} min={0} max={0.9} step={0.05} value={cfg.shadowOpacity} onChange={(v) => updateAlfaiaSticksConfig({ shadowOpacity: v })} />
+        <LabSlider label={lb.shadowDepth} displayVal={`${cfg.shadowDepthPx}px`} min={0} max={90} step={1} value={cfg.shadowDepthPx} onChange={(v) => updateAlfaiaSticksConfig({ shadowDepthPx: v })} />
+        <LabSlider label={lb.shadowOpacity} displayVal={`${Math.round(cfg.shadowOpacity * 100)}%`} min={0} max={0.9} step={0.05} value={cfg.shadowOpacity} onChange={(v) => updateAlfaiaSticksConfig({ shadowOpacity: v })} />
       </div>
     </div>
   );

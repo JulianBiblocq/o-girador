@@ -3,6 +3,7 @@ import React from 'react';
 import { Square, Save, Loader2 } from 'lucide-react';
 import { XiloLightning } from '../XiloIcons';
 import { SpeedTrainerTab } from './SpeedTrainerHeader';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 interface SpeedTrainerFooterProps {
   activeTab: SpeedTrainerTab;
@@ -35,6 +36,7 @@ export const SpeedTrainerFooter: React.FC<SpeedTrainerFooterProps> = ({
   onSaveTraining,
   editingTrainingId,
 }) => {
+  const isPt = useSequencerStore((s) => s.lang) === 'pt';
   return (
     <div className="p-3 sm:p-4 bg-[#ebe2cb] border-t-2 border-[#1a1a1a] flex items-center justify-between gap-2 shrink-0">
       {activeTab === 'speedTrainer' ? (
@@ -55,7 +57,9 @@ export const SpeedTrainerFooter: React.FC<SpeedTrainerFooterProps> = ({
           >
             <XiloLightning size={16} className="fill-current" />
             {activeTrainingSession
-              ? `Lancer le Palier ${activeTrainingSession.stageIndex} (${startBpm} ${targetBpm} BPM)`
+              ? (isPt
+                ? `Iniciar Patamar ${activeTrainingSession.stageIndex} (${startBpm} → ${targetBpm} BPM)`
+                : `Lancer le Palier ${activeTrainingSession.stageIndex} (${startBpm} → ${targetBpm} BPM)`)
               : t('speedTrainerLaunch')}
           </button>
         )

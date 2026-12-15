@@ -25,6 +25,8 @@ export const ChannelStripFxPan: React.FC<ChannelStripFxPanProps> = ({
   track, isRevActive, hasRevAuto, isPanActive, hasPanAuto,
   reverbGaugeRef, reverbTextRef, panKnobRef,
 }) => {
+  const lang = useSequencerStore((s) => s.lang) || 'fr';
+  const isPt = lang === 'pt';
   const trackId = track.id;
 
   const handleDistortionAudioDrag = (val: number) => {
@@ -70,7 +72,11 @@ export const ChannelStripFxPan: React.FC<ChannelStripFxPanProps> = ({
                   ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border border-[var(--cordel-border)]'
                   : 'opacity-45 line-through bg-black/40 text-gray-400 border border-dashed border-gray-600'
               }`}
-              title={isRevActive ? 'Automation Réverbe active (Clic: débrayer)' : 'Automation Réverbe débrayée (Clic: réactiver)'}
+              title={
+                isRevActive
+                  ? (isPt ? 'Automação de Reverb ativa (Clique: desativar)' : 'Automation Réverbe active (Clic: débrayer)')
+                  : (isPt ? 'Automação de Reverb desativada (Clique: reativar)' : 'Automation Réverbe débrayée (Clic: réactiver)')
+              }
             >
               A
             </button>
@@ -96,7 +102,11 @@ export const ChannelStripFxPan: React.FC<ChannelStripFxPanProps> = ({
                     ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border border-[var(--cordel-border)]'
                     : 'opacity-45 line-through bg-black/40 text-gray-400 border border-dashed border-gray-600'
                 }`}
-                title={isPanActive ? 'Automation Pan active (Clic: débrayer)' : 'Automation Pan débrayée (Clic: réactiver)'}
+                title={
+                  isPanActive
+                    ? (isPt ? 'Automação de Pan ativa (Clique: desativar)' : 'Automation Pan active (Clic: débrayer)')
+                    : (isPt ? 'Automação de Pan desativada (Clique: reativar)' : 'Automation Pan débrayée (Clic: réactiver)')
+                }
               >
                 A
               </button>

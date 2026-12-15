@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { meters, busMeters } from '../hooks/useAudioSync';
+import { useSequencerStore } from '../stores/useSequencerStore';
 import {
   readMeterRmsAndPeakDb, createPeakHoldState, advanceDualMeterBallistics, applyVuLedDomState,
   STUDIO_VU_GRADIENT_VERTICAL, STUDIO_VU_GRADIENT_HORIZONTAL,
@@ -26,6 +27,7 @@ export const VUMeter: React.FC<VUMeterProps> = ({
   const peakCarrierRef = useRef<HTMLDivElement>(null);
   const clipLedRef = useRef<HTMLDivElement>(null);
   const peakHoldRef = useRef(createPeakHoldState());
+  const lang = useSequencerStore((s) => s.lang);
 
   const clearClipLed = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -96,7 +98,11 @@ export const VUMeter: React.FC<VUMeterProps> = ({
       <div
         ref={clipLedRef}
         onClick={clearClipLed}
-        title="Voyant Peak (-3 dB Ambre) / Clip (-0.1 dB Terracotta) - Cliquer pour acquitter"
+        title={
+          lang === 'pt'
+            ? 'Indicador Peak (-3 dB Âmbar) / Clip (-0.1 dB Terracota) — Clique para limpar'
+            : 'Voyant Peak (-3 dB Ambre) / Clip (-0.1 dB Terracotta) - Cliquer pour acquitter'
+        }
         className={`${isVert ? 'w-[11px] h-[8px] mb-1' : 'h-[11px] w-[8px] ml-1'} rounded-[1.5px] border border-[var(--cordel-border-strong)] shrink-0 cursor-pointer z-20 transition-colors`}
         style={{ backgroundColor: 'var(--vu-led-off-bg)', opacity: 0.85 }}
       />

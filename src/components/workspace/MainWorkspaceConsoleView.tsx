@@ -10,10 +10,14 @@ const ConsoleMixer = lazyWithRetry(
   'ConsoleMixer'
 );
 
-const renderFallback = (labelFr: string, labelPt: string) => (
+const renderFallback = (labelFr: string, labelPt: string, lang: string) => (
   <div className="p-4 border-2 border-[var(--cordel-status-danger)] bg-[var(--cordel-surface)] text-[var(--cordel-status-danger)] m-4 rounded-sm font-mono text-xs shadow-[2px_2px_0_var(--cordel-shadow-color)] z-50">
-    <h3 className="font-bold text-sm mb-1">Erreur / Erro</h3>
-    <p>Impossible de charger le module "{labelFr}" / Não foi possível carregar o módulo "{labelPt}".</p>
+    <h3 className="font-bold text-sm mb-1">{lang === 'pt' ? 'Erro' : 'Erreur'}</h3>
+    <p>
+      {lang === 'pt'
+        ? `Não foi possível carregar o módulo "${labelPt}".`
+        : `Impossible de charger le module "${labelFr}".`}
+    </p>
   </div>
 );
 
@@ -48,7 +52,7 @@ export const MainWorkspaceConsoleView: React.FC<MainWorkspaceConsoleViewProps> =
           style={{ display: viewMode === 'console' ? 'flex' : 'none' }}
         >
           {renderedView === 'console' && (
-            <ErrorBoundary fallback={renderFallback('Mixeur Console', 'Mesa de Som')}>
+            <ErrorBoundary fallback={renderFallback('Mixeur Console', 'Mesa de Som', lang)}>
               <ConsoleMixer
                 isMobile={isMobile}
                 onStepTouchStart={onStepTouchStart}

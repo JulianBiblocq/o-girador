@@ -114,7 +114,11 @@ export const MestreJsonInjectorTab: React.FC<Props> = ({ canImport, lang, onSend
 
       {/* ACTIONS */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <span className="text-[10px] font-bold text-[#f59e0b]">{!canImport ? 'Réservé au Mestre / Admin' : 'Mode Mestre Actif'}</span>
+        <span className="text-[10px] font-bold text-[#f59e0b]">
+          {!canImport
+            ? (lang === 'fr' ? 'Réservé au Mestre / Admin' : 'Reservado ao Mestre / Admin')
+            : (lang === 'fr' ? 'Mode Mestre Actif' : 'Modo Mestre Ativo')}
+        </span>
         <div className="flex items-center gap-2">
           {onSendToTagBuilder && (
             <button type="button" onClick={handleSendToBuilder} className="py-2 px-3 bg-[#f4ecd8] text-[#1a1a1a] border-2 border-[#1a1a1a] shadow-[2px_2px_0px_#1a1a1a] font-cactus font-bold text-xs uppercase flex items-center gap-1.5 hover:bg-[#e6dec8] cursor-pointer">

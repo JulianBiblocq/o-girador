@@ -85,7 +85,7 @@ export const PresetAccordionItemActions: React.FC<PresetAccordionItemActionsProp
           <button
             type="button"
             data-testid={isDefault ? 'cactus-default-preset' : 'cactus-preset-toggle'}
-            aria-label={isDefault ? 'Cactus' : 'Épingler le morceau'}
+            aria-label={isDefault ? 'Cactus' : (lang === 'pt' ? 'Fixar música' : 'Épingler le morceau')}
             onPointerDown={stopEvent} onMouseDown={stopEvent}
             onClick={(e) => { stopEvent(e); onSetDefaultPreset?.(isDefault ? null : preset.id); }}
             title={lang === 'pt'

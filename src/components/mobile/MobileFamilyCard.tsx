@@ -83,7 +83,11 @@ export const MobileFamilyCard: React.FC<Props> = ({ family, isLocked, onOpenFade
               ? 'bg-[var(--cordel-accent)]/20 border-[var(--cordel-accent)]/50 cursor-pointer active:border-[var(--cordel-accent)]'
               : 'bg-[var(--cordel-text)]/10 border-transparent cursor-default'
           }`}
-          title={isActive ? 'Appui long ou clic pour fader individuel' : 'Famille inactive'}
+          title={
+            isActive
+              ? (lang === 'pt' ? 'Toque longo ou clique para o fader individual' : 'Appui long ou clic pour fader individuel')
+              : (lang === 'pt' ? 'Família inativa' : 'Famille inactive')
+          }
         >
           {isActive ? faderPositionToDbString(avgVol) : '—'}
         </div>
@@ -123,7 +127,7 @@ export const MobileFamilyCard: React.FC<Props> = ({ family, isLocked, onOpenFade
                 disabled={isLocked || !isActive}
                 style={mgStyle.style}
                 className={`flex-1 w-full text-xs font-mono flex items-center justify-center transition-all cursor-pointer ${mgStyle.className}`}
-                title={`Groupe de Mute ${gid}`}
+                title={lang === 'pt' ? `Grupo de Mute ${gid}` : `Groupe de Mute ${gid}`}
               >
                 {gid}
               </button>

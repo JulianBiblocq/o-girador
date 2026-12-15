@@ -19,7 +19,7 @@ interface MixerWagonGhostProps {
 
 export const MixerWagonGhost: React.FC<MixerWagonGhostProps> = ({
   tracks,
-  lang: _lang = 'fr',
+  lang = 'fr',
 }) => {
   if (!tracks || tracks.length === 0) return null;
 
@@ -78,7 +78,7 @@ export const MixerWagonGhost: React.FC<MixerWagonGhostProps> = ({
                 {displayName}
               </span>
               <span className="text-[9px] font-sans opacity-60 truncate">
-                {inst?.name || 'Instrument'}
+                {inst?.name || (lang === 'pt' ? 'Instrumento' : 'Instrument')}
               </span>
             </div>
 

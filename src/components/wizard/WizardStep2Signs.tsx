@@ -100,7 +100,7 @@ export const WizardStep2Signs: React.FC<WizardStep2SignsProps> = ({
                 >
                   <X size={10} />
                 </button>
-                <img src={resolvePreviewSrc(id)} className="w-10 h-10 object-contain" alt="Signe" />
+                <img src={resolvePreviewSrc(id)} className="w-10 h-10 object-contain" alt={wizardLang === 'fr' ? 'Signe' : 'Sinal'} />
               </div>
             ))
           )}

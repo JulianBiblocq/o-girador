@@ -27,11 +27,12 @@ export function getDictionaryEntries(family: DictionaryFamily = 'all', searchQue
         }
       });
       if (Object.keys(activePatterns).length > 0) {
+        const isPt = useSequencerStore.getState().lang === 'pt';
         items.push({
           id: 'morceau_actif',
-          name: 'Morceau Actif (Sequenciador)',
+          name: isPt ? 'Música Ativa (Sequenciador)' : 'Morceau Actif (Sequenciador)',
           family: 'bases_paradas' as any,
-          description: 'Patterns actuellement chargés dans la console',
+          description: isPt ? 'Padrões atualmente carregados no console' : 'Patterns actuellement chargés dans la console',
           patterns: activePatterns
         });
       }

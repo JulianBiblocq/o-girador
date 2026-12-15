@@ -62,7 +62,7 @@ export const SequenceTagTempoControl: React.FC<Props> = ({
 
       {item.tempoRamp && (isLast || nextSectionBpm === startBpm) && (
         <input
-          type="number" min={40} max={240} value={item.targetBpmOverride || ''} placeholder="Cible"
+          type="number" min={40} max={240} value={item.targetBpmOverride || ''} placeholder={isFr ? 'Cible' : 'Alvo'}
           onClick={(e) => e.stopPropagation()}
           onChange={(e) => onUpdateTempo(item.id, { targetBpmOverride: Number(e.target.value) || null })}
           className="w-10 px-0.5 py-0.5 bg-[#fdfbf7] text-[#1a1a1a] border border-black font-mono text-[9px] font-bold"

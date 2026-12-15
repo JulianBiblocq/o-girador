@@ -3,6 +3,7 @@ import { getTrainingById } from '../../services/cloudTrainings';
 import { TrainingProgram } from '../../types/trainings';
 import { getCloudPreset } from '../../cloudLibrary';
 import { presetDocMetaCache } from '../../services/cloud-presets/presetCache';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 
 interface FetchPresetParams {
   trainingId: string | null;
@@ -21,7 +22,12 @@ export async function fetchExternalTrainingPreset({
   if (trainingId) {
     training = await getTrainingById(trainingId);
     if (!training && alertAsync) {
-      await alertAsync("Le programme d'entraînement demandé est introuvable ou a été supprimé.");
+      const isPt = useSequencerStore.getState().lang === 'pt';
+      await alertAsync(
+        isPt
+          ? 'O programa de treino solicitado não foi encontrado ou foi excluído.'
+          : "Le programme d'entraînement demandé est introuvable ou a été supprimé."
+      );
     }
   }
 

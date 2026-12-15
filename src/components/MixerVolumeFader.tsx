@@ -4,6 +4,7 @@ import { faderPositionToDbString, sanitizeFaderPosition, setFaderThumbPercent, U
 import { FaderTrackArea } from './controls/FaderTrackArea';
 import { FaderDbCartouche } from './controls/FaderDbCartouche';
 import { useMixerVolumeFaderSync } from './controls/useMixerVolumeFaderSync';
+import { useSequencerStore } from '../stores/useSequencerStore';
 
 interface MixerVolumeFaderProps {
   trackId?: number;
@@ -32,6 +33,8 @@ export const MixerVolumeFader: React.FC<MixerVolumeFaderProps> = ({
   fontSize, isMaster = false, faderHandleRef, valueTextRefProp, travelRangeRef,
   hasVolAuto, isVolActive, onToggleVolBypass,
 }) => {
+  const lang = useSequencerStore((s) => s.lang) || 'fr';
+  const isPt = lang === 'pt';
   const resolvedFaderColor = faderColor || (isMaster ? 'var(--master-fader-thumb)' : 'var(--cordel-gold)');
   const visualThumbRef = useRef<HTMLDivElement>(null);
   const valueTextRef = useRef<HTMLSpanElement>(null);
@@ -120,7 +123,11 @@ export const MixerVolumeFader: React.FC<MixerVolumeFaderProps> = ({
                 ? 'bg-[var(--cordel-wood)] text-[var(--cordel-parchment-bg)] border border-[var(--cordel-border)]'
                 : 'opacity-45 line-through bg-black/40 text-gray-400 border border-dashed border-gray-600'
             }`}
-            title={isVolActive ? 'Automation Volume active (Clic: débrayer)' : 'Automation Volume débrayée (Clic: réactiver)'}
+            title={
+              isVolActive
+                ? (isPt ? 'Automação de Volume ativa (Clique: desativar)' : 'Automation Volume active (Clic: débrayer)')
+                : (isPt ? 'Automação de Volume desativada (Clique: reativar)' : 'Automation Volume débrayée (Clic: réactiver)')
+            }
           >
             A
           </button>

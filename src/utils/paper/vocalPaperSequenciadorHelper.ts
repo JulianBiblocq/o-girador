@@ -5,6 +5,7 @@ import { collection, getDocs, limit, query } from 'firebase/firestore';
 import { db } from '../../firebase/config';
 import { printViaInvisibleIframe } from '../print/printIframeHelper';
 import { importToadaPackIntoSequencer } from '../toadaPackImporter';
+import { useSequencerStore } from '../../stores/useSequencerStore';
 import {
   collectTripletBeatIndices,
   decodeTab4EBlockForSequenciador,
@@ -146,14 +147,15 @@ export function buildSequencerToadaPackFromVocalScan(scanResult: any, activeBpm 
   return { id: `vocal-paper-${Date.now()}`, title: customTitle || scanResult?.title || 'Toada Manuscrit', bpm: activeBpm, timeSignature: scanResult?.timeSignature || '4/4', patterns: packPatterns, slots };
 }
 
-export async function scanAndInjectVocalPaperInSequenciador(photoDataUrls: string[], activeBpm: number, customTitle?: string, customKey?: string): Promise<{ success: boolean; count?: number; error?: string }> {
+export async function scanAndInjectVocalPaperInSequenciador(photoDataUrls: string[], activeBpm: number, customTitle?: string, customKey?: string, lang?: 'fr' | 'pt'): Promise<{ success: boolean; count?: number; error?: string }> {
+  const isPt = (lang ?? useSequencerStore.getState().lang) === 'pt';
   const apiKey = customKey?.trim() || getVocalOpticalApiKey();
-  if (!apiKey) return { success: false, error: "Clé d'accès requise pour le service de lecture optique." };
+  if (!apiKey) return { success: false, error: isPt ? 'Chave de acesso obrigatória para o serviço de leitura óptica.' : "Clé d'accès requise pour le service de lecture optique." };
   let refLyrics = '';
   if (customTitle?.trim()) try { const normT = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''), target = normT(customTitle), snap = await getDocs(query(collection(db, 'documents'), limit(200))); snap.forEach((d) => { const data = d.data(); if (!refLyrics && normT(String(data.titre || '')) === target) refLyrics = String(data.parolesOriginales || data.rawTxtCode || '').replace(/<[^>]+>/g, ' ').trim(); }); } catch {}
   const refBlock = refLyrics ? `\nTEXTE OFFICIEL :\n"""${refLyrics}"""\n« Utilise obligatoirement les mots et syllabes du texte officiel fourni pour identifier chaque syllabe manuscrite, tout en respectant à 100 % les cases de temps/subdivisions où elles sont inscrites sur la grille. »\n` : '';
   const prompt = `Tu es le moteur de lecture optique de l'Atelier Papier du Chant (O Girador). Analyse ces photos (CHANT-SEQ, CHANT-NOTES-1M/2M à 3 blocs/page, CHANT-RYTHME Paysage à 8 temps libres / 32 subdivisions, CHANT-TAB-4E à 4 étages). Sur CHANT-NOTES, les 12 lignes de notes montent du grave en bas (A, au-dessus de SYLLABES) vers l'aigu en haut (G#, sous OCT) : de haut en bas ["G#","G","F#","F","E","D#","D","C#","C","B","A#","A"]. Pour tout temps coiffé de ┌ 3 ┐ ou (3) (ou somme de subdivisions = 3 sur CHANT-TAB-4E), renseigne tripletBeats (indices 0..7) et isTriplet:true, tripletSlot:1|2|3 sur les 3 tiers. Lis beatNumbers, tripletBeats, beats (si CHANT-TAB-4E) et cells (stepIndex 0..31, durationSteps, pitchKey A..G#, octaveShift, syllabes, isTriplet, tripletSlot).${refBlock}Réponds UNIQUEMENT en JSON valide.`;
   const parts: any[] = [{ text: prompt }, ...photoDataUrls.map((u) => ({ inline_data: { mime_type: 'image/jpeg', data: u.replace(/^data:image\/\w+;base64,/, '') } }))];
   for (const model of OPTICAL_MODELS) try { const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { response_mime_type: 'application/json', temperature: 0.1 } }) }); if (!res.ok) continue; const json = await res.json(), raw = (json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}').replace(/```json|```/gi, '').trim(); const imp = await importToadaPackIntoSequencer(null, { pack: buildSequencerToadaPackFromVocalScan(JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0] || raw), activeBpm, customTitle), deployStartMeasureIdx: 0, preserveMasterBpm: true }); return { success: true, count: imp.count }; } catch {}
-  return { success: false, error: 'Échec de la lecture optique multi-pages.' };
+  return { success: false, error: isPt ? 'Falha na leitura óptica multipáginas.' : 'Échec de la lecture optique multi-pages.' };
 }

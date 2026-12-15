@@ -55,7 +55,7 @@ export const MasterMonoCheckButton: React.FC<Props> = ({ isMasterMono, onToggle,
       ) : (
         <>
           <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="8.5" cy="12" r="5.5" /><circle cx="15.5" cy="12" r="5.5" /></svg>
-          <span>STÉRÉO</span>
+          <span>{lang === 'fr' ? 'STÉRÉO' : 'ESTÉREO'}</span>
         </>
       )}
     </button>

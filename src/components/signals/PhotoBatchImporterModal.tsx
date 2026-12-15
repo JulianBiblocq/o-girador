@@ -70,7 +70,7 @@ export const PhotoBatchImporterModal: React.FC<PhotoBatchImporterModalProps> = (
             <Upload size={18} className="text-[var(--cordel-gold)]" />
             <span>{lang === 'fr' ? 'IMPORT PHOTO PAR LOT (CORDEL)' : 'IMPORTAÇÃO EM LOTE (CORDEL)'}</span>
           </div>
-          <button type="button" onClick={onClose} className="p-1 hover:opacity-80 rounded cursor-pointer" aria-label="Fermer"><X size={16} /></button>
+          <button type="button" onClick={onClose} className="p-1 hover:opacity-80 rounded cursor-pointer" aria-label={lang === 'pt' ? 'Fechar' : 'Fermer'}><X size={16} /></button>
         </div>
 
         <div className="p-4 flex-1 overflow-y-auto flex flex-col gap-4">

@@ -67,7 +67,7 @@ export const InstrumentHeaderContextMenu: React.FC<InstrumentHeaderContextMenuPr
     <div
       ref={menuRef}
       role="menu"
-      aria-label="Menu contextuel instrument"
+      aria-label={lang === 'pt' ? 'Menu contextual do instrumento' : 'Menu contextuel instrument'}
       className="fixed z-[99999] bg-[var(--cordel-parchment-panel)] border-2 border-[var(--cordel-ink-dark)] shadow-[3px_3px_0px_var(--cordel-ink-dark)] rounded-sm py-1.5 w-[240px] select-none text-xs font-bold text-[var(--cordel-ink-dark)]"
       style={{ left: `${adjustedX}px`, top: `${adjustedY}px` }}
       onClick={(e) => e.stopPropagation()}

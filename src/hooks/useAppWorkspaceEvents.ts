@@ -23,7 +23,12 @@ export function useAppWorkspaceEvents(alertAsync: (msg: string) => Promise<any>,
     const handleStageCompleted = (e: Event) => {
       const detail = (e as CustomEvent<{ stageIndex: number; targetBpm: number }>).detail;
       if (detail && alertAsync) {
-        alertAsync(`Parabéns ! Vous avez validé avec succès le Palier ${detail.stageIndex} (${detail.targetBpm} BPM) !`);
+        const isPt = useSequencerStore.getState().lang === 'pt';
+        alertAsync(
+          isPt
+            ? `Parabéns! Você concluiu com sucesso o Patamar ${detail.stageIndex} (${detail.targetBpm} BPM)!`
+            : `Félicitations ! Vous avez validé avec succès le Palier ${detail.stageIndex} (${detail.targetBpm} BPM) !`
+        );
       }
     };
     window.addEventListener('o-girador-stage-completed', handleStageCompleted);

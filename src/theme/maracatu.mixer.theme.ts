@@ -42,15 +42,21 @@ export const MARACATU_MIXER_THEME: MixerThemeDefinition = {
   eq: {
     low: {
       color: '#8b2a1a',
-      label: 'GRAVES',
+      label: 'LOW',
+      labelFr: 'GRAVES',
+      labelPt: 'GRAVES',
     },
     mid: {
       color: '#d4af37',
-      label: 'MÉDIUMS',
+      label: 'MID',
+      labelFr: 'MÉDIUMS',
+      labelPt: 'MÉDIOS',
     },
     high: {
       color: '#3d8b85',
-      label: 'AIGUS',
+      label: 'HIGH',
+      labelFr: 'AIGUS',
+      labelPt: 'AGUDOS',
     },
     rangeDb: 6.0,
   },

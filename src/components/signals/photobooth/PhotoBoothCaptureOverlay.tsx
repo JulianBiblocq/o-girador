@@ -39,7 +39,7 @@ export const PhotoBoothCaptureOverlay: React.FC<PhotoBoothCaptureOverlayProps> =
             <button
               type="button" onClick={onToggleGhost}
               className={`p-1.5 rounded-xs border cursor-pointer transition-colors shadow-xs ${isGhostActive ? 'bg-[#ffd369] text-black border-[#ffd369]' : 'bg-black/60 text-white/90 border-white/30 hover:bg-black/80'}`}
-              title="Guide Fantôme (Onion Skin)"
+              title={lang === 'pt' ? 'Guia Fantasma (Onion Skin)' : 'Guide Fantôme (Onion Skin)'}
             >
               <Layers size={15} />
             </button>
@@ -48,7 +48,7 @@ export const PhotoBoothCaptureOverlay: React.FC<PhotoBoothCaptureOverlayProps> =
             <button
               type="button" onClick={onFlipCamera}
               className="p-1.5 bg-black/60 text-white/90 border border-white/30 rounded-xs hover:bg-black/80 cursor-pointer shadow-xs"
-              title="Inverser caméra"
+              title={lang === 'pt' ? 'Inverter câmera' : 'Inverser caméra'}
             >
               <SwitchCamera size={15} />
             </button>

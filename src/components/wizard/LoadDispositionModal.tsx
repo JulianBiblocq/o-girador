@@ -105,7 +105,7 @@ export const LoadDispositionModal: React.FC<LoadDispositionModalProps> = ({
               <p className="text-[10px] text-[var(--cordel-text-muted)] uppercase tracking-wider mt-0.5">{lang === 'fr' ? 'Rappelez instantanément vos configurations de scène' : 'Recupere instantaneamente suas configurações de palco'}</p>
             </div>
           </div>
-          <button onClick={onClose} type="button" aria-label="Fermer" className="w-8 h-8 flex items-center justify-center border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] cursor-pointer"><X size={18} /></button>
+          <button onClick={onClose} type="button" aria-label={lang === 'fr' ? 'Fermer' : 'Fechar'} className="w-8 h-8 flex items-center justify-center border-2 border-[var(--cordel-border-strong)] bg-[var(--cordel-wood)] text-[var(--cordel-on-accent)] shadow-[2px_2px_0px_var(--cordel-shadow-color)] cursor-pointer"><X size={18} /></button>
         </div>
 
         <div className="flex border-b-2 border-[var(--cordel-border)] gap-2 pt-3 flex-shrink-0">

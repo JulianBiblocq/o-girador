@@ -30,7 +30,7 @@ export const StepEditorSplitHeader: React.FC<StepEditorSplitHeaderProps> = ({
     <>
       <div className="flex justify-between items-center border-b border-black pb-1 mb-1">
         <div className="text-[9px] font-bold uppercase tracking-wider text-black/60">
-          Golpes / Coups
+          {lang === 'pt' ? 'Golpes' : 'Coups'}
         </div>
         <button
           onClick={onToggleSplit}

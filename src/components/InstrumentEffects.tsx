@@ -96,7 +96,7 @@ export const InstrumentEffects: React.FC<InstrumentEffectsProps> = React.memo(({
             {lang === 'fr' ? 'Réinitialiser' : 'Resetar'}
           </button>
           {onClose && (
-            <button type="button" onClick={onClose} aria-label="Fermer" className="w-5 h-5 flex items-center justify-center rounded-xs bg-[var(--cordel-ink-dark)]/10 hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-parchment-bg)] transition-colors cursor-pointer text-xs font-bold shrink-0 ml-1"><X size={14} /></button>
+            <button type="button" onClick={onClose} aria-label={lang === 'pt' ? 'Fechar' : 'Fermer'} className="w-5 h-5 flex items-center justify-center rounded-xs bg-[var(--cordel-ink-dark)]/10 hover:bg-[var(--cordel-wood)] hover:text-[var(--cordel-parchment-bg)] transition-colors cursor-pointer text-xs font-bold shrink-0 ml-1"><X size={14} /></button>
           )}
         </div>
       </div>
