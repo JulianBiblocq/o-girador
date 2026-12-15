@@ -72,6 +72,10 @@ export const WorkspaceTrackCard: React.FC<WorkspaceTrackCardProps> = ({
   if (!inst) return null;
   const badgeBg = getInstrumentPrimaryStrongColor(inst, track), badgeText = getContrastColor(badgeBg);
   const idleBtn = 'bg-[var(--cordel-parchment-bg)] text-[var(--cordel-ink-dark)] hover:bg-[var(--cordel-ink-dark)] hover:text-[var(--cordel-parchment-bg)]';
+  const sectionPlayerCount = track.sectionPlayers?.length ?? 0;
+  const trackBadgeTitle = sectionPlayerCount > 1
+    ? `${index + 1}. ${displayName} (×${sectionPlayerCount})`
+    : `${index + 1}. ${displayName}`;
 
   return (
     <div
@@ -85,16 +89,13 @@ export const WorkspaceTrackCard: React.FC<WorkspaceTrackCardProps> = ({
             <GripVertical size={14} />
           </div>
           <button
-            onClick={handleBadgeClick} style={{ backgroundColor: badgeBg, color: badgeText }}
+            onClick={handleBadgeClick}
+            style={{ backgroundColor: badgeBg, color: badgeText }}
+            title={trackBadgeTitle}
             className={`xilo-wood-stamp flex items-center gap-1 cordel-border-sm cordel-button px-1.5 py-0.5 text-xs transition-all h-[28px] min-h-[28px] ${isPracticeMode ? 'flex-1 min-w-0' : 'w-[100px] shrink-0'} ${(!isPracticeMode || isFocusEligible) ? 'cursor-pointer' : 'cursor-default'} ${isCurrentFocus ? 'ring-2 ring-[var(--cordel-ink-dark)] shadow-inner font-black' : ''}`}
           >
             <img src={`${ASSETS_BASE_URL}${inst.iconImg}`} alt={inst.name} className="w-3.5 h-3.5 object-contain flex-shrink-0" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
             <span className="text-[11px] font-cactus font-black leading-tight truncate block text-left flex-1">{index + 1}. {displayName}</span>
-            {(track.sectionPlayers?.length ?? 0) > 1 && (
-              <span className="font-mono text-[9px] font-black px-1 py-0.5 rounded-xs bg-black/20 leading-none shrink-0">
-                ×{track.sectionPlayers!.length}
-              </span>
-            )}
             {groupVisual?.isSlave && <Link2 size={10} className="shrink-0 opacity-70" />}
           </button>
           {menuPatterns.length > 0 && (
