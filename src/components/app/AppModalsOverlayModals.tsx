@@ -90,9 +90,18 @@ export const AppModalsOverlayModals: React.FC<AppModalsOverlayModalsProps> = Rea
         isOpen={wallpaperProps.isWallpaperModalOpen}
         onClose={wallpaperProps.closeWallpaperModal}
         currentWallpaper={wallpaperProps.wallpaper}
+        globalWallpaper={wallpaperProps.globalWallpaper}
+        associationWallpaper={wallpaperProps.associationWallpaper}
+        canManageWallpaper={Boolean(wallpaperProps.canManageWallpaper)}
+        isSystemAdmin={Boolean(wallpaperProps.isSystemAdmin)}
+        activeGroupId={wallpaperProps.activeGroupId}
+        activeGroupName={wallpaperProps.activeGroupName}
+        onSaveGlobalWallpaper={wallpaperProps.saveGlobalWallpaper}
+        onSaveGroupWallpaper={wallpaperProps.saveGroupWallpaper}
+        onResetGroupWallpaper={wallpaperProps.resetGroupWallpaper}
         onApplyWallpaper={wallpaperProps.setWallpaper}
-        isDarkMode={wallpaperProps.isDarkMode}
-        onToggleDarkMode={wallpaperProps.toggleDarkMode}
+        isDarkMode={Boolean(theme?.isDarkMode)}
+        onToggleDarkMode={theme?.toggleDarkMode ?? (() => {})}
         lang={lang as any}
       />
 

@@ -29,6 +29,8 @@ export interface UserProfile {
   canWriteOrchestrador?: boolean;
   groupName?: string;
   groupId?: string;
+  tags?: string[];
+  roleOfficiel?: string | null;
   isSystemAdmin?: boolean;
   isPremium?: boolean;
   subscriptionStatus?: string | null;

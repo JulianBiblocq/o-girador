@@ -13,6 +13,10 @@ import {
 } from '../../utils/bounceAbortController';
 import { resolveOfficialPresetBpm } from '../../utils/resolveOfficialPresetBpm';
 import { PresetTimingCalculation } from './cloudPresetTimingCalculator';
+import {
+  unrollSongMarkersForAudioMaster,
+  unrollSongSectionsForAudioMaster,
+} from './unrollAudioMasterSections';
 
 /** Normalise (optionnellement), téléverse sur Storage de manière annulable et met à jour Firestore. */
 export async function normalizeAndUploadPresetAudio(
@@ -113,6 +117,14 @@ export async function normalizeAndUploadPresetAudio(
       const audioMasterRef = doc(db, 'audio_masters', documentId);
       const titre = presetData.metadata?.toada || presetData.name || 'Morceau sans titre';
       const bpmPrincipal = resolveOfficialPresetBpm(presetData, timing.measureBpmsAbsolus[0] || baseBpm || 120);
+      const songSectionsUnrolled = unrollSongSectionsForAudioMaster(
+        presetData?.songSections,
+        timing.expandedMeasures
+      );
+      const songMarkersUnrolled = unrollSongMarkersForAudioMaster(
+        presetData?.songMarkers,
+        timing.expandedMeasures
+      );
 
       const payloadDanse: any = {
         id: presetId,
@@ -127,6 +139,8 @@ export async function normalizeAndUploadPresetAudio(
         measureBpms: timing.measureBpmsAbsolus,
         measureBpmTransitions: timing.measureBpmTransitionsAbsolus,
         measureTimeSigs: timing.measureTimeSigsAbsolus,
+        songSections: songSectionsUnrolled.length > 0 ? songSectionsUnrolled : undefined,
+        songMarkers: songMarkersUnrolled.length > 0 ? songMarkersUnrolled : undefined,
         toada: presetData.metadata?.toada || null,
         nacao: presetData.metadata?.nacao || null,
         compositor: presetData.metadata?.compositor || null,
